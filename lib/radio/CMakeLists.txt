@@ -41,6 +41,11 @@ if (ENABLE_DIFI)
     list(APPEND OCUDU_RADIO_LIBRARIES ocudu_radio_difi)
 endif (ENABLE_DIFI)
 
+if (IIO_FOUND AND ENABLE_IIO)
+    add_subdirectory(iio)
+    list(APPEND OCUDU_RADIO_DEFINITIONS -DENABLE_IIO)
+    list(APPEND OCUDU_RADIO_LIBRARIES ocudu_radio_iio)
+endif (IIO_FOUND AND ENABLE_IIO)
 
 add_definitions(${OCUDU_RADIO_DEFINITIONS})
 target_link_libraries(ocudu_radio ${OCUDU_RADIO_LIBRARIES} ocudulog dl)

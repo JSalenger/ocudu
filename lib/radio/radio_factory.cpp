@@ -20,6 +20,10 @@
 #include "difi/radio_factory_difi_impl.h"
 #endif // ENABLE_DIFI
 
+#ifdef ENABLE_IIO
+#include "iio/radio_factory_iio_impl.h"
+#endif // ENABLE_IIO
+
 #include "plugin_radio_factory.h"
 #include "realtime_loopback/radio_factory_realtime_loopback_impl.h"
 
@@ -47,6 +51,9 @@ static const std::vector<radio_factory_entry> radio_factory_available_factories 
 #ifdef ENABLE_DIFI
     {"difi", []() { return std::make_unique<radio_factory_difi_impl>(); }},
 #endif // ENABLE_DIFI
+#ifdef ENABLE_IIO
+    {"iio", []() { return std::make_unique<radio_factory_iio_impl>(); }},
+#endif // ENABLE_IIO
     {"realtime_loopback", []() { return std::make_unique<radio_factory_realtime_loopback_impl>(); }}};
 
 void ocudu::print_available_radio_factories()
