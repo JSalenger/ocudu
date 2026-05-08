@@ -65,6 +65,7 @@ option(ENABLE_UHD             "Enable UHD"                                   ON)
 option(ENABLE_SIDEKIQ         "Enable Sidekiq"                               ON)
 option(ENABLE_ZEROMQ          "Enable ZeroMQ"                                ON)
 option(ENABLE_DIFI            "Enable DIFI radio backend"                    ON)
+option(ENABLE_IIO            "Enable libIIO"                                OFF)
 option(ENABLE_FFTW            "Enable FFTW"                                  ON)
 option(ENABLE_CUDA            "Enable NVIDIA CUDA acceleration"              OFF)
 option(ENABLE_MKL             "Enable Intel MKL"                             ON)
@@ -631,6 +632,23 @@ if (ENABLE_ZEROMQ)
 else (ENABLE_ZEROMQ)
     unset(ZEROMQ_FOUND CACHE)
 endif (ENABLE_ZEROMQ)
+
+# libIIO
+if (ENABLE_IIO)
+    set(IIO_MIN_VERSION "0.26")
+    find_package(IIO ${IIO_MIN_VERSION} REQUIRED)
+    if (IIO_FOUND)
+        sbom_add(
+            PACKAGE            "libiio"
+            DOWNLOAD_LOCATION  "https://github.com/analogdevicesinc/libiio"
+            SUPPLIER           "Analog Devices Inc."
+            LICENSE            "LGPL-2.1-or-later"
+            VERSION            ${IIO_VERSION}
+        )
+    endif (IIO_FOUND)
+else (ENABLE_IIO)
+    unset(IIO_FOUND CACHE)
+endif (ENABLE_IIO)
 
 if (ENABLE_LIBNUMA)
     find_package(NUMA)
