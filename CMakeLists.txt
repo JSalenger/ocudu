@@ -717,9 +717,17 @@ endif (Eigen3_FOUND)
 # Instruction Set Architecture setup
 ########################################################################
 if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "aarch64")
-    set(MCPU "native" CACHE STRING "Compiler -mcpu flag. Default value is 'native' for aarch64.")
+    # 'native' is only valid when the build host is itself aarch64. For cross-compilation
+    #  it must be supplied by the toolchain file or by the user (e.g. -DMCPU=cortex-a53);
+    # 'generic' is a safe fallback accepted by a cross-compiler.
+    if (CMAKE_CROSSCOMPILING)
+        set(MCPU "generic" CACHE STRING "Compiler -mcpu flag. Override via toolchain file or -DMCPU= for cross builds.")
+        message(STATUS "Cross-compiling for aarch64; relying on toolchain -mcpu/-march flags.")
+    else (CMAKE_CROSSCOMPILING)
+        set(MCPU "native" CACHE STRING "Compiler -mcpu flag. Default value is 'native' for aarch64.")
+        message(STATUS "Detected aarch64 processor, using -mcpu instead of -march")
+    endif (CMAKE_CROSSCOMPILING)
 
-    message(STATUS "Detected aarch64 processor, using -mcpu instead of -march")
     message(STATUS "CPU value is ${MCPU}")
 
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mcpu=${MCPU}")
