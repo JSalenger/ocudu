@@ -10,16 +10,12 @@
 #include "ocudu/support/executors/task_executor.h"
 #include <atomic>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace ocudu {
 
 class radio_iio_phy_device;
-
-/// Maximum number of supported streams (per direction).
-constexpr unsigned MAX_NOF_STREAMS = 2;
-/// Maximum number of channels supported per stream.
-constexpr unsigned MAX_NOF_CHANNELS_PER_STREAM = 2;
 
 /// \brief Implements baseband gateway interface for IIO-supported radios.
 ///
@@ -44,7 +40,7 @@ public:
     double rx_freq_Hz;
   };
 
-  /// IIO device configuration parameters.
+  /// IIO baseband device configuration parameters.
   struct iio_dev_config {
     /// Device identifier.
     unsigned device_id;
@@ -52,26 +48,36 @@ public:
     double bw_Hz;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
-    /// IIO dev type label.
-    std::string iio_dev_type;
-    /// IIO context.
-    ::iio_context* context;
     /// Number of Tx RF ports.
-    unsigned nof_tx_ports;
+    size_t nof_tx_ports;
     /// Number of Rx RF ports.
-    unsigned nof_rx_ports;
+    size_t nof_rx_ports;
     /// TX port configuration parameters.
     std::vector<tx_port_params> tx_port_config;
     /// RX port configuration parameters.
     std::vector<rx_port_params> rx_port_config;
+    /// Raw TX stream args string (key=value,...) used to extract per-stream parameters such as \c tx_port.
+    std::string tx_stream_args;
+    /// Raw RX stream args string (key=value,...) used to extract per-stream parameters such as \c rx_port.
+    std::string rx_stream_args;
+  };
+
+  /// Describes the dependencies of an IIO baseband device.
+  struct iio_dev_dependencies {
+    /// A task executor to perform asynchronous tasks.
+    task_executor& async_executor;
+    /// Radio notification interface.
+    radio_event_notifier& notifier;
+    /// Logger.
+    ocudulog::basic_logger& logger;
+    /// IIO context.
+    ::iio_context& context;
+    /// PHY device wrapper used for tuning gain / LO / bandwidth / port selection.
+    radio_iio_phy_device& phy_device;
   };
 
   /// Constructs an IIO radio device.
-  radio_iio_device(task_executor&          async_executor,
-                   radio_event_notifier&   notifier,
-                   const iio_dev_config&   config_,
-                   radio_iio_phy_device&   phy_device_,
-                   ocudulog::basic_logger& logger_);
+  radio_iio_device(const iio_dev_config& config_, const iio_dev_dependencies& dependencies);
 
   // See interface for documentation.
   baseband_gateway_transmitter& get_transmitter() override { return *tx_stream; }
@@ -103,14 +109,14 @@ private:
 
   /// Current device state.
   std::atomic<device_states> state{device_states::UNINITIALIZED};
+  /// IIO device configuration parameters.
+  const iio_dev_config& config;
+  /// Logger instance.
+  ocudulog::basic_logger& logger;
   /// Transmit stream.
   std::unique_ptr<radio_iio_tx_stream> tx_stream;
   /// Receive stream.
   std::unique_ptr<radio_iio_rx_stream> rx_stream;
-  /// IIO device configuration parameters.
-  iio_dev_config config;
-  /// Logger instance.
-  ocudulog::basic_logger& logger;
 };
 
 } // namespace ocudu

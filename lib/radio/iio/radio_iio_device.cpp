@@ -2,26 +2,105 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "radio_iio_device.h"
+#include "radio_iio_phy_device.h"
+#include <regex>
 
 using namespace ocudu;
 
-radio_iio_device::radio_iio_device(task_executor&          async_executor,
-                                   radio_event_notifier&   notifier,
-                                   const iio_dev_config&   config_,
-                                   radio_iio_phy_device&   phy_device_,
-                                   ocudulog::basic_logger& logger_) :
-  config(config_), logger(logger_)
+/// [Implementation defined] First (and only) channel index used per stream; the validator enforces a single channel.
+static constexpr unsigned iio_default_channel_id = 0;
+
+/// [Implementation defined] Default RF port string when the user does not specify "tx_port" in the stream args.
+static constexpr const char* iio_default_tx_port = "A";
+
+/// [Implementation defined] Default RF port string when the user does not specify "rx_port" in the stream args.
+static constexpr const char* iio_default_rx_port = "A_BALANCED";
+
+/// \brief Extracts the value associated with \c key from a key=value(,key=value)* arguments string.
+///
+/// The validator already enforces the args format upstream, so this helper only needs to scan for the requested key.
+/// Returns \c default_value when the key is not present.
+static std::string extract_stream_arg(const std::string& args, const std::string& key, const std::string& default_value)
 {
-  // TODO: build the per-direction stream description like in the original code (sampling rate, bandwidth, LO, RF port,
-  // context, phy_device handle) from config, instantiate the tx_stream and rx_stream implementation based on the libiio
-  // version detected by CMake; apply the initial TX/RX gain via the PHY device wrapper, and transition state to
-  // SUCCESSFUL_INIT only when every step succeeded.
+  if (args.empty()) {
+    return default_value;
+  }
+
+  const std::regex arg_regex(key + R"(=([A-Za-z0-9_:./\-]+))");
+  std::smatch      match;
+  if (std::regex_search(args, match, arg_regex)) {
+    return match[1].str();
+  }
+  return default_value;
+}
+
+radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_dependencies& dependencies) :
+  config(config_), logger(dependencies.logger)
+{
+  // Resolve the RF port identifiers from the per-stream args (fall back to AD936x defaults when absent).
+  const std::string tx_port_id = extract_stream_arg(config.tx_stream_args, "tx_port", iio_default_tx_port);
+  const std::string rx_port_id = extract_stream_arg(config.rx_stream_args, "rx_port", iio_default_rx_port);
+
+  // Construct the TX stream.
+  const radio_iio_tx_stream::stream_description tx_desc{
+      .bw_Hz = config.bw_Hz, .srate_Hz = config.srate_Hz, .rf_port_id = tx_port_id};
+  const radio_iio_tx_stream::stream_dependencies tx_deps{.context    = dependencies.context,
+                                                         .phy_device = dependencies.phy_device,
+                                                         .notifier   = dependencies.notifier,
+                                                         .logger     = dependencies.logger};
+
+  tx_stream = create_iio_tx_stream(tx_desc, tx_deps);
+  if (tx_stream == nullptr) {
+    logger.error("[IIO] TX stream construction failed.");
+    return;
+  }
+
+  // Construct the RX stream.
+  const radio_iio_rx_stream::stream_description rx_desc{
+      .bw_Hz = config.bw_Hz, .srate_Hz = config.srate_Hz, .rf_port_id = rx_port_id};
+  const radio_iio_rx_stream::stream_dependencies rx_deps{.context    = dependencies.context,
+                                                         .phy_device = dependencies.phy_device,
+                                                         .notifier   = dependencies.notifier,
+                                                         .logger     = dependencies.logger};
+
+  rx_stream = create_iio_rx_stream(rx_desc, rx_deps);
+  if (rx_stream == nullptr) {
+    logger.error("[IIO] RX stream construction failed.");
+    return;
+  }
+
+  // Apply the initial TX/RX gain and LO frequencies through the shared PHY wrapper. Both ports are guaranteed to exist
+  // by the validator (it enforces exactly one channel per stream).
+  const tx_port_params& tx_params = config.tx_port_config[iio_default_channel_id];
+  const rx_port_params& rx_params = config.rx_port_config[iio_default_channel_id];
+
+  auto& phy = dependencies.phy_device;
+  if (!phy.set_tx_gain(iio_default_channel_id, tx_params.tx_gain_dB)) {
+    logger.error("[IIO] Failed to apply TX gain of {} dB.", tx_params.tx_gain_dB);
+    return;
+  }
+
+  if (!phy.set_rx_gain(iio_default_channel_id, rx_params.rx_gain_dB)) {
+    logger.error("[IIO] Failed to apply RX gain of {} dB.", rx_params.rx_gain_dB);
+    return;
+  }
+
+  if (!phy.set_tx_lo_freq(tx_params.tx_freq_Hz)) {
+    logger.error("[IIO] Failed to apply TX LO frequency of {} Hz.", tx_params.tx_freq_Hz);
+    return;
+  }
+
+  if (!phy.set_rx_lo_freq(rx_params.rx_freq_Hz)) {
+    logger.error("[IIO] Failed to apply RX LO frequency of {} Hz.", rx_params.rx_freq_Hz);
+    return;
+  }
+
+  state.store(device_states::SUCCESSFUL_INIT);
 }
 
 bool radio_iio_device::is_successful() const
 {
-  // TODO: return true when both streams initialised and the FSM is in SUCCESSFUL_INIT.
-  return false;
+  return state.load() == device_states::SUCCESSFUL_INIT;
 }
 
 void radio_iio_device::stop()

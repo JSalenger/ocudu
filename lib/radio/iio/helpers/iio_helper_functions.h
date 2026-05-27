@@ -9,8 +9,31 @@
 
 namespace ocudu {
 
-/// Returns a channel name as required by IIO functions (e.g. "voltage0").
+/// \brief Represents parsed radio device arguments string.
+///
+/// Populated by \ref parse_iio_args. Fields hold the raw string values supplied by the user; an empty string means the
+/// key was not provided.
+struct iio_args_t {
+  /// libiio backend selector (e.g. "usb:", "ip:192.168.2.1").
+  std::string backend;
+  /// AD936x RFIC type label (e.g. "ad9361").
+  std::string rfic_type;
+};
+
+/// \brief Returns a channel name as required by IIO functions (e.g. "voltage0").
 std::string iio_get_channel_name(const std::string& channel_type, unsigned channel_id);
+
+/// \brief Parses the arguments string into known keys.
+///
+/// The expected format is \c key=value(,key=value)* and is validated by the configuration validator before being passed
+/// here.
+iio_args_t parse_iio_args(const std::string& args, ocudulog::basic_logger& logger);
+
+/// \brief Opens an IIO context for the parsed arguments.
+///
+/// The function name is shared between the v0.x and v1.x implementations;
+/// \return the open context on success, \c nullptr otherwise.
+::iio_context* iio_context_create(const iio_args_t& parsed, ocudulog::basic_logger& logger);
 
 /// \brief Writes a string-valued attribute on a libiio channel.
 ///
@@ -37,9 +60,6 @@ void iio_context_cleanup(::iio_context* context, ocudulog::basic_logger& logger)
 
 /// Returns a default analog bandwidth in Hz for a given sampling rate in Hz.
 double iio_srate_Hz_to_bw_Hz(double srate_Hz);
-
-/// Validates the user-supplied IIO backend selector (e.g. "usb:", "ip:192.168.2.1").
-bool iio_check_backend(const std::string& backend);
 
 /// Converts a libiio integer error value into a string.
 std::string iio_err_to_str(int err);

@@ -14,24 +14,33 @@
 
 namespace ocudu {
 
+/// Aggregates IIO session implementation dependencies.
+struct radio_session_iio_impl_dependencies {
+  /// A task executor to perform asynchronous tasks.
+  task_executor& async_executor;
+  /// Provides a radio event notification handler.
+  radio_event_notifier& notifier;
+  /// RF logger.
+  ocudulog::basic_logger& logger;
+};
+
 /// Radio session based on IIO that implements both the management and data plane.
 class radio_session_iio_impl : public radio_session, private radio_management_plane
 {
 public:
-  /// Constructs a radio session based on IIO.
+  /// \brief Constructs a radio session based on IIO.
   ///
-  /// \param[in] radio_config    Provides the required parameters to start an IIO radio based session.
-  /// \param[in] async_executor_ Provides a task executor to perform asynchronous tasks.
-  /// \param[in] notifier_       Provides a radio event notification handler.
+  /// \param[in] radio_config - Provides the required parameters to start an IIO-based radio session.
+  /// \param[in] dependencies - Session implementation dependencies.
+  ///
   /// \note Use is_successful() to check that the instance was successfully initialized.
-  radio_session_iio_impl(const radio_configuration::radio& radio_config,
-                         task_executor&                    async_executor_,
-                         radio_event_notifier&             notifier_);
+  radio_session_iio_impl(const radio_configuration::radio&          radio_config,
+                         const radio_session_iio_impl_dependencies& dependencies);
 
   ~radio_session_iio_impl() override;
 
-  /// \brief Indicates whether the radio session was initialised successfully.
-  bool is_successful() const { return (state.load() != states::UNINITIALIZED); }
+  /// Indicates whether the radio session was initialised successfully.
+  bool is_successful() const { return (state.load() == states::SUCCESSFUL_INIT); }
 
   // See interface for documentation.
   radio_management_plane& get_management_plane() override { return *this; }
@@ -66,8 +75,14 @@ private:
   /// Maps ports to (stream, channel) indexes.
   using port_to_stream_channel = std::pair<unsigned, unsigned>;
 
-  /// Indicates the current state.
-  std::atomic<states> state{states::UNINITIALIZED};
+  /// Asynchronous executor.
+  task_executor& async_executor;
+  /// Event notifier.
+  radio_event_notifier& notifier;
+  /// RF logger.
+  ocudulog::basic_logger& logger;
+  /// IIO context.
+  ::iio_context* context = nullptr;
   /// Indexes the transmitter port indexes into stream and channel index as first and second.
   static_vector<port_to_stream_channel, RADIO_MAX_NOF_PORTS> tx_port_map;
   /// Indexes the receiver port indexes into stream and channel index as first and second.
@@ -76,20 +91,12 @@ private:
   std::vector<std::unique_ptr<radio_iio_device>> devices;
   /// Shared PHY device wrapper used by every stream for tuning.
   std::unique_ptr<radio_iio_phy_device> phy_device;
-  /// IIO context. Destroyed last via the helper cleanup function.
-  ::iio_context* context = nullptr;
+  /// Indicates the current state.
+  std::atomic<states> state{states::UNINITIALIZED};
   /// IIO device type label parsed from the configuration args.
   std::string dev_type;
-  /// IIO backend selector (default: single local USB device).
-  std::string dev_backend = "usb:";
-  /// Indicates if the reception streams require a start.
+  /// Indicates if the RX streams require a start.
   bool stream_start_required = true;
-  /// Asynchronous executor.
-  task_executor& async_executor;
-  /// Event notifier.
-  radio_event_notifier& notifier;
-  /// RF logger.
-  ocudulog::basic_logger& logger;
 };
 
 } // namespace ocudu

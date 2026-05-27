@@ -5,6 +5,27 @@
 
 using namespace ocudu;
 
+::iio_context* ocudu::iio_context_create(const iio_args_t& parsed, ocudulog::basic_logger& logger)
+{
+  const char* uri = parsed.backend.empty() ? nullptr : parsed.backend.c_str();
+
+  if (uri == nullptr) {
+    logger.debug("[IIO] Creating libiio context using auto-discovery.");
+  } else {
+    logger.debug("[IIO] Creating libiio context from URI '{}'.", parsed.backend);
+  }
+  ::iio_context* context = ::iio_create_context(nullptr, uri);
+
+  if (auto err = ::iio_err(context); err != 0) {
+    logger.error("[IIO] Failed to create libiio context (backend '{}'): {}.",
+                 parsed.backend.empty() ? std::string("auto") : parsed.backend,
+                 iio_err_to_str(err));
+    return nullptr;
+  }
+
+  return context;
+}
+
 bool ocudu::iio_attr_write_string_checked(unsigned                channel_id,
                                           ::iio_channel*          channel,
                                           const std::string&      attribute,

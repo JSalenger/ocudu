@@ -3,16 +3,16 @@
 
 #pragma once
 
-#include <iio.h>
 #include "ocudu/gateways/baseband/baseband_gateway_transmitter.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
 #include "ocudu/ocudulog/ocudulog.h"
-#include "ocudu/radio/radio_event_notifier.h"
-#include <string>
+#include <atomic>
+#include <iio.h>
+#include <memory>
 
 namespace ocudu {
 
 class radio_iio_phy_device;
+class radio_event_notifier;
 
 /// \brief Abstract base for an IIO-backed gateway transmitter.
 ///
@@ -27,17 +27,32 @@ public:
     double bw_Hz;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
-    /// LO frequency in Hz.
-    double lo_freq_Hz;
     /// Port identifier (e.g. "A").
     std::string rf_port_id;
-    /// IIO device type label.
-    std::string iio_stream_type;
-    /// IIO context that owns the streaming device.
-    ::iio_context* context;
-    /// PHY device wrapper used for tuning gain / LO / bandwidth / port selection.
-    radio_iio_phy_device* phy_device;
   };
+
+  /// Describes the dependencies of an IIO transmit stream.
+  struct stream_dependencies {
+    /// IIO context that owns the streaming device.
+    ::iio_context& context;
+    /// PHY device wrapper used for tuning gain / LO / bandwidth / port selection.
+    radio_iio_phy_device& phy_device;
+    /// Radio notification interface.
+    radio_event_notifier& notifier;
+    /// Logger.
+    ocudulog::basic_logger& logger;
+  };
+
+  radio_iio_tx_stream(const stream_description& description, const stream_dependencies& dependencies) :
+    context(dependencies.context),
+    phy_device(dependencies.phy_device),
+    notifier(dependencies.notifier),
+    logger(dependencies.logger),
+    bw_Hz(description.bw_Hz),
+    srate_Hz(description.srate_Hz),
+    rf_port_id(description.rf_port_id)
+  {
+  }
 
   virtual ~radio_iio_tx_stream() = default;
 
@@ -51,7 +66,48 @@ public:
   virtual void wait_stop() = 0;
 
   /// Returns true when the stream initialised successfully.
-  virtual bool init_successful() = 0;
+  bool init_successful() const { return state.load() == tx_states::SUCCESSFUL_INIT; }
+
+protected:
+  /// Transmit stream states.
+  enum class tx_states : unsigned { UNINITIALIZED = 0, SUCCESSFUL_INIT, STREAMING, STOP };
+
+  /// IIO context.
+  ::iio_context& context;
+  /// PHY device wrapper used to tune the AD936x.
+  radio_iio_phy_device& phy_device;
+  /// Radio notification interface.
+  radio_event_notifier& notifier;
+  /// RF logger.
+  ocudulog::basic_logger& logger;
+  /// Pointer to an IIO Tx streaming device, owned by the IIO context.
+  ::iio_device* tx_device = nullptr;
+  /// Vector of pointers to IIO (I) Tx channels.
+  std::vector<::iio_channel*> tx_i;
+  /// Vector of pointers to IIO (Q) Tx channels.
+  std::vector<::iio_channel*> tx_q;
+  /// IIO buffer.
+  ::iio_buffer* tx_buffer = nullptr;
+
+  /// Transmission state.
+  std::atomic<tx_states> state{tx_states::UNINITIALIZED};
+
+  /// Tx sample size in bytes.
+  size_t tx_sample_size;
+  /// Analog bandwidth in Hz.
+  double bw_Hz;
+  /// Baseband sampling rate in Hz.
+  double srate_Hz;
+  /// Port identifier.
+  std::string rf_port_id;
 };
+
+/// \brief Builds a concrete IIO transmit stream selected at compile time by the legacy/v1 build split.
+///
+/// \param[in] description  - Stream configuration parameters.
+/// \param[in] dependencies - Stream implementation dependencies.
+/// \return A valid stream on success, \c nullptr when initialisation failed.
+std::unique_ptr<radio_iio_tx_stream> create_iio_tx_stream(const radio_iio_tx_stream::stream_description&  description,
+                                                          const radio_iio_tx_stream::stream_dependencies& dependencies);
 
 } // namespace ocudu

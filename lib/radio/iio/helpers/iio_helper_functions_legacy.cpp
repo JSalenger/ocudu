@@ -2,8 +2,32 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "iio_helper_functions.h"
+#include <cerrno>
+#include <cstring>
 
 using namespace ocudu;
+
+::iio_context* ocudu::iio_context_create(const iio_args_t& parsed, ocudulog::basic_logger& logger)
+{
+  ::iio_context* context = nullptr;
+
+  if (parsed.backend.empty()) {
+    logger.debug("[IIO] Creating libiio context using auto-discovery.");
+    context = ::iio_create_default_context();
+  } else {
+    logger.debug("[IIO] Creating libiio context from URI '{}'.", parsed.backend);
+    context = ::iio_create_context_from_uri(parsed.backend.c_str());
+  }
+
+  if (context == nullptr) {
+    // v0.x reports the failure cause via errno.
+    logger.error("[IIO] Failed to create libiio context (backend '{}'): {}.",
+                 parsed.backend.empty() ? std::string("auto") : parsed.backend,
+                 std::strerror(errno));
+  }
+
+  return context;
+}
 
 bool ocudu::iio_attr_write_string_checked(unsigned                channel_id,
                                           ::iio_channel*          channel,

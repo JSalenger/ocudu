@@ -1,22 +1,42 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-#include "radio_iio_tx_stream_legacy_impl.h"
+#include "radio_iio_tx_stream.h"
+#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
+#include "ocudu/radio/radio_event_notifier.h"
 
 using namespace ocudu;
 
-radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_description& description,
-                                                       radio_event_notifier&     notifier_,
-                                                       ocudulog::basic_logger&   logger_) :
-  bw_Hz(description.bw_Hz),
-  srate_Hz(description.srate_Hz),
-  lo_freq_Hz(description.lo_freq_Hz),
-  rf_port_id(description.rf_port_id),
-  iio_stream_type(description.iio_stream_type),
-  context(description.context),
-  phy_device(description.phy_device),
-  notifier(notifier_),
-  logger(logger_)
+namespace {
+
+/// Concrete TX stream implementation for the libiio v0.x (legacy) API.
+class radio_iio_tx_stream_legacy_impl : public radio_iio_tx_stream
+{
+public:
+  /// \brief Constructs a legacy-API IIO transmit stream.
+  /// \param[in] description  - Stream configuration parameters.
+  /// \param[in] dependencies - Stream implementation dependencies.
+  radio_iio_tx_stream_legacy_impl(const stream_description& description, const stream_dependencies& dependencies);
+
+  ~radio_iio_tx_stream_legacy_impl() override;
+
+  // See radio_iio_tx_stream / baseband_gateway_transmitter interfaces for documentation.
+  void transmit(const baseband_gateway_buffer_reader&        data,
+                const baseband_gateway_transmitter_metadata& metadata) override;
+
+  // See interface for documentation.
+  unsigned get_buffer_size() const override;
+
+  // See interface for documentation.
+  void stop() override;
+
+  // See interface for documentation.
+  void wait_stop() override;
+};
+
+radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_description&  description,
+                                                                 const stream_dependencies& dependencies) :
+  radio_iio_tx_stream(description, dependencies)
 {
   // TODO: look up cf-ad9361-dds-core-lpc on the context, locate the voltage0/voltage1 channels, enable them.
 
@@ -34,7 +54,7 @@ radio_iio_tx_stream_legacy_impl::~radio_iio_tx_stream_legacy_impl()
 }
 
 void radio_iio_tx_stream_legacy_impl::transmit(const baseband_gateway_buffer_reader&        data,
-                                          const baseband_gateway_transmitter_metadata& metadata)
+                                               const baseband_gateway_transmitter_metadata& metadata)
 {
   // TODO: serialize the metadata + timestamp + data samples into the iio_buffer
 
@@ -57,7 +77,15 @@ void radio_iio_tx_stream_legacy_impl::wait_stop()
   // TODO: spin (with sleep) until the FSM reaches the STOP state set by the hot path.
 }
 
-bool radio_iio_tx_stream_legacy_impl::init_successful()
+} // namespace
+
+std::unique_ptr<radio_iio_tx_stream>
+ocudu::create_iio_tx_stream(const radio_iio_tx_stream::stream_description&  description,
+                            const radio_iio_tx_stream::stream_dependencies& dependencies)
 {
-  return state.load() == tx_states::SUCCESSFUL_INIT;
+  auto stream = std::make_unique<radio_iio_tx_stream_legacy_impl>(description, dependencies);
+  if (stream == nullptr || !stream->init_successful()) {
+    return nullptr;
+  }
+  return stream;
 }
