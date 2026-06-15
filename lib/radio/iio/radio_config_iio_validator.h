@@ -1,12 +1,5 @@
-/*
- *
- * Copyright 2021-2025 Software Radio Systems Limited
- *
- * By using this file, you agree to the terms and conditions set
- * forth in the LICENSE file which can be found at the top level of
- * the distribution.
- *
- */
+// SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #pragma once
 
@@ -16,12 +9,9 @@ namespace ocudu {
 
 /// \brief Radio configuration validator for IIO radios.
 ///
-/// This validator validates that parameters values are generally valid, for
-/// example frequencies are valid numbers and positive or stream arguments
-/// follow a certain pattern. However, it does not validate whether the actual
-/// values are supported by the IIO device.
-///
-/// It is up to the user to select parameters within ranges.
+/// Validates that parameter values are generally valid (frequencies are positive, stream arguments match expected
+/// patterns, etc.). For most of the parameters, it does not validate whether the underlying HW actually supports the
+/// requested values — that will be checked in the device wrapper at session construction time.
 class radio_config_iio_config_validator : public radio_configuration::validator
 {
 public:
