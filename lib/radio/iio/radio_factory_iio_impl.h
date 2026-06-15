@@ -1,23 +1,19 @@
-/*
- *
- * Copyright 2021-2025 Software Radio Systems Limited
- *
- * By using this file, you agree to the terms and conditions set
- * forth in the LICENSE file which can be found at the top level of
- * the distribution.
- *
- */
+// SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #pragma once
 
-#include "radio_config_iio_validator.h"
 #include "ocudu/radio/radio_factory.h"
 
 namespace ocudu {
 
-// *** TBD: ADD namespace iio EVERYWHERE?
-//      (then add FindIIO.cmake too, etc.)
+class radio_session;
 
+namespace radio_configuration {
+class validator;
+} // namespace radio_configuration
+
+/// Factory that builds IIO-backed radio sessions.
 class radio_factory_iio_impl : public radio_factory
 {
 public:

@@ -1,26 +1,31 @@
-#
-# Copyright 2021-2025 Software Radio Systems Limited
-#
-# By using this file, you agree to the terms and conditions set
-# forth in the LICENSE file which can be found at the top level of
-# the distribution.
-#
+# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-# Add the RF IIO library.
-if (IIO_LEGACY)
-  add_definitions(-DIIO_LEGACY)
-endif (IIO_LEGACY)
 set(SOURCES_IIO
-  radio_factory_iio_impl.cpp
-  radio_session_iio_impl.cpp
-  radio_iio_device.cpp
-  radio_iio_rx_stream.cpp
-  radio_iio_tx_stream.cpp
-  iio_helper_functions.cpp
-  radio_config_iio_validator.cpp
-)
-add_library(ocudu_radio_iio SHARED ${SOURCES_IIO})
-target_link_libraries(ocudu_radio_iio ${IIO_LIBRARIES} fmt ocudulog ocudu_support)
+        radio_factory_iio_impl.cpp
+        radio_session_iio_impl.cpp
+        radio_iio_device.cpp
+        radio_iio_phy_device.cpp
+        radio_config_iio_validator.cpp
+        helpers/iio_helper_functions_common.cpp)
 
+if (IIO_HAS_V1_API)
+    list(APPEND SOURCES_IIO
+            receiver/radio_iio_rx_stream_v1_impl.cpp
+            transmitter/radio_iio_tx_stream_v1_impl.cpp
+            helpers/iio_helper_functions_v1.cpp)
+else ()
+    list(APPEND SOURCES_IIO
+            receiver/radio_iio_rx_stream_legacy_impl.cpp
+            transmitter/radio_iio_tx_stream_legacy_impl.cpp
+            helpers/iio_helper_functions_legacy.cpp)
+endif ()
+
+add_library(ocudu_radio_iio STATIC ${SOURCES_IIO})
+
+if (IIO_HAS_V1_API)
+    target_compile_definitions(ocudu_radio_iio PUBLIC OCUDU_IIO_HAS_V1_API)
+endif ()
+
+target_link_libraries(ocudu_radio_iio PRIVATE ocudu::iio fmt ocudulog ocudu_support)
 add_to_exported_libs(ocudu_radio_iio)
-
