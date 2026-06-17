@@ -30,6 +30,8 @@ public:
     double tx_gain_dB;
     /// TX frequency in Hz.
     double tx_freq_Hz;
+    /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltageN".
+    unsigned dev_channel_index;
   };
 
   /// Parameters specific to each receive port.
@@ -38,6 +40,8 @@ public:
     double rx_gain_dB;
     /// RX frequency in Hz.
     double rx_freq_Hz;
+    /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltageN".
+    unsigned dev_channel_index;
   };
 
   /// IIO baseband device configuration parameters.
@@ -104,6 +108,14 @@ public:
   void stop();
 
 private:
+  /// Helper method to tune TX channel parameters of the PHY.
+  bool
+  tune_tx_phy_channel(const tx_port_params& tx_params, const std::string& tx_port_id, radio_iio_phy_device& phy) const;
+
+  /// Helper method to tune RX channel parameters of the PHY.
+  bool
+  tune_rx_phy_channel(const rx_port_params& rx_params, const std::string& rx_port_id, radio_iio_phy_device& phy) const;
+
   /// States of the IIO device.
   enum class device_states { UNINITIALIZED = 0, SUCCESSFUL_INIT, STOP };
 

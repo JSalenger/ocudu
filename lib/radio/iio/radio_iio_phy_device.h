@@ -27,34 +27,31 @@ public:
   /// \brief Constructs the PHY wrapper.
   /// \param[in] context_ Open IIO context that already references the PHY device.
   /// \param[in] logger_  Shared RF logger.
-  radio_iio_phy_device(::iio_context* context_, ocudulog::basic_logger& logger_);
-
-  /// Returns true when the PHY device was located and the wrapper is usable.
-  bool is_successful() const;
+  radio_iio_phy_device(::iio_context* context_, std::string_view rfic_type, ocudulog::basic_logger& logger_);
 
   /// Writes \c sampling_frequency on both RX and TX PHY voltage channels.
-  bool set_sampling_rate(double srate_Hz);
+  bool set_sampling_rate(double srate_Hz) const;
 
   /// Writes \c rf_bandwidth on both RX and TX PHY voltage channels.
-  bool set_bandwidth(double bw_Hz);
+  bool set_bandwidth(double bw_Hz) const;
 
-  /// Writes the TX LO frequency on \c altvoltage1.
-  bool set_tx_lo_freq(double freq_Hz);
+  /// Writes the TX LO frequency on the TX altvoltage channel.
+  bool set_tx_lo_freq(double freq_Hz) const;
 
-  /// Writes the RX LO frequency on \c altvoltage0.
-  bool set_rx_lo_freq(double freq_Hz);
+  /// Writes the RX LO frequency on the RX altvoltage channel.
+  bool set_rx_lo_freq(double freq_Hz) const;
 
   /// Writes \c hardwaregain on the TX PHY voltage channel.
-  bool set_tx_gain(unsigned channel, double gain_dB);
+  bool set_tx_gain(unsigned channel, double gain_dB) const;
 
   /// Writes \c hardwaregain on the RX PHY voltage channel.
-  bool set_rx_gain(unsigned channel, double gain_dB);
+  bool set_rx_gain(unsigned channel, double gain_dB) const;
 
   /// Writes \c rf_port_select on the TX PHY voltage channel for the given port index.
-  bool set_tx_port(unsigned channel, const std::string& port_id);
+  bool set_tx_port(unsigned channel, const std::string& port_id) const;
 
   /// Writes \c rf_port_select on the RX PHY voltage channel for the given port index.
-  bool set_rx_port(unsigned channel, const std::string& port_id);
+  bool set_rx_port(unsigned channel, const std::string& port_id) const;
 
 private:
   /// Pointer to the AD936x PHY IIO device, owned by the IIO context.

@@ -28,18 +28,13 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
   // Save the device type from the args.
   dev_type = parsed.rfic_type.empty() ? std::string(default_rfic_type) : parsed.rfic_type;
 
-  // Create the PHY device used for RF parameters tuning.
-  phy_device = std::make_unique<radio_iio_phy_device>(context, logger);
+  // Create the PHY device used for RF parameters tuning. Fall back to "ad9361" when the user does not supply a
+  // "rfic_type" argument.
+  phy_device = std::make_unique<radio_iio_phy_device>(context, dev_type, logger);
   report_fatal_error_if_not(phy_device, "Failed to create PHY device");
 
-  if (!phy_device->is_successful()) {
-    logger.error("[IIO] Radio session construction is incomplete; PHY device initialization was unsuccessful");
-
-    return;
-  }
-
   // Build per-stream radio device and the respective port maps.
-  // SISO-only is enforced by the validator (one stream pair, one channel per stream).
+  // Note: SISO-only is enforced by the validator (one stream pair, one channel per stream).
   for (unsigned stream_id = 0, nof_streams = radio_config.tx_streams.size(); stream_id != nof_streams; ++stream_id) {
     const auto& tx_stream_cfg = radio_config.tx_streams[stream_id];
     const auto& rx_stream_cfg = radio_config.rx_streams[stream_id];
@@ -53,13 +48,23 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
                                                        .rx_stream_args = rx_stream_cfg.args};
 
     dev_config.tx_port_config.reserve(tx_stream_cfg.channels.size());
-    for (const auto& tx_channel : tx_stream_cfg.channels) {
-      dev_config.tx_port_config.push_back({tx_channel.gain_dB, tx_channel.freq.center_frequency_Hz});
+    dev_config.rx_port_config.reserve(rx_stream_cfg.channels.size());
+
+    // Populate the port maps in stream-major, channel-minor order to match the radio_management_plane convention.
+    for (unsigned channel_id = 0, nof_tx_channels = tx_stream_cfg.channels.size(); channel_id != nof_tx_channels;
+         ++channel_id) {
+      tx_port_map.emplace_back(stream_id, channel_id);
+
+      const auto& tx_channel = tx_stream_cfg.channels[channel_id];
+      dev_config.tx_port_config.push_back({tx_channel.gain_dB, tx_channel.freq.center_frequency_Hz, channel_id});
     }
 
-    dev_config.rx_port_config.reserve(rx_stream_cfg.channels.size());
-    for (const auto& rx_channel : rx_stream_cfg.channels) {
-      dev_config.rx_port_config.push_back({rx_channel.gain_dB, rx_channel.freq.center_frequency_Hz});
+    for (unsigned channel_id = 0, nof_rx_channels = rx_stream_cfg.channels.size(); channel_id != nof_rx_channels;
+         ++channel_id) {
+      rx_port_map.emplace_back(stream_id, channel_id);
+
+      const auto& rx_channel = rx_stream_cfg.channels[channel_id];
+      dev_config.rx_port_config.push_back({rx_channel.gain_dB, rx_channel.freq.center_frequency_Hz, channel_id});
     }
 
     auto device =
@@ -72,16 +77,6 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
     if (device == nullptr || !device->is_successful()) {
       logger.warning("[IIO] Failed to create baseband streaming device");
       return;
-    }
-
-    // Populate the port maps in stream-major, channel-minor order to match the radio_management_plane convention.
-    for (unsigned channel_id = 0, nof_tx_channels = tx_stream_cfg.channels.size(); channel_id != nof_tx_channels;
-         ++channel_id) {
-      tx_port_map.emplace_back(stream_id, channel_id);
-    }
-    for (unsigned channel_id = 0, nof_rx_channels = rx_stream_cfg.channels.size(); channel_id != nof_rx_channels;
-         ++channel_id) {
-      rx_port_map.emplace_back(stream_id, channel_id);
     }
 
     devices.emplace_back(std::move(device));
@@ -138,28 +133,51 @@ void radio_session_iio_impl::stop()
 
 bool radio_session_iio_impl::set_tx_gain(unsigned port_idx, double gain_dB)
 {
-  // TODO(iio): resolve port_idx through tx_port_map and delegate to phy_device->set_tx_gain(channel, gain_dB). Wired
-  // up once the radio_iio_phy_device implementation lands.
-  return false;
+  if (port_idx >= tx_port_map.size()) {
+    logger.warning("[IIO] TX port index {} exceeds the number of ports {}.", port_idx, tx_port_map.size());
+    return false;
+  }
+
+  // The port map resolves the port index into a (stream, channel) pair; the channel selects the PHY voltage channel.
+  const unsigned channel = tx_port_map[port_idx].second;
+  return phy_device->set_tx_gain(channel, gain_dB);
 }
 
 bool radio_session_iio_impl::set_rx_gain(unsigned port_idx, double gain_dB)
 {
-  // TODO(iio): resolve port_idx through rx_port_map and delegate to phy_device->set_rx_gain(channel, gain_dB). Wired
-  // up once the radio_iio_phy_device implementation lands.
-  return false;
+  if (port_idx >= rx_port_map.size()) {
+    logger.warning("[IIO] RX port index {} exceeds the number of ports {}.", port_idx, rx_port_map.size());
+    return false;
+  }
+
+  const unsigned channel = rx_port_map[port_idx].second;
+  return phy_device->set_rx_gain(channel, gain_dB);
 }
 
 bool radio_session_iio_impl::set_tx_freq(unsigned stream_id, double center_freq_Hz)
 {
-  // TODO(iio): delegate to phy_device->set_tx_lo_freq(center_freq_Hz). Wired up once the radio_iio_phy_device
-  // implementation lands.
+  // The AD936x has a single TX local oscillator shared by every RF channel of the device, so the LO is programmed once
+  // per direction rather than once per port.
+  for (const auto& port : tx_port_map) {
+    if (port.first == stream_id) {
+      return phy_device->set_tx_lo_freq(center_freq_Hz);
+    }
+  }
+
+  logger.warning("[IIO] TX stream id {} does not map to any port.", stream_id);
   return false;
 }
 
 bool radio_session_iio_impl::set_rx_freq(unsigned stream_id, double center_freq_Hz)
 {
-  // TODO(iio): delegate to phy_device->set_rx_lo_freq(center_freq_Hz). Wired up once the radio_iio_phy_device
-  // implementation lands.
+  // The AD936x has a single RX local oscillator shared by every RF channel of the device, so the LO is programmed once
+  // per direction rather than once per port.
+  for (const auto& port : rx_port_map) {
+    if (port.first == stream_id) {
+      return phy_device->set_rx_lo_freq(center_freq_Hz);
+    }
+  }
+
+  logger.warning("[IIO] RX stream id {} does not map to any port.", stream_id);
   return false;
 }

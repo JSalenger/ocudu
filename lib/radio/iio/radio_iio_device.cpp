@@ -7,9 +7,6 @@
 
 using namespace ocudu;
 
-/// [Implementation defined] First (and only) channel index used per stream; the validator enforces a single channel.
-static constexpr unsigned iio_default_channel_id = 0;
-
 /// [Implementation defined] Default RF port string when the user does not specify "tx_port" in the stream args.
 static constexpr const char* iio_default_tx_port = "A";
 
@@ -69,30 +66,30 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
     return;
   }
 
-  // Apply the initial TX/RX gain and LO frequencies through the shared PHY wrapper. Both ports are guaranteed to exist
-  // by the validator (it enforces exactly one channel per stream).
-  const tx_port_params& tx_params = config.tx_port_config[iio_default_channel_id];
-  const rx_port_params& rx_params = config.rx_port_config[iio_default_channel_id];
-
   auto& phy = dependencies.phy_device;
-  if (!phy.set_tx_gain(iio_default_channel_id, tx_params.tx_gain_dB)) {
-    logger.error("[IIO] Failed to apply TX gain of {} dB.", tx_params.tx_gain_dB);
+
+  // Bandwidth and sampling rate are device-wide on the AD936x; program them once.
+  // Note: in addition to the PHY side, each stream also programs the sampling rate on its streaming device.
+  if (!phy.set_bandwidth(config.bw_Hz)) {
+    logger.error("[IIO] Failed to apply analog bandwidth of {} Hz.", config.bw_Hz);
+    return;
+  }
+  if (!phy.set_sampling_rate(config.srate_Hz)) {
+    logger.error("[IIO] Failed to apply sampling rate of {} Hz.", config.srate_Hz);
     return;
   }
 
-  if (!phy.set_rx_gain(iio_default_channel_id, rx_params.rx_gain_dB)) {
-    logger.error("[IIO] Failed to apply RX gain of {} dB.", rx_params.rx_gain_dB);
-    return;
+  // Apply the per-channel PHY parameters through the shared PHY wrapper.
+  for (unsigned i = 0, e = config.tx_port_config.size(); i != e; ++i) {
+    if (!tune_tx_phy_channel(config.tx_port_config[i], tx_port_id, phy)) {
+      return;
+    }
   }
 
-  if (!phy.set_tx_lo_freq(tx_params.tx_freq_Hz)) {
-    logger.error("[IIO] Failed to apply TX LO frequency of {} Hz.", tx_params.tx_freq_Hz);
-    return;
-  }
-
-  if (!phy.set_rx_lo_freq(rx_params.rx_freq_Hz)) {
-    logger.error("[IIO] Failed to apply RX LO frequency of {} Hz.", rx_params.rx_freq_Hz);
-    return;
+  for (unsigned i = 0, e = config.rx_port_config.size(); i != e; ++i) {
+    if (!tune_rx_phy_channel(config.rx_port_config[i], rx_port_id, phy)) {
+      return;
+    }
   }
 
   state.store(device_states::SUCCESSFUL_INIT);
@@ -106,4 +103,48 @@ bool radio_iio_device::is_successful() const
 void radio_iio_device::stop()
 {
   // TODO: request stop on tx_stream and rx_stream, then transition FSM to STOP.
+}
+
+bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params,
+                                           const std::string&    tx_port_id,
+                                           radio_iio_phy_device& phy) const
+{
+  if (!phy.set_tx_port(tx_params.dev_channel_index, tx_port_id)) {
+    logger.error("[IIO] Failed to select TX port '{}'.", tx_port_id);
+    return false;
+  }
+
+  if (!phy.set_tx_gain(tx_params.dev_channel_index, tx_params.tx_gain_dB)) {
+    logger.error("[IIO] Failed to apply TX gain of {} dB.", tx_params.tx_gain_dB);
+    return false;
+  }
+
+  if (!phy.set_tx_lo_freq(tx_params.tx_freq_Hz)) {
+    logger.error("[IIO] Failed to apply TX LO frequency of {} Hz.", tx_params.tx_freq_Hz);
+    return false;
+  }
+
+  return true;
+}
+
+bool radio_iio_device::tune_rx_phy_channel(const rx_port_params& rx_params,
+                                           const std::string&    rx_port_id,
+                                           radio_iio_phy_device& phy) const
+{
+  if (!phy.set_rx_port(rx_params.dev_channel_index, rx_port_id)) {
+    logger.error("[IIO] Failed to select RX port '{}'.", rx_port_id);
+    return false;
+  }
+
+  if (!phy.set_rx_gain(rx_params.dev_channel_index, rx_params.rx_gain_dB)) {
+    logger.error("[IIO] Failed to apply RX gain of {} dB.", rx_params.rx_gain_dB);
+    return false;
+  }
+
+  if (!phy.set_rx_lo_freq(rx_params.rx_freq_Hz)) {
+    logger.error("[IIO] Failed to apply RX LO frequency of {} Hz.", rx_params.rx_freq_Hz);
+    return false;
+  }
+
+  return true;
 }
