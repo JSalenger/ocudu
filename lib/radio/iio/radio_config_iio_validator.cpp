@@ -68,7 +68,7 @@ static bool validate_indexed_ports(const std::string& args)
     unsigned    index  = 0;
     const auto& digits = (*it)[2].str();
     auto [ptr, ec]     = std::from_chars(digits.data(), digits.data() + digits.size(), index);
-    if (ec != std::errc() || index > iio_nof_stream_channels_supported) {
+    if (ec != std::errc() || index >= iio_nof_stream_channels_supported) {
       fmt::print("iio: port index in key '{}{}' is out of range; up to {} channel(s) per stream are supported.\n",
                  (*it)[1].str(),
                  digits,
@@ -104,8 +104,8 @@ static bool validate_stream_count(const radio_configuration::radio& config)
     return false;
   }
 
-  if (config.tx_streams.size() != iio_nof_streams_supported) {
-    fmt::print("iio: only one TX and one RX stream are supported in the initial release.\n");
+  if (config.tx_streams.size() > iio_nof_streams_supported) {
+    fmt::print("iio: only {} TX/RX stream supported.\n", iio_nof_streams_supported);
     return false;
   }
 
@@ -116,15 +116,23 @@ static bool validate_stream_count(const radio_configuration::radio& config)
 static bool validate_channel_count(const radio_configuration::radio& config)
 {
   for (const auto& tx_stream : config.tx_streams) {
-    if (tx_stream.channels.size() != iio_nof_stream_channels_supported) {
-      fmt::print("iio: only one channel per stream is supported.\n");
+    if (tx_stream.channels.empty()) {
+      fmt::print("iio: at least one transmit channel must be configured.\n");
+      return false;
+    }
+    if (tx_stream.channels.size() > iio_nof_stream_channels_supported) {
+      fmt::print("iio: only {} TX channel(s) per stream is supported.\n", iio_nof_stream_channels_supported);
       return false;
     }
   }
 
   for (const auto& rx_stream : config.rx_streams) {
-    if (rx_stream.channels.size() != iio_nof_stream_channels_supported) {
-      fmt::print("iio: only one channel per stream is supported.\n");
+    if (rx_stream.channels.empty()) {
+      fmt::print("iio: at least one receive channel must be configured.\n");
+      return false;
+    }
+    if (rx_stream.channels.size() > iio_nof_stream_channels_supported) {
+      fmt::print("iio: only {} RX channel(s) per stream is supported.\n", iio_nof_stream_channels_supported);
       return false;
     }
   }

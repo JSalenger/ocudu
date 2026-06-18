@@ -19,3 +19,7 @@ endif (Sidekiq_FOUND AND ENABLE_SIDEKIQ)
 if (ENABLE_DIFI)
     add_subdirectory(difi)
 endif (ENABLE_DIFI)
+
+if (IIO_FOUND AND ENABLE_IIO)
+    add_subdirectory(iio)
+endif (IIO_FOUND AND ENABLE_IIO)

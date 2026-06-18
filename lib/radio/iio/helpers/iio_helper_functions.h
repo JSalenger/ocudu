@@ -62,7 +62,7 @@ iio_args_t parse_iio_args(const std::string& args, ocudulog::basic_logger& logge
 /// \param[in] chn_id Channel name as expected by libiio (e.g. "voltage0").
 /// \param[in] is_tx  Set to true to look up an output channel, false for an input channel.
 /// \return A pointer to the channel on success, an error description otherwise.
-expected<::iio_channel*, std::string> find_channel(::iio_device* device, const char* chn_id, bool is_tx);
+expected<::iio_channel*, std::string> find_channel(::iio_device* device, const std::string& chn_id, bool is_tx);
 
 /// Finds a 'voltage' channel with the given index and direction in the provided device.
 expected<::iio_channel*, std::string> find_voltage_channel(::iio_device* device, unsigned index, bool is_tx);

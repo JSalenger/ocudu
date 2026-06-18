@@ -10,7 +10,7 @@ using namespace ocudu;
 static constexpr const char* iio_default_tx_port = "A";
 
 /// [Implementation defined] Default AD936x RX RF port when the user does not specify an indexed "rx_port<N>" arg.
-static constexpr const char* iio_default_rx_port = "A_BALANCED";
+static constexpr const char* iio_default_rx_port = "B_BALANCED";
 
 /// Default RFIC label assumed when the user does not supply one via args.
 static constexpr const char* default_rfic_type = "ad9361";
@@ -52,11 +52,9 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
     const auto& tx_stream_cfg = radio_config.tx_streams[stream_id];
     const auto& rx_stream_cfg = radio_config.rx_streams[stream_id];
 
-    auto dev_config = radio_iio_device::iio_dev_config{.device_id      = stream_id,
-                                                       .bw_Hz          = get_iio_bw_Hz(radio_config.sampling_rate_Hz),
-                                                       .srate_Hz       = radio_config.sampling_rate_Hz,
-                                                       .tx_stream_args = tx_stream_cfg.args,
-                                                       .rx_stream_args = rx_stream_cfg.args};
+    auto dev_config = radio_iio_device::iio_dev_config{.device_id = stream_id,
+                                                       .bw_Hz     = get_iio_bw_Hz(radio_config.sampling_rate_Hz),
+                                                       .srate_Hz  = radio_config.sampling_rate_Hz};
 
     dev_config.tx_port_config.reserve(tx_stream_cfg.channels.size());
     dev_config.rx_port_config.reserve(rx_stream_cfg.channels.size());

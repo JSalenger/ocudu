@@ -9,6 +9,7 @@
 using namespace ocudu;
 
 namespace {
+
 /// RFIC descriptor storing IIO-defined names.
 struct rfic_descriptor {
   /// IIO-defined names of the supported RFIC, e.g. ad9361.
@@ -29,34 +30,22 @@ static constexpr std::array<rfic_descriptor, NOF_SUPPORTED_RFIC> supported_rfics
 
 bool ocudu::check_iio_rfic_support(const std::string& rfic_type)
 {
-  for (unsigned i = 0, e = supported_rfics.size(); i != e; ++i) {
-    if (rfic_type == supported_rfics[i].rfic) {
-      return true;
-    }
-  }
-
-  return false;
+  return std::any_of(supported_rfics.begin(), supported_rfics.end(), [&rfic_type](const auto& supported_rfic) {
+    return rfic_type == supported_rfic.rfic;
+  });
 }
 
 void ocudu::list_supported_iio_rfic()
 {
   // Print supported RFIC types.
-  fmt::memory_buffer buf;
-  fmt::format_to(std::back_inserter(buf), "Supported IIO device types: ");
-  for (auto it = supported_rfics.begin(); it != supported_rfics.end(); ++it) {
-    if (it != supported_rfics.begin()) {
-      fmt::format_to(std::back_inserter(buf), ", ");
-    }
-    fmt::format_to(std::back_inserter(buf), "{}", it->rfic);
-  }
-  fmt::println("{}.", fmt::to_string(buf));
+  fmt::println("Supported IIO device types: {}", fmt::join(supported_rfics, ", "));
 }
 
 const char* ocudu::get_iio_tx_streamer_name(const std::string& rfic_type)
 {
-  for (unsigned i = 0, e = supported_rfics.size(); i != e; ++i) {
-    if (rfic_type == supported_rfics[i].rfic) {
-      return supported_rfics[i].tx_streamer;
+  for (const auto& supported_rfic : supported_rfics) {
+    if (rfic_type == supported_rfic.rfic) {
+      return supported_rfic.tx_streamer;
     }
   }
 
@@ -65,9 +54,9 @@ const char* ocudu::get_iio_tx_streamer_name(const std::string& rfic_type)
 
 const char* ocudu::get_iio_rx_streamer_name(const std::string& rfic_type)
 {
-  for (unsigned i = 0, e = supported_rfics.size(); i != e; ++i) {
-    if (rfic_type == supported_rfics[i].rfic) {
-      return supported_rfics[i].rx_streamer;
+  for (const auto& supported_rfic : supported_rfics) {
+    if (rfic_type == supported_rfic.rfic) {
+      return supported_rfic.rx_streamer;
     }
   }
 
@@ -79,9 +68,14 @@ const char* ocudu::get_iio_rx_streamer_name(const std::string& rfic_type)
   return ::iio_context_find_device(context, device.data());
 }
 
-expected<::iio_channel*, std::string> ocudu::find_channel(::iio_device* device, const char* chn_id, bool is_tx)
+std::string ocudu::get_iio_channel_name(const std::string& channel_type, unsigned channel_id)
 {
-  ::iio_channel* channel = ::iio_device_find_channel(device, chn_id, is_tx);
+  return fmt::format("{}{}", channel_type, channel_id);
+}
+
+expected<::iio_channel*, std::string> ocudu::find_channel(::iio_device* device, const std::string& chn_id, bool is_tx)
+{
+  ::iio_channel* channel = ::iio_device_find_channel(device, chn_id.c_str(), is_tx);
   if (channel == nullptr) {
     return make_unexpected(
         fmt::format("[IIO] Couldn't find the PHY device {} channel '{}'", is_tx ? "TX" : "RX", chn_id));
@@ -92,18 +86,13 @@ expected<::iio_channel*, std::string> ocudu::find_channel(::iio_device* device, 
 
 expected<::iio_channel*, std::string> ocudu::find_voltage_channel(::iio_device* device, unsigned index, bool is_tx)
 {
-  return find_channel(device, fmt::format("voltage{}", index).c_str(), is_tx);
+  return find_channel(device, get_iio_channel_name("voltage", index), is_tx);
 }
 
 expected<::iio_channel*, std::string> ocudu::find_altvoltage_channel(::iio_device* device, unsigned index)
 {
   // Both \c altvoltage LO channels are exposed as outputs (DDS) regardless of the RF direction they tune.
-  return find_channel(device, fmt::format("altvoltage{}", index).c_str(), true);
-}
-
-std::string ocudu::get_iio_channel_name(const std::string& channel_type, unsigned channel_id)
-{
-  return fmt::format("{}{}", channel_type, channel_id);
+  return find_channel(device, get_iio_channel_name("altvoltage", index), true);
 }
 
 /// Parses an indexed port key like tx_port<N>/rx_port<N>, returning the port index on match.
@@ -189,3 +178,22 @@ std::string ocudu::iio_err_to_str(int err)
   ::iio_strerror(-err, err_char, sizeof(err_char));
   return std::string(err_char);
 }
+
+namespace fmt {
+
+/// FMT formatter for RFIC descriptor.
+template <>
+struct formatter<rfic_descriptor> {
+  template <typename ParseContext>
+  auto parse(ParseContext& ctx)
+  {
+    return ctx.begin();
+  }
+
+  template <typename FormatContext>
+  auto format(rfic_descriptor descriptor, FormatContext& ctx) const
+  {
+    return format_to(ctx.out(), "{}", descriptor.rfic);
+  }
+};
+} // namespace fmt

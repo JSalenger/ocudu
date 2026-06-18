@@ -37,15 +37,15 @@ static expected<iio_txrx_channels, std::string> find_voltage_channels(::iio_devi
 radio_iio_phy_device::radio_iio_phy_device(::iio_context*          context_,
                                            const std::string&      rfic_type_,
                                            ocudulog::basic_logger& logger_) :
-  logger(logger_)
+  rfic_type(rfic_type_), logger(logger_)
 {
   // Check if the requested RFIC is supported and try to find a PHY device.
-  rfic_type = rfic_type_.data();
   if (!check_iio_rfic_support(rfic_type)) {
     fmt::print("[IIO] Unsupported RFIC type '{}'.\n", rfic_type);
     list_supported_iio_rfic();
     return;
   }
+
   phy_device = ::iio_context_find_device(context_, fmt::format("{}-phy", rfic_type).c_str());
   report_fatal_error_if_not(phy_device, "[IIO] Couldn't find the '{}' PHY device", rfic_type);
 }
