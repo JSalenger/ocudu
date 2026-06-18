@@ -6,8 +6,21 @@
 
 using namespace ocudu;
 
+/// [Implementation defined] Default AD936x TX RF port when the user does not specify an indexed "tx_port<N>" arg.
+static constexpr const char* iio_default_tx_port = "A";
+
+/// [Implementation defined] Default AD936x RX RF port when the user does not specify an indexed "rx_port<N>" arg.
+static constexpr const char* iio_default_rx_port = "A_BALANCED";
+
 /// Default RFIC label assumed when the user does not supply one via args.
 static constexpr const char* default_rfic_type = "ad9361";
+
+/// Returns the RF port for the given channel index, falling back to \c default_port when no indexed key was supplied.
+static std::string resolve_rf_port(const std::map<unsigned, std::string>& ports, unsigned idx, const char* default_port)
+{
+  auto it = ports.find(idx);
+  return (it != ports.end()) ? it->second : default_port;
+}
 
 radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&          radio_config,
                                                const radio_session_iio_impl_dependencies& dependencies) :
@@ -54,7 +67,10 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
       tx_port_map.emplace_back(stream_id, channel_id);
 
       const auto& tx_channel = tx_stream_cfg.channels[channel_id];
-      dev_config.tx_port_config.push_back({tx_channel.gain_dB, tx_channel.freq.center_frequency_Hz, channel_id});
+      dev_config.tx_port_config.push_back({tx_channel.gain_dB,
+                                           tx_channel.freq.center_frequency_Hz,
+                                           channel_id,
+                                           resolve_rf_port(parsed.tx_ports, channel_id, iio_default_tx_port)});
     }
 
     for (unsigned channel_id = 0, nof_rx_channels = rx_stream_cfg.channels.size(); channel_id != nof_rx_channels;
@@ -62,9 +78,13 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
       rx_port_map.emplace_back(stream_id, channel_id);
 
       const auto& rx_channel = rx_stream_cfg.channels[channel_id];
-      dev_config.rx_port_config.push_back({rx_channel.gain_dB, rx_channel.freq.center_frequency_Hz, channel_id});
+      dev_config.rx_port_config.push_back({rx_channel.gain_dB,
+                                           rx_channel.freq.center_frequency_Hz,
+                                           channel_id,
+                                           resolve_rf_port(parsed.rx_ports, channel_id, iio_default_rx_port)});
     }
 
+    // Create baseband radio device responsible for transmitting/receiving samples.
     auto device =
         std::make_unique<radio_iio_device>(dev_config,
                                            radio_iio_device::iio_dev_dependencies{.async_executor = async_executor,

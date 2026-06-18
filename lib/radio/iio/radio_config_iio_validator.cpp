@@ -2,19 +2,14 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "radio_config_iio_validator.h"
+#include "iio_constants.h"
 #include "fmt/base.h"
+#include <charconv>
 #include <cmath>
 #include <regex>
-#include <set>
 #include <string>
 
 using namespace ocudu;
-
-/// [Implementation defined] Number of supported transmit and receive streams. Only SISO is supported.
-static constexpr size_t iio_nof_streams_supported = 1;
-
-/// [Implementation defined] Number of supported channels per transmit or receive stream. Only SISO is supported.
-static constexpr size_t iio_nof_per_stream_channels_supported = 1;
 
 /// Maximum supported sampling rate as defined by the AD936x specification.
 static constexpr double iio_max_sampling_rate_Hz = 61.44e6;
@@ -62,6 +57,29 @@ static bool starts_with(const std::string& s, const char* prefix)
   return s.rfind(prefix, 0) == 0;
 }
 
+/// \brief Validates that tx_port<N>/rx_port<N> arguments have an in-range port index.
+///
+/// Rejects indices exceeding the maximum number of ports supported by the current implementation.
+static bool validate_indexed_ports(const std::string& args)
+{
+  static const std::regex port_regex(R"((tx_port|rx_port)([0-9]+)=)");
+  for (auto it = std::sregex_iterator(args.begin(), args.end(), port_regex), end = std::sregex_iterator(); it != end;
+       ++it) {
+    unsigned    index  = 0;
+    const auto& digits = (*it)[2].str();
+    auto [ptr, ec]     = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+    if (ec != std::errc() || index > iio_nof_stream_channels_supported) {
+      fmt::print("iio: port index in key '{}{}' is out of range; up to {} channel(s) per stream are supported.\n",
+                 (*it)[1].str(),
+                 digits,
+                 iio_nof_stream_channels_supported);
+      return false;
+    }
+  }
+
+  return true;
+}
+
 /// \brief Validates the user-supplied IIO backend selector (e.g. "usb:", "ip:192.168.2.1").
 ///
 /// "local:" must be an exact match, while the remaining backends must appear as a prefix of the selector.
@@ -98,14 +116,14 @@ static bool validate_stream_count(const radio_configuration::radio& config)
 static bool validate_channel_count(const radio_configuration::radio& config)
 {
   for (const auto& tx_stream : config.tx_streams) {
-    if (tx_stream.channels.size() != iio_nof_per_stream_channels_supported) {
+    if (tx_stream.channels.size() != iio_nof_stream_channels_supported) {
       fmt::print("iio: only one channel per stream is supported.\n");
       return false;
     }
   }
 
   for (const auto& rx_stream : config.rx_streams) {
-    if (rx_stream.channels.size() != iio_nof_per_stream_channels_supported) {
+    if (rx_stream.channels.size() != iio_nof_stream_channels_supported) {
       fmt::print("iio: only one channel per stream is supported.\n");
       return false;
     }
@@ -125,11 +143,17 @@ static bool validate_tx_mode(radio_configuration::transmission_mode tx_mode)
   return true;
 }
 
-/// Validates the session-level arguments string format and that the optional backend selector is one of the
+/// \brief Validates the device arguments string format and that the optional backend selector is one of the
 /// libiio-supported prefixes.
-static bool validate_session_args(const std::string& args)
+///
+/// Example of a valid device args: "backend=ip:192.168.2.1,rfic_type=ad9361,tx_port0=A,rx_port0=A_BALANCED".
+static bool validate_device_args(const std::string& args)
 {
   if (!validate_args_format(args)) {
+    return false;
+  }
+
+  if (!validate_indexed_ports(args)) {
     return false;
   }
 
@@ -198,7 +222,7 @@ bool radio_config_iio_config_validator::is_configuration_valid(const radio_confi
     return false;
   }
 
-  if (!validate_session_args(config.args)) {
+  if (!validate_device_args(config.args)) {
     return false;
   }
 

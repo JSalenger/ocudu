@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "iio_helper_functions.h"
+#include <charconv>
+#include <optional>
 #include <regex>
-#include <set>
 
 using namespace ocudu;
 
@@ -105,6 +106,28 @@ std::string ocudu::get_iio_channel_name(const std::string& channel_type, unsigne
   return fmt::format("{}{}", channel_type, channel_id);
 }
 
+/// Parses an indexed port key like tx_port<N>/rx_port<N>, returning the port index on match.
+static std::optional<unsigned> match_indexed_port(const std::string& key, const std::string& prefix)
+{
+  if (key.compare(0, prefix.size(), prefix) != 0) {
+    return std::nullopt;
+  }
+
+  const std::string suffix = key.substr(prefix.size());
+  if (suffix.empty()) {
+    return std::nullopt;
+  }
+
+  unsigned    port_index = 0;
+  const char* last       = suffix.data() + suffix.size();
+  auto [ptr, ec]         = std::from_chars(suffix.data(), last, port_index);
+  if (ec != std::errc() || ptr != last) {
+    return std::nullopt;
+  }
+
+  return port_index;
+}
+
 iio_args_t ocudu::parse_iio_args(const std::string& args, ocudulog::basic_logger& logger)
 {
   iio_args_t parsed;
@@ -128,6 +151,14 @@ iio_args_t ocudu::parse_iio_args(const std::string& args, ocudulog::basic_logger
     }
     if (key == "rfic_type") {
       parsed.rfic_type = value;
+      continue;
+    }
+    if (auto chain = match_indexed_port(key, "tx_port")) {
+      parsed.tx_ports[*chain] = value;
+      continue;
+    }
+    if (auto chain = match_indexed_port(key, "rx_port")) {
+      parsed.rx_ports[*chain] = value;
       continue;
     }
 

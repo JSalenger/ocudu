@@ -100,8 +100,6 @@ protected:
 
   /// Rx sample size in bytes.
   size_t rx_sample_size = 0;
-  /// Analog bandwidth in Hz.
-  double bw_Hz;
   /// Baseband sampling rate in Hz.
   double srate_Hz;
   /// Port identifier.

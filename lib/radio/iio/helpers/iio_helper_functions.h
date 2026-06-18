@@ -6,6 +6,7 @@
 #include "ocudu/adt/expected.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <iio.h>
+#include <map>
 #include <string>
 
 namespace ocudu {
@@ -19,6 +20,10 @@ struct iio_args_t {
   std::string backend;
   /// AD936x RFIC type label (e.g. "ad9361").
   std::string rfic_type;
+  /// AD936x TX RF port associated with a particular channel index, parsed from "tx_port<N>" arguments.
+  std::map<unsigned, std::string> tx_ports;
+  /// AD936x RX RF port associated with a particular channel index, parsed from "rx_port<N>" arguments.
+  std::map<unsigned, std::string> rx_ports;
 };
 
 /// Returns true if the requested RFIC is supported, false otherwise.

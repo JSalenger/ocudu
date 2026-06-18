@@ -4,33 +4,8 @@
 #include "radio_iio_device.h"
 #include "helpers/iio_helper_functions.h"
 #include "radio_iio_phy_device.h"
-#include <regex>
 
 using namespace ocudu;
-
-/// [Implementation defined] Default RF port string when the user does not specify "tx_port" in the stream args.
-static constexpr const char* iio_default_tx_port = "A";
-
-/// [Implementation defined] Default RF port string when the user does not specify "rx_port" in the stream args.
-static constexpr const char* iio_default_rx_port = "B_BALANCED";
-
-/// \brief Extracts the value associated with \c key from a key=value(,key=value)* arguments string.
-///
-/// The validator already enforces the args format upstream, so this helper only needs to scan for the requested key.
-/// Returns \c default_value when the key is not present.
-static std::string extract_stream_arg(const std::string& args, const std::string& key, const std::string& default_value)
-{
-  if (args.empty()) {
-    return default_value;
-  }
-
-  const std::regex arg_regex(key + R"(=([A-Za-z0-9_:./\-]+))");
-  std::smatch      match;
-  if (std::regex_search(args, match, arg_regex)) {
-    return match[1].str();
-  }
-  return default_value;
-}
 
 /// Returns a default buffer size in samples for a given sampling rate in Hz.
 static unsigned get_iio_default_buffer_size(double srate_Hz)
@@ -42,10 +17,6 @@ static unsigned get_iio_default_buffer_size(double srate_Hz)
 radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_dependencies& dependencies) :
   config(config_), logger(dependencies.logger)
 {
-  // Resolve the RF port identifiers from the per-stream args (fall back to AD936x defaults when absent).
-  const std::string tx_port_id = extract_stream_arg(config.tx_stream_args, "tx_port", iio_default_tx_port);
-  const std::string rx_port_id = extract_stream_arg(config.rx_stream_args, "rx_port", iio_default_rx_port);
-
   auto& phy = dependencies.phy_device;
 
   // Bandwidth and sampling rate are device-wide on the AD936x; program them once.
@@ -60,14 +31,15 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
   }
 
   // Apply the per-channel PHY parameters through the shared PHY wrapper.
+  // TX side.
   for (unsigned i = 0, e = config.tx_port_config.size(); i != e; ++i) {
-    if (!tune_tx_phy_channel(config.tx_port_config[i], tx_port_id, phy)) {
+    if (!tune_tx_phy_channel(config.tx_port_config[i], phy)) {
       return;
     }
   }
-
+  // RX side.
   for (unsigned i = 0, e = config.rx_port_config.size(); i != e; ++i) {
-    if (!tune_rx_phy_channel(config.rx_port_config[i], rx_port_id, phy)) {
+    if (!tune_rx_phy_channel(config.rx_port_config[i], phy)) {
       return;
     }
   }
@@ -114,12 +86,10 @@ void radio_iio_device::stop()
   // TODO: request stop on tx_stream and rx_stream, then transition FSM to STOP.
 }
 
-bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params,
-                                           const std::string&    tx_port_id,
-                                           radio_iio_phy_device& phy) const
+bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params, radio_iio_phy_device& phy) const
 {
-  if (!phy.set_tx_port(tx_params.dev_channel_index, tx_port_id)) {
-    logger.error("[IIO] Failed to select TX port '{}'.", tx_port_id);
+  if (!phy.set_tx_port(tx_params.dev_channel_index, tx_params.rf_port)) {
+    logger.error("[IIO] Failed to select TX port '{}'.", tx_params.rf_port);
     return false;
   }
 
@@ -136,12 +106,10 @@ bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params,
   return true;
 }
 
-bool radio_iio_device::tune_rx_phy_channel(const rx_port_params& rx_params,
-                                           const std::string&    rx_port_id,
-                                           radio_iio_phy_device& phy) const
+bool radio_iio_device::tune_rx_phy_channel(const rx_port_params& rx_params, radio_iio_phy_device& phy) const
 {
-  if (!phy.set_rx_port(rx_params.dev_channel_index, rx_port_id)) {
-    logger.error("[IIO] Failed to select RX port '{}'.", rx_port_id);
+  if (!phy.set_rx_port(rx_params.dev_channel_index, rx_params.rf_port)) {
+    logger.error("[IIO] Failed to select RX port '{}'.", rx_params.rf_port);
     return false;
   }
 

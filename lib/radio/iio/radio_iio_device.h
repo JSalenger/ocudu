@@ -30,8 +30,10 @@ public:
     double tx_gain_dB;
     /// TX frequency in Hz.
     double tx_freq_Hz;
-    /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltageN".
+    /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltage<N>".
     unsigned dev_channel_index;
+    /// AD936x RF port routed to this RF chain.
+    std::string rf_port;
   };
 
   /// Parameters specific to each receive port.
@@ -40,8 +42,10 @@ public:
     double rx_gain_dB;
     /// RX frequency in Hz.
     double rx_freq_Hz;
-    /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltageN".
+    /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltage<N>".
     unsigned dev_channel_index;
+    /// AD936x RF port routed to this RF chain.
+    std::string rf_port;
   };
 
   /// IIO baseband device configuration parameters.
@@ -56,10 +60,6 @@ public:
     std::vector<tx_port_params> tx_port_config;
     /// RX port configuration parameters.
     std::vector<rx_port_params> rx_port_config;
-    /// Raw TX stream args string (key=value,...) used to extract per-stream parameters such as \c tx_port.
-    std::string tx_stream_args;
-    /// Raw RX stream args string (key=value,...) used to extract per-stream parameters such as \c rx_port.
-    std::string rx_stream_args;
   };
 
   /// Describes the dependencies of an IIO baseband device.
@@ -105,12 +105,10 @@ public:
 
 private:
   /// Helper method to tune TX channel parameters of the PHY.
-  bool
-  tune_tx_phy_channel(const tx_port_params& tx_params, const std::string& tx_port_id, radio_iio_phy_device& phy) const;
+  bool tune_tx_phy_channel(const tx_port_params& tx_params, radio_iio_phy_device& phy) const;
 
   /// Helper method to tune RX channel parameters of the PHY.
-  bool
-  tune_rx_phy_channel(const rx_port_params& rx_params, const std::string& rx_port_id, radio_iio_phy_device& phy) const;
+  bool tune_rx_phy_channel(const rx_port_params& rx_params, radio_iio_phy_device& phy) const;
 
   /// States of the IIO device.
   enum class device_states { UNINITIALIZED = 0, SUCCESSFUL_INIT, STOP };
