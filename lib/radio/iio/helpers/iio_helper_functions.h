@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ocudu/adt/expected.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <iio.h>
 #include <string>
@@ -20,8 +21,20 @@ struct iio_args_t {
   std::string rfic_type;
 };
 
-/// \brief Returns a channel name as required by IIO functions (e.g. "voltage0").
-std::string iio_get_channel_name(const std::string& channel_type, unsigned channel_id);
+/// Returns true if the requested RFIC is supported, false otherwise.
+bool check_iio_rfic_support(const std::string&);
+
+/// Lists the supported RFIC.
+void list_supported_iio_rfic();
+
+/// Returns a TX streamer name as required by IIO functions (e.g. "cf-ad9361-dds-core-lpc").
+const char* get_iio_tx_streamer_name(const std::string& rfic_type);
+
+/// Returns a RX streamer name as required by IIO functions (e.g. "cf-ad9361-lpc").
+const char* get_iio_rx_streamer_name(const std::string& rfic_type);
+
+/// Returns a channel name as required by IIO functions (e.g. "voltage0").
+std::string get_iio_channel_name(const std::string& channel_type, unsigned channel_id);
 
 /// \brief Parses the arguments string into known keys.
 ///
@@ -35,6 +48,23 @@ iio_args_t parse_iio_args(const std::string& args, ocudulog::basic_logger& logge
 /// \return the open context on success, \c nullptr otherwise.
 ::iio_context* iio_context_create(const iio_args_t& parsed, ocudulog::basic_logger& logger);
 
+/// Returns a pointer to an IIO device from an already created context.
+::iio_device* iio_device_find(::iio_context* context, const std::string& device);
+
+/// \brief Finds a channel with the given name in the passed device.
+///
+/// \param[in] device IIO device that owns the channel.
+/// \param[in] chn_id Channel name as expected by libiio (e.g. "voltage0").
+/// \param[in] is_tx  Set to true to look up an output channel, false for an input channel.
+/// \return A pointer to the channel on success, an error description otherwise.
+expected<::iio_channel*, std::string> find_channel(::iio_device* device, const char* chn_id, bool is_tx);
+
+/// Finds a 'voltage' channel with the given index and direction in the provided device.
+expected<::iio_channel*, std::string> find_voltage_channel(::iio_device* device, unsigned index, bool is_tx);
+
+/// Finds an 'altvoltage' channel with the given index in the provided device.
+expected<::iio_channel*, std::string> find_altvoltage_channel(::iio_device* device, unsigned index);
+
 /// \brief Writes a string-valued attribute on a libiio channel.
 ///
 /// The implementation is provided by the libiio version-specific source file.
@@ -47,7 +77,6 @@ bool iio_attr_write_string_checked(unsigned                channel_id,
                                    ocudulog::basic_logger& logger);
 
 /// \brief Writes a long-long-valued attribute on a libiio channel.
-///
 /// \return true on success, false otherwise.
 bool iio_attr_write_longlong_checked(unsigned                channel_id,
                                      ::iio_channel*          channel,
@@ -59,7 +88,7 @@ bool iio_attr_write_longlong_checked(unsigned                channel_id,
 void iio_context_cleanup(::iio_context* context, ocudulog::basic_logger& logger);
 
 /// Returns a default analog bandwidth in Hz for a given sampling rate in Hz.
-double iio_srate_Hz_to_bw_Hz(double srate_Hz);
+double get_iio_bw_Hz(double srate_Hz);
 
 /// Converts a libiio integer error value into a string.
 std::string iio_err_to_str(int err);

@@ -25,9 +25,10 @@ class radio_iio_phy_device
 {
 public:
   /// \brief Constructs the PHY wrapper.
-  /// \param[in] context_ Open IIO context that already references the PHY device.
-  /// \param[in] logger_  Shared RF logger.
-  radio_iio_phy_device(::iio_context* context_, std::string_view rfic_type, ocudulog::basic_logger& logger_);
+  /// \param[in] context_  Open IIO context that already references the PHY device.
+  /// \param[in] rfic_type IIO-defined name for the selected RFIC type.
+  /// \param[in] logger_   Shared RF logger.
+  radio_iio_phy_device(::iio_context* context_, const std::string& rfic_type_, ocudulog::basic_logger& logger_);
 
   /// Writes \c sampling_frequency on both RX and TX PHY voltage channels.
   bool set_sampling_rate(double srate_Hz) const;
@@ -53,9 +54,14 @@ public:
   /// Writes \c rf_port_select on the RX PHY voltage channel for the given port index.
   bool set_rx_port(unsigned channel, const std::string& port_id) const;
 
+  /// Returns the RFIC type.
+  const char* get_rfic_type() { return rfic_type.data(); }
+
 private:
   /// Pointer to the AD936x PHY IIO device, owned by the IIO context.
   ::iio_device* phy_device = nullptr;
+  /// Predefined index of predefined RFIC types.
+  std::string rfic_type;
   /// RF logger.
   ocudulog::basic_logger& logger;
 };

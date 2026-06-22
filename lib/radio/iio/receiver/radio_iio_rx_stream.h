@@ -24,12 +24,12 @@ class radio_iio_rx_stream : public baseband_gateway_receiver
 public:
   /// Describes the necessary parameters to create an IIO receive stream.
   struct stream_description {
-    /// Analog bandwidth in Hz.
-    double bw_Hz;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
-    /// Port identifier (e.g. "A_BALANCED", "B_BALANCED").
-    std::string rf_port_id;
+    /// Number of Rx RF ports.
+    size_t nof_rx_ports;
+    /// Size of the Rx buffer (in samples).
+    unsigned rx_buffer_size;
   };
 
   /// Describes the dependencies of an IIO receive stream.
@@ -49,9 +49,9 @@ public:
     phy_device(dependencies.phy_device),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
-    bw_Hz(description.bw_Hz),
     srate_Hz(description.srate_Hz),
-    rf_port_id(description.rf_port_id)
+    nof_rx_ports(description.nof_rx_ports),
+    rx_buffer_size(description.rx_buffer_size)
   {
   }
 
@@ -106,6 +106,10 @@ protected:
   double srate_Hz;
   /// Port identifier.
   std::string rf_port_id;
+  /// Number of Rx RF ports.
+  size_t nof_rx_ports;
+  /// Size of the Rx buffer (in samples).
+  unsigned rx_buffer_size;
 };
 
 /// \brief Builds a concrete IIO receive stream selected at compile time by the legacy/v1 build split.

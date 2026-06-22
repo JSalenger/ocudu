@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "radio_iio_device.h"
+#include "helpers/iio_helper_functions.h"
 #include "radio_iio_phy_device.h"
 #include <regex>
 
@@ -11,7 +12,7 @@ using namespace ocudu;
 static constexpr const char* iio_default_tx_port = "A";
 
 /// [Implementation defined] Default RF port string when the user does not specify "rx_port" in the stream args.
-static constexpr const char* iio_default_rx_port = "A_BALANCED";
+static constexpr const char* iio_default_rx_port = "B_BALANCED";
 
 /// \brief Extracts the value associated with \c key from a key=value(,key=value)* arguments string.
 ///
@@ -31,40 +32,19 @@ static std::string extract_stream_arg(const std::string& args, const std::string
   return default_value;
 }
 
+/// Returns a default buffer size in samples for a given sampling rate in Hz.
+static unsigned get_iio_default_buffer_size(double srate_Hz)
+{
+  // TODO: validate that the resulting number of samples is always meaningful.
+  return static_cast<unsigned>(srate_Hz / 1000);
+}
+
 radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_dependencies& dependencies) :
   config(config_), logger(dependencies.logger)
 {
   // Resolve the RF port identifiers from the per-stream args (fall back to AD936x defaults when absent).
   const std::string tx_port_id = extract_stream_arg(config.tx_stream_args, "tx_port", iio_default_tx_port);
   const std::string rx_port_id = extract_stream_arg(config.rx_stream_args, "rx_port", iio_default_rx_port);
-
-  // Construct the TX stream.
-  const radio_iio_tx_stream::stream_description tx_desc{
-      .bw_Hz = config.bw_Hz, .srate_Hz = config.srate_Hz, .rf_port_id = tx_port_id};
-  const radio_iio_tx_stream::stream_dependencies tx_deps{.context    = dependencies.context,
-                                                         .phy_device = dependencies.phy_device,
-                                                         .notifier   = dependencies.notifier,
-                                                         .logger     = dependencies.logger};
-
-  tx_stream = create_iio_tx_stream(tx_desc, tx_deps);
-  if (tx_stream == nullptr) {
-    logger.error("[IIO] TX stream construction failed.");
-    return;
-  }
-
-  // Construct the RX stream.
-  const radio_iio_rx_stream::stream_description rx_desc{
-      .bw_Hz = config.bw_Hz, .srate_Hz = config.srate_Hz, .rf_port_id = rx_port_id};
-  const radio_iio_rx_stream::stream_dependencies rx_deps{.context    = dependencies.context,
-                                                         .phy_device = dependencies.phy_device,
-                                                         .notifier   = dependencies.notifier,
-                                                         .logger     = dependencies.logger};
-
-  rx_stream = create_iio_rx_stream(rx_desc, rx_deps);
-  if (rx_stream == nullptr) {
-    logger.error("[IIO] RX stream construction failed.");
-    return;
-  }
 
   auto& phy = dependencies.phy_device;
 
@@ -90,6 +70,35 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
     if (!tune_rx_phy_channel(config.rx_port_config[i], rx_port_id, phy)) {
       return;
     }
+  }
+
+  // Construct the TX stream.
+  const radio_iio_tx_stream::stream_description  tx_desc{.srate_Hz     = config.srate_Hz,
+                                                         .nof_tx_ports = config.tx_port_config.size(),
+                                                         .tx_buffer_size = get_iio_default_buffer_size(config.srate_Hz)};
+  const radio_iio_tx_stream::stream_dependencies tx_deps{.context    = dependencies.context,
+                                                         .phy_device = dependencies.phy_device,
+                                                         .notifier   = dependencies.notifier,
+                                                         .logger     = dependencies.logger};
+  tx_stream = create_iio_tx_stream(tx_desc, tx_deps);
+  if (tx_stream == nullptr) {
+    logger.error("[IIO] TX stream construction failed.");
+    return;
+  }
+
+  // Construct the RX stream.
+  const radio_iio_rx_stream::stream_description  rx_desc{.srate_Hz     = config.srate_Hz,
+                                                         .nof_rx_ports = config.rx_port_config.size(),
+                                                         .rx_buffer_size = get_iio_default_buffer_size(config.srate_Hz)};
+  const radio_iio_rx_stream::stream_dependencies rx_deps{.context    = dependencies.context,
+                                                         .phy_device = dependencies.phy_device,
+                                                         .notifier   = dependencies.notifier,
+                                                         .logger     = dependencies.logger};
+
+  rx_stream = create_iio_rx_stream(rx_desc, rx_deps);
+  if (rx_stream == nullptr) {
+    logger.error("[IIO] RX stream construction failed.");
+    return;
   }
 
   state.store(device_states::SUCCESSFUL_INIT);

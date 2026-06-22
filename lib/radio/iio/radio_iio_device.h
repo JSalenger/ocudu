@@ -52,10 +52,6 @@ public:
     double bw_Hz;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
-    /// Number of Tx RF ports.
-    size_t nof_tx_ports;
-    /// Number of Rx RF ports.
-    size_t nof_rx_ports;
     /// TX port configuration parameters.
     std::vector<tx_port_params> tx_port_config;
     /// RX port configuration parameters.

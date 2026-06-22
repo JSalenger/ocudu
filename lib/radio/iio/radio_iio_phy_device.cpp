@@ -18,29 +18,6 @@ struct iio_txrx_channels {
 
 } // namespace
 
-/// \brief Finds a channel with the given name in the PHY device.
-///
-/// \param[in] phy_device PHY device that owns the channel.
-/// \param[in] chn_id     Channel name as expected by libiio (e.g. "voltage0").
-/// \param[in] is_tx      Set to true to look up an output channel, false for an input channel.
-/// \return A pointer to the channel on success, an error description otherwise.
-static expected<::iio_channel*, std::string> find_channel(::iio_device* phy_device, const char* chn_id, bool is_tx)
-{
-  ::iio_channel* channel = ::iio_device_find_channel(phy_device, chn_id, is_tx);
-  if (channel == nullptr) {
-    return make_unexpected(
-        fmt::format("[IIO] Couldn't find the PHY device {} channel '{}'", is_tx ? "TX" : "RX", chn_id));
-  }
-
-  return channel;
-}
-
-/// Finds a 'voltage' channel with the given index and direction in the PHY device.
-static expected<::iio_channel*, std::string> find_voltage_channel(::iio_device* phy_device, unsigned index, bool is_tx)
-{
-  return find_channel(phy_device, fmt::format("voltage{}", index).c_str(), is_tx);
-}
-
 /// Finds the input and output 'voltage' channels with the given index in the PHY device.
 static expected<iio_txrx_channels, std::string> find_voltage_channels(::iio_device* phy_device, unsigned index)
 {
@@ -57,18 +34,18 @@ static expected<iio_txrx_channels, std::string> find_voltage_channels(::iio_devi
   return iio_txrx_channels{.tx = *tx_channel, .rx = *rx_channel};
 }
 
-/// Finds an 'altvoltage' channel with the given index in the PHY device.
-static expected<::iio_channel*, std::string> find_altvoltage_channel(::iio_device* phy_device, unsigned index)
-{
-  // Both \c altvoltage LO channels are exposed as outputs (DDS) regardless of the RF direction they tune.
-  return find_channel(phy_device, fmt::format("altvoltage{}", index).c_str(), true);
-}
-
 radio_iio_phy_device::radio_iio_phy_device(::iio_context*          context_,
-                                           std::string_view        rfic_type,
+                                           const std::string&      rfic_type_,
                                            ocudulog::basic_logger& logger_) :
   logger(logger_)
 {
+  // Check if the requested RFIC is supported and try to find a PHY device.
+  rfic_type = rfic_type_.data();
+  if (!check_iio_rfic_support(rfic_type)) {
+    fmt::print("[IIO] Unsupported RFIC type '{}'.\n", rfic_type);
+    list_supported_iio_rfic();
+    return;
+  }
   phy_device = ::iio_context_find_device(context_, fmt::format("{}-phy", rfic_type).c_str());
   report_fatal_error_if_not(phy_device, "[IIO] Couldn't find the '{}' PHY device", rfic_type);
 }

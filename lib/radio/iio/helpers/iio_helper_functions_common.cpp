@@ -7,7 +7,100 @@
 
 using namespace ocudu;
 
-std::string ocudu::iio_get_channel_name(const std::string& channel_type, unsigned channel_id)
+namespace {
+/// RFIC descriptor storing IIO-defined names.
+struct rfic_descriptor {
+  /// IIO-defined names of the supported RFIC, e.g. ad9361.
+  const char* rfic;
+  /// IIO-defined name of the TX streaming device corresponding to the supported RFIC.
+  const char* tx_streamer;
+  /// IIO-defined name of the RX streaming device corresponding to the supported RFIC
+  const char* rx_streamer;
+};
+} // namespace
+
+/// Currently only AD936x RFIC devices are supported.
+static constexpr unsigned NOF_SUPPORTED_RFIC = 1;
+
+/// IIO-defined names of the supported RFIC types.
+static constexpr std::array<rfic_descriptor, NOF_SUPPORTED_RFIC> supported_rfics = {
+    rfic_descriptor{.rfic = "ad9361", .tx_streamer = "cf-ad9361-dds-core-lpc", .rx_streamer = "cf-ad9361-lpc"}};
+
+bool ocudu::check_iio_rfic_support(const std::string& rfic_type)
+{
+  for (unsigned i = 0, e = supported_rfics.size(); i != e; ++i) {
+    if (rfic_type == supported_rfics[i].rfic) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+void ocudu::list_supported_iio_rfic()
+{
+  // Print supported RFIC types.
+  fmt::memory_buffer buf;
+  fmt::format_to(std::back_inserter(buf), "Supported IIO device types: ");
+  for (auto it = supported_rfics.begin(); it != supported_rfics.end(); ++it) {
+    if (it != supported_rfics.begin()) {
+      fmt::format_to(std::back_inserter(buf), ", ");
+    }
+    fmt::format_to(std::back_inserter(buf), "{}", it->rfic);
+  }
+  fmt::println("{}.", fmt::to_string(buf));
+}
+
+const char* ocudu::get_iio_tx_streamer_name(const std::string& rfic_type)
+{
+  for (unsigned i = 0, e = supported_rfics.size(); i != e; ++i) {
+    if (rfic_type == supported_rfics[i].rfic) {
+      return supported_rfics[i].tx_streamer;
+    }
+  }
+
+  return "";
+}
+
+const char* ocudu::get_iio_rx_streamer_name(const std::string& rfic_type)
+{
+  for (unsigned i = 0, e = supported_rfics.size(); i != e; ++i) {
+    if (rfic_type == supported_rfics[i].rfic) {
+      return supported_rfics[i].rx_streamer;
+    }
+  }
+
+  return "";
+}
+
+::iio_device* ocudu::iio_device_find(::iio_context* context, const std::string& device)
+{
+  return ::iio_context_find_device(context, device.data());
+}
+
+expected<::iio_channel*, std::string> ocudu::find_channel(::iio_device* device, const char* chn_id, bool is_tx)
+{
+  ::iio_channel* channel = ::iio_device_find_channel(device, chn_id, is_tx);
+  if (channel == nullptr) {
+    return make_unexpected(
+        fmt::format("[IIO] Couldn't find the PHY device {} channel '{}'", is_tx ? "TX" : "RX", chn_id));
+  }
+
+  return channel;
+}
+
+expected<::iio_channel*, std::string> ocudu::find_voltage_channel(::iio_device* device, unsigned index, bool is_tx)
+{
+  return find_channel(device, fmt::format("voltage{}", index).c_str(), is_tx);
+}
+
+expected<::iio_channel*, std::string> ocudu::find_altvoltage_channel(::iio_device* device, unsigned index)
+{
+  // Both \c altvoltage LO channels are exposed as outputs (DDS) regardless of the RF direction they tune.
+  return find_channel(device, fmt::format("altvoltage{}", index).c_str(), true);
+}
+
+std::string ocudu::get_iio_channel_name(const std::string& channel_type, unsigned channel_id)
 {
   return fmt::format("{}{}", channel_type, channel_id);
 }
@@ -53,7 +146,7 @@ void ocudu::iio_context_cleanup(::iio_context* context, ocudulog::basic_logger& 
   logger.debug("[IIO] IIO context destroyed successfully.");
 }
 
-double ocudu::iio_srate_Hz_to_bw_Hz(double srate_Hz)
+double ocudu::get_iio_bw_Hz(double srate_Hz)
 {
   // TODO: validate that the resulting bandwidth is within the AD936x supported range and snap to a supported value.
   return srate_Hz / 1.536;

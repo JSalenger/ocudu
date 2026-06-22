@@ -23,12 +23,12 @@ class radio_iio_tx_stream : public baseband_gateway_transmitter
 public:
   /// Describes the necessary parameters to create an IIO transmit stream.
   struct stream_description {
-    /// Analog bandwidth in Hz.
-    double bw_Hz;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
-    /// Port identifier (e.g. "A").
-    std::string rf_port_id;
+    /// Number of Tx RF ports.
+    size_t nof_tx_ports;
+    /// Size of the Tx buffer (in samples).
+    unsigned tx_buffer_size;
   };
 
   /// Describes the dependencies of an IIO transmit stream.
@@ -48,9 +48,9 @@ public:
     phy_device(dependencies.phy_device),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
-    bw_Hz(description.bw_Hz),
     srate_Hz(description.srate_Hz),
-    rf_port_id(description.rf_port_id)
+    nof_tx_ports(description.nof_tx_ports),
+    tx_buffer_size(description.tx_buffer_size)
   {
   }
 
@@ -94,12 +94,12 @@ protected:
 
   /// Tx sample size in bytes.
   size_t tx_sample_size;
-  /// Analog bandwidth in Hz.
-  double bw_Hz;
   /// Baseband sampling rate in Hz.
   double srate_Hz;
-  /// Port identifier.
-  std::string rf_port_id;
+  /// Number of Tx RF ports.
+  size_t nof_tx_ports;
+  /// Size of the Tx buffer (in samples).
+  unsigned tx_buffer_size;
 };
 
 /// \brief Builds a concrete IIO transmit stream selected at compile time by the legacy/v1 build split.

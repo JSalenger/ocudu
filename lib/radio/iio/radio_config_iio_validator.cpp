@@ -31,7 +31,8 @@ static bool validate_args_format(const std::string& args)
   }
 
   std::cmatch cmatch;
-  std::regex  exp_args(R"(^([a-zA-Z_][a-zA-Z_0-9]*=[A-Za-z0-9_:./\-]+)(,[a-zA-Z_][a-zA-Z_0-9]*=[A-Za-z0-9_:./\-]+)*$)");
+  std::regex  exp_args(
+      R"(^([a-zA-Z_][a-zA-Z_0-9]*=[A-Za-z0-9_:./\-]+)(\s*,\s*[a-zA-Z_][a-zA-Z_0-9]*=[A-Za-z0-9_:./\-]+)*$)");
   std::regex_match(args.c_str(), cmatch, exp_args);
 
   if (cmatch.empty()) {

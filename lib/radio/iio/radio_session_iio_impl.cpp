@@ -39,11 +39,9 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
     const auto& tx_stream_cfg = radio_config.tx_streams[stream_id];
     const auto& rx_stream_cfg = radio_config.rx_streams[stream_id];
 
-    auto dev_config = radio_iio_device::iio_dev_config{.device_id = stream_id,
-                                                       .bw_Hz    = iio_srate_Hz_to_bw_Hz(radio_config.sampling_rate_Hz),
-                                                       .srate_Hz = radio_config.sampling_rate_Hz,
-                                                       .nof_tx_ports   = tx_stream_cfg.channels.size(),
-                                                       .nof_rx_ports   = rx_stream_cfg.channels.size(),
+    auto dev_config = radio_iio_device::iio_dev_config{.device_id      = stream_id,
+                                                       .bw_Hz          = get_iio_bw_Hz(radio_config.sampling_rate_Hz),
+                                                       .srate_Hz       = radio_config.sampling_rate_Hz,
                                                        .tx_stream_args = tx_stream_cfg.args,
                                                        .rx_stream_args = rx_stream_cfg.args};
 

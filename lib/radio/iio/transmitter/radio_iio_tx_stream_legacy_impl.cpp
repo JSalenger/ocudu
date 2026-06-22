@@ -1,11 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+#include "../helpers/iio_helper_functions.h"
+#include "../iio_metadata.h"
+#include "../radio_iio_phy_device.h"
 #include "radio_iio_tx_stream.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
 #include "ocudu/radio/radio_event_notifier.h"
 
 using namespace ocudu;
+
+constexpr unsigned IX_CHANNEL_OFFSET = 2;
 
 namespace {
 
@@ -38,19 +43,94 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
                                                                  const stream_dependencies& dependencies) :
   radio_iio_tx_stream(description, dependencies)
 {
-  // TODO: look up cf-ad9361-dds-core-lpc on the context, locate the voltage0/voltage1 channels, enable them.
+  // Adjust the number of Tx channels of the current stream.
+  tx_i.resize(nof_tx_ports);
+  tx_q.resize(nof_tx_ports);
 
-  // Ask the PHY device wrapper to program the TX port / LO / gain / bandwidth
+  // Acquire Tx streaming device.
+  const char* rfic_type        = dependencies.phy_device.get_rfic_type();
+  const char* tx_streamer_name = get_iio_tx_streamer_name(rfic_type);
+  tx_device                    = iio_device_find(&dependencies.context, tx_streamer_name);
+  if (tx_device == nullptr) {
+    logger.error("[IIO] No Tx streaming IIO devices found.");
+    return;
+  }
+  logger.debug("[IIO] Found new '{}' Tx.", tx_streamer_name);
 
-  // Write sampling_frequency on this streaming device
+  // TODO: check if programming the sampling rate of the Tx streamer is really required. If not, parameter might go away
+  // from description.
 
-  // Tune the kernel buffer count for network backends, then create the legacy iio_buffer with
-  // iio_device_create_buffer(tx_device, nof_samples, false).
+  // Initialize Tx streaming IIO channel(s).
+  for (unsigned i = 0, e = nof_tx_ports; i != e; ++i) {
+    auto tx_channel_i = find_voltage_channel(tx_device, i * IX_CHANNEL_OFFSET, true);
+    if (!tx_channel_i.has_value()) {
+      tx_channel_i = find_altvoltage_channel(tx_device, i * IX_CHANNEL_OFFSET);
+      if (tx_channel_i == nullptr) {
+        logger.error("[IIO] Couldn't get I-channel for IIO device type {} and Tx channel {}.", rfic_type, i);
+        return;
+      }
+    }
+    tx_i[i] = *tx_channel_i;
+
+    auto tx_channel_q = find_voltage_channel(tx_device, i * IX_CHANNEL_OFFSET + 1, true);
+    if (!tx_channel_q.has_value()) {
+      tx_channel_q = find_altvoltage_channel(tx_device, i * IX_CHANNEL_OFFSET + 1);
+      if (!tx_channel_q.has_value()) {
+        logger.error("[IIO] Couldn't get Q-channel for IIO device type {} and Tx channel {}.", rfic_type, i);
+        return;
+      }
+    }
+    tx_q[i] = *tx_channel_q;
+
+    // Enable the TX streaming channel.
+    ::iio_channel_enable(tx_i[i]);
+    ::iio_channel_enable(tx_q[i]);
+    logger.debug("[IIO] Tx streaming channel {} enabled succesfully for IIO device type {}.", i, rfic_type);
+  }
+
+  // TODO: execute only for network or usb backends (requires passing type of backend)?
+  // Tune the kernel buffer count (optimized for network backends).
+  ::iio_device_set_kernel_buffers_count(tx_device, 32);
+
+  // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
+  // Create an IIO buffer for the Tx stream.
+  constexpr unsigned NOF_BUFFER_BLOCKS = 1;
+  size_t             nof_samples       = static_cast<size_t>(NOF_BUFFER_BLOCKS * tx_buffer_size);
+  bool               cyclic_buff       = false;
+  tx_buffer                            = ::iio_device_create_buffer(tx_device, nof_samples, cyclic_buff);
+  if (tx_buffer == nullptr) {
+    logger.error("[IIO] Unable to create a Tx streamer for IIO device type {} [buffer size={}, cyclic={}].",
+                 rfic_type,
+                 nof_samples,
+                 cyclic_buff);
+    return;
+  }
+  fmt::print("[IIO] Created Tx streamer for IIO device type {} [buffer size={}, cyclic={}].\n",
+             rfic_type,
+             nof_samples,
+             cyclic_buff);
+
+  // Retrieve the sample size from the IIO device.
+  tx_sample_size = ::iio_device_get_sample_size(tx_device);
 }
 
 radio_iio_tx_stream_legacy_impl::~radio_iio_tx_stream_legacy_impl()
 {
-  // TODO: destroy the iio_buffer and disable the streaming channels.
+  // Destroy Tx streamer (buffer).
+  if (tx_buffer) {
+    ::iio_buffer_destroy(tx_buffer);
+    logger.debug("[IIO] Tx streamer (buffer) destroyed succesfully.");
+  }
+
+  // Disable the Tx streaming channels.
+  for (unsigned ix = 0, ix_last = tx_i.size(); ix != ix_last; ++ix) {
+    if (tx_i[ix]) {
+      ::iio_channel_disable(tx_i[ix]);
+    }
+    if (tx_q[ix]) {
+      ::iio_channel_disable(tx_q[ix]);
+    }
+  }
 }
 
 void radio_iio_tx_stream_legacy_impl::transmit(const baseband_gateway_buffer_reader&        data,
