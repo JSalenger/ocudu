@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "../helpers/iio_helper_functions.h"
 #include "ocudu/gateways/baseband/baseband_gateway_transmitter.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <atomic>
@@ -11,8 +12,9 @@
 
 namespace ocudu {
 
-class radio_iio_phy_device;
 class radio_event_notifier;
+class radio_iio_fpga_status_checker;
+class radio_iio_phy_device;
 
 /// \brief Abstract base for an IIO-backed gateway transmitter.
 ///
@@ -23,6 +25,8 @@ class radio_iio_tx_stream : public baseband_gateway_transmitter
 public:
   /// Describes the necessary parameters to create an IIO transmit stream.
   struct stream_description {
+    /// Streaming device name.
+    const char* device_name;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
     /// Number of Tx RF ports.
@@ -35,8 +39,8 @@ public:
   struct stream_dependencies {
     /// IIO context that owns the streaming device.
     ::iio_context& context;
-    /// PHY device wrapper used for tuning gain / LO / bandwidth / port selection.
-    radio_iio_phy_device& phy_device;
+    /// FPGA status checker obtained from a PHY device.
+    const radio_iio_fpga_status_checker& fpga_status_checker;
     /// Radio notification interface.
     radio_event_notifier& notifier;
     /// Logger.
@@ -45,7 +49,7 @@ public:
 
   radio_iio_tx_stream(const stream_description& description, const stream_dependencies& dependencies) :
     context(dependencies.context),
-    phy_device(dependencies.phy_device),
+    fpga_status_checker(dependencies.fpga_status_checker),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
     srate_Hz(description.srate_Hz),
@@ -69,13 +73,35 @@ public:
   bool init_successful() const { return state.load() == tx_states::SUCCESSFUL_INIT; }
 
 protected:
+  /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.
+  ::iio_channel* find_stream_channel(unsigned channel_index) const
+  {
+    // Try first the voltage<N> channel.
+    auto tx_channel = find_voltage_channel(tx_device, channel_index, true);
+    if (tx_channel.has_value()) {
+      return *tx_channel;
+    }
+    logger.warning("{}", tx_channel.error());
+
+    // On failure fall back to an altvoltage<N> channel.
+    tx_channel = find_altvoltage_channel(tx_device, channel_index);
+    if (!tx_channel.has_value()) {
+      logger.warning("{}", tx_channel.error());
+      return nullptr;
+    }
+    return *tx_channel;
+  }
+
+  /// Offset between channels belonging to different ports.
+  static constexpr unsigned port_channels_offset = 2u;
+
   /// Transmit stream states.
   enum class tx_states : unsigned { UNINITIALIZED = 0, SUCCESSFUL_INIT, STREAMING, STOP };
 
   /// IIO context.
   ::iio_context& context;
-  /// PHY device wrapper used to tune the AD936x.
-  radio_iio_phy_device& phy_device;
+  /// FPGA status checker obtained from a PHY device.
+  const radio_iio_fpga_status_checker& fpga_status_checker;
   /// Radio notification interface.
   radio_event_notifier& notifier;
   /// RF logger.

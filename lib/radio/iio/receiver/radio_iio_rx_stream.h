@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "../helpers/iio_helper_functions.h"
 #include "ocudu/gateways/baseband/baseband_gateway_receiver.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <atomic>
@@ -12,8 +13,9 @@
 
 namespace ocudu {
 
-class radio_iio_phy_device;
 class radio_event_notifier;
+class radio_iio_fpga_status_checker;
+class radio_iio_phy_device;
 
 /// \brief Abstract base for an IIO-backed gateway receiver.
 ///
@@ -24,6 +26,8 @@ class radio_iio_rx_stream : public baseband_gateway_receiver
 public:
   /// Describes the necessary parameters to create an IIO receive stream.
   struct stream_description {
+    /// Streaming device name.
+    const char* device_name;
     /// Baseband sampling rate in Hz.
     double srate_Hz;
     /// Number of Rx RF ports.
@@ -36,8 +40,8 @@ public:
   struct stream_dependencies {
     /// IIO context that owns the streaming device.
     ::iio_context& context;
-    /// PHY device wrapper used for tuning gain / LO / bandwidth / port selection.
-    radio_iio_phy_device& phy_device;
+    /// FPGA status checker obtained from a PHY device.
+    const radio_iio_fpga_status_checker& fpga_status_checker;
     /// Radio notification interface.
     radio_event_notifier& notifier;
     /// Logger.
@@ -46,7 +50,7 @@ public:
 
   radio_iio_rx_stream(const stream_description& description, const stream_dependencies& dependencies) :
     context(dependencies.context),
-    phy_device(dependencies.phy_device),
+    fpga_status_checker(dependencies.fpga_status_checker),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
     srate_Hz(description.srate_Hz),
@@ -74,14 +78,61 @@ public:
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == rx_states::SUCCESSFUL_INIT; }
 
+  /// This struct is used to indicate a reception timestamp discontinuity.
+  struct rx_block_status {
+    /// True when an overflow should be notified for this block.
+    bool overflow = false;
+    /// Expected timestamp of the next received block.
+    baseband_gateway_timestamp next_expected = 0;
+  };
+
+  /// \brief Checks RX block timestamp continuity. A parsed packet header timestamp that jumps away from the expected
+  /// value indicates dropped blocks.
+  /// \param[in] received_ts Timestamp parsed from the block header.
+  /// \param[in] expected_ts Expected timestamp of the received block.
+  /// \param[in] nof_samples Number of payload samples received in a block, used to compute the next expected timestamp.
+  ///
+  /// \return The overflow flag and the next expected timestamp.
+  static rx_block_status check_rx_block_continuity(baseband_gateway_timestamp                received_ts,
+                                                   std::optional<baseband_gateway_timestamp> expected_ts,
+                                                   unsigned                                  nof_samples)
+  {
+    rx_block_status dec;
+    dec.overflow      = expected_ts.has_value() && (received_ts != *expected_ts);
+    dec.next_expected = received_ts + nof_samples;
+    return dec;
+  }
+
 protected:
+  /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.
+  ::iio_channel* find_stream_channel(unsigned channel_index) const
+  {
+    // Try first the voltage<N> channel.
+    auto rx_channel = find_voltage_channel(rx_device, channel_index, false);
+    if (rx_channel.has_value()) {
+      return *rx_channel;
+    }
+    logger.warning("{}", rx_channel.error());
+
+    // On failure fall back to an altvoltage<N> channel.
+    rx_channel = find_altvoltage_channel(rx_device, channel_index, false);
+    if (!rx_channel.has_value()) {
+      logger.warning("{}", rx_channel.error());
+      return nullptr;
+    }
+    return *rx_channel;
+  }
+
+  /// Offset between channels belonging to different ports.
+  static constexpr unsigned port_channels_offset = 2u;
+
   /// Receive stream states.
   enum class rx_states : unsigned { UNINITIALIZED = 0, SUCCESSFUL_INIT, STREAMING, STOP };
 
   /// IIO context.
   ::iio_context& context;
-  /// PHY device wrapper used to tune the AD936x.
-  radio_iio_phy_device& phy_device;
+  /// FPGA status checker obtained from the PHY device.
+  const radio_iio_fpga_status_checker& fpga_status_checker;
   /// Radio notification interface.
   radio_event_notifier& notifier;
   /// RF logger.

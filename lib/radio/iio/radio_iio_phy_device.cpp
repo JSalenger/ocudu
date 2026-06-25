@@ -8,6 +8,15 @@
 
 using namespace ocudu;
 
+/// AD936x DMA status register address (shared between RX overflow and TX underflow indications).
+constexpr uint32_t adi_axi_user_interface_status_register = 0x80000088;
+
+/// RX overflow indication bit in the DMA status register.
+constexpr uint32_t adi_rx_overflow_bit = 0x4;
+
+/// TX underflow indication bit in the DMA status register.
+constexpr uint32_t adi_tx_underflow_bit = 0x1;
+
 namespace {
 
 /// Helper struct aggregating input and output 'voltage' channels in the PHY device.
@@ -176,4 +185,42 @@ bool radio_iio_phy_device::set_rx_port(unsigned channel, const std::string& port
   }
 
   return iio_attr_write_string_checked(channel, rx_channel.value(), "rf_port_select", port_id, logger);
+}
+
+bool radio_iio_phy_device::is_rx_dma_overflow(::iio_device* rx_device) const
+{
+  uint32_t status = 0;
+  if (::iio_device_reg_read(rx_device, adi_axi_user_interface_status_register, &status) != 0) {
+    return false;
+  }
+  // Check the overflow bit.
+  if ((status & adi_rx_overflow_bit) == 0) {
+    return false;
+  }
+
+  // Clear the overflow bit and notify the event.
+  ::iio_device_reg_write(rx_device, adi_axi_user_interface_status_register, status);
+  return true;
+}
+
+bool radio_iio_phy_device::is_tx_dma_underflow(iio_device* tx_device) const
+{
+  uint32_t status = 0;
+  if (::iio_device_reg_read(tx_device, adi_axi_user_interface_status_register, &status) != 0) {
+    return false;
+  }
+  // Check the underflow bit.
+  if ((status & adi_tx_underflow_bit) == 0) {
+    return false;
+  }
+
+  // Clear the underflow bit and notify the event.
+  ::iio_device_reg_write(tx_device, adi_axi_user_interface_status_register, status);
+  return true;
+}
+
+bool radio_iio_phy_device::is_tx_packet_late() const
+{
+  // TODO: mmap the SRS AXI Controller register if the backend is 'local' and check the 'TX FIFO late' register.
+  return false;
 }

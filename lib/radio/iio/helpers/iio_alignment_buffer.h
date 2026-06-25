@@ -1,0 +1,173 @@
+// SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
+#pragma once
+
+#include "ocudu/adt/complex.h"
+#include "ocudu/adt/span.h"
+#include "ocudu/gateways/baseband/baseband_gateway_timestamp.h"
+#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
+#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer.h"
+#include "ocudu/ocuduvec/copy.h"
+#include "ocudu/ocuduvec/zero.h"
+#include "ocudu/support/error_handling.h"
+#include "ocudu/support/ocudu_assert.h"
+
+namespace ocudu {
+
+/// \brief Non-owning, zero-copy view over a single IIO DMA block payload. It bridges a fixed-size DMA block payload
+/// to arbitrary per-call sample counts.
+///
+/// The caller loads the current block's payload via \ref load_block (no copy — the buffer holds a non-owning \c span).
+/// It can then drain the block with \ref read (RX path) until it becomes empty, or fill it with \ref append (TX path)
+/// until the buffer is full, at which point a new block must be loaded.
+///
+/// \note Currently limited to SISO only.
+class iio_alignment_buffer
+{
+public:
+  explicit iio_alignment_buffer(unsigned nof_ports_) : nof_ports(nof_ports_)
+  {
+    // TODO: remove and extend the class to support MIMO.
+    report_error_if_not(nof_ports == 1u, "Alignment buffer currently supports SISO only");
+  }
+
+  /// Loads a new block payload and its base timestamp (the timestamp of the first sample).
+  void load_block(span<ci16_t> data, baseband_gateway_timestamp base_timestamp)
+  {
+    payload                = data;
+    buffer_start_timestamp = base_timestamp;
+    offset                 = 0u;
+  }
+
+  /// Returns the timestamp of the sample at the current read/write position.
+  baseband_gateway_timestamp current_ts() const { return buffer_start_timestamp + offset; }
+
+  /// \brief Reads the contents of the current block.
+  ///
+  /// Copies up to \c output's capacity from the current block into \c output, advancing the read offset and clearing
+  /// the buffer once the block is fully read.
+  ///
+  /// \return The number of samples copied into \c output.
+  unsigned read(baseband_gateway_buffer_writer& output)
+  {
+    // TODO: replace with MIMO support.
+    // approach 1) deinterleave the input containing data for both ports, write them to the output per-port buffer.
+    // approach 2) create one sub-stream per port, if possible, call load_block per port, then read data for a port.
+    static constexpr unsigned i_port = 0u;
+
+    ocudu_assert(output.get_nof_samples() > 0, "Output size cannot be zero.");
+    ocudu_assert(output.get_nof_channels() == nof_ports,
+                 "The number of output ports (i.e., {}) does not match the number of buffer ports (i.e. {}).",
+                 output.get_nof_channels(),
+                 nof_ports);
+    ocudu_assert(!empty(), "Attempting to read samples from an empty buffer.");
+
+    // Select the minimum among the samples to process and the number of stored samples that have not been read.
+    unsigned nof_available_samples = payload.size() - offset;
+    unsigned count                 = get_available_nof_samples(output.get_nof_samples());
+
+    // Select view of the temporary buffer.
+    span<const ci16_t> temp_buffer_src = get_view(count);
+
+    // Select view of the output samples.
+    span<ci16_t> temp_buffer_dst = output.get_channel_buffer(i_port).first(count);
+
+    ocuduvec::copy(temp_buffer_dst, temp_buffer_src);
+    advance(count);
+
+    // Clear the buffer if all available samples have been read.
+    if (count == nof_available_samples) {
+      clear();
+    }
+
+    // Return the number of read samples.
+    return count;
+  }
+
+  /// \brief Appends input samples into the current block, handling TX discontinuities.
+  ///
+  /// If the size of the alignment buffer is smaller than the input buffer, samples are copied until the alignment
+  /// buffer is full. If the size of the alignment buffer is larger than the input buffer, all samples are copied into
+  /// the alignment buffer, and subsequent calls to this method will write into the remaining alignment buffer samples
+  /// until the buffer is full.
+  ////
+  /// - If the timestamp is contiguous, it copies as many input samples as fit and returns the number consumed.
+  /// - If the input timestamp doesn't align with the last written one, the block must be zero-padded:
+  ///   - input TS is behind the write offset (late): the whole input is dropped, returning \c input.get_nof_samples();
+  ///   - input TS is ahead of the write offset (gap): zero-padding samples are added, bounded by the remaining block
+  ///   space; if the padding fills the block, the method returns 0 so the caller acquires the next block.
+  unsigned append(const baseband_gateway_buffer_reader& input, baseband_gateway_timestamp input_ts)
+  {
+    // TODO: replace with MIMO support - see the comments in \ref read method.
+    static constexpr unsigned i_port = 0u;
+
+    ocudu_assert(!empty(), "Cannot append to an empty buffer.");
+    ocudu_assert(input.get_nof_channels() == nof_ports,
+                 "The number of input ports (i.e., {}) does not match the number of buffer ports (i.e. {}).",
+                 input.get_nof_channels(),
+                 nof_ports);
+
+    // Late input: drop it entirely, don't copy samples that are still on-time, as this may stall the caller eventually.
+    if (input_ts < current_ts()) {
+      return input.get_nof_samples();
+    }
+
+    // Input is ahead of the current write position: fill the gap by zero-padding within the current block only.
+    if (input_ts > current_ts()) {
+      const unsigned pad = static_cast<unsigned>(std::min<baseband_gateway_timestamp>(
+          input_ts - current_ts(), static_cast<baseband_gateway_timestamp>(payload.size() - offset)));
+      ocuduvec::zero(get_view(pad));
+      advance(pad);
+
+      // The padding filled the block: defer the remaining gap to the next block's header.
+      if (exhausted()) {
+        return 0;
+      }
+    }
+
+    // Contiguous: copy as many input samples as fit in the current block.
+    const unsigned n = get_available_nof_samples(input.get_nof_samples());
+    ocuduvec::copy(get_view(n), input.get_channel_buffer(i_port).first(n));
+    advance(n);
+    return n;
+  }
+
+  /// Returns the number of contiguous samples available in the current block, capped at \c requested.
+  unsigned get_available_nof_samples(unsigned requested) const
+  {
+    const unsigned remaining = payload.size() - offset;
+    return std::min(requested, remaining);
+  }
+
+  /// Returns a view of the next \c count samples in the current block.
+  span<ci16_t> get_view(unsigned count) const
+  {
+    ocudu_assert(!empty(), "Cannot get a view of an empty buffer.");
+    return payload.subspan(offset, count);
+  }
+
+  /// Clears the pointer to a data buffer.
+  void clear() { load_block({}, 0u); }
+
+  /// Advances the current read/write offset by \c count samples.
+  void advance(unsigned count) { offset += count; }
+
+  /// Returns true when the current block payload has been fully used.
+  bool exhausted() const { return offset == payload.size(); }
+
+  /// Returns \c true if the buffer is empty, \c false otherwise.
+  bool empty() const { return payload.data() == nullptr; }
+
+private:
+  /// View of the current block's payload (samples after the header).
+  span<ci16_t> payload;
+  /// Offset, in samples, from the start of the payload. Used for getting a view of available samples.
+  unsigned offset = 0;
+  /// Number of ports of the buffer.
+  unsigned nof_ports;
+  /// Timestamp of the first payload sample of the current block.
+  baseband_gateway_timestamp buffer_start_timestamp = 0;
+};
+
+} // namespace ocudu

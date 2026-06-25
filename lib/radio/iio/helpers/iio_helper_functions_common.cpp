@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+#include "../iio_constants.h"
 #include "iio_helper_functions.h"
+#include "ocudu/support/ocudu_assert.h"
 #include <charconv>
+#include <cstring>
 #include <optional>
 #include <regex>
 
@@ -89,10 +92,9 @@ expected<::iio_channel*, std::string> ocudu::find_voltage_channel(::iio_device* 
   return find_channel(device, get_iio_channel_name("voltage", index), is_tx);
 }
 
-expected<::iio_channel*, std::string> ocudu::find_altvoltage_channel(::iio_device* device, unsigned index)
+expected<::iio_channel*, std::string> ocudu::find_altvoltage_channel(::iio_device* device, unsigned index, bool is_tx)
 {
-  // Both \c altvoltage LO channels are exposed as outputs (DDS) regardless of the RF direction they tune.
-  return find_channel(device, get_iio_channel_name("altvoltage", index), true);
+  return find_channel(device, get_iio_channel_name("altvoltage", index), is_tx);
 }
 
 /// Parses an indexed port key like tx_port<N>/rx_port<N>, returning the port index on match.
@@ -177,6 +179,43 @@ std::string ocudu::iio_err_to_str(int err)
   char err_char[256];
   ::iio_strerror(-err, err_char, sizeof(err_char));
   return std::string(err_char);
+}
+
+void ocudu::write_iio_packet_header(span<ci16_t> buffer, baseband_gateway_timestamp ts)
+{
+  ocudu_assert(buffer.size() >= iio_header_length,
+               "Buffer of {} samples is too small to hold a {}-sample header",
+               buffer.size(),
+               iio_header_length);
+
+  // The header is laid out as eight 32-bit words over the first eight ci16_t values.
+  span<uint32_t> header(reinterpret_cast<uint32_t*>(buffer.data()), iio_header_length);
+
+  // Copy the sync words.
+  std::copy(iio_header_words.begin(), iio_header_words.end(), header.begin());
+  // Copy the timestamp.
+  uint64_t ts_value = ts;
+  std::memcpy(&header[iio_header_words.size()], &ts_value, sizeof(ts_value));
+}
+
+expected<baseband_gateway_timestamp> ocudu::parse_iio_packet_header(span<const ci16_t> block)
+{
+  ocudu_assert(block.size() >= iio_header_length,
+               "Block of {} samples is too small to hold a {}-sample header",
+               block.size(),
+               iio_header_length);
+
+  std::array<uint32_t, iio_header_length> header;
+  std::memcpy(header.data(), reinterpret_cast<const uint32_t*>(block.data()), header.size() * sizeof(uint32_t));
+
+  if (!std::equal(iio_header_words.begin(), iio_header_words.end(), header.begin())) {
+    return make_unexpected(default_error_t{});
+  }
+
+  uint64_t ts_value = 0;
+  std::memcpy(&ts_value, &header[iio_header_words.size()], sizeof(ts_value));
+
+  return ts_value;
 }
 
 namespace fmt {

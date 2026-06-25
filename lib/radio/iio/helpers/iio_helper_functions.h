@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include "ocudu/adt/complex.h"
 #include "ocudu/adt/expected.h"
+#include "ocudu/adt/span.h"
+#include "ocudu/gateways/baseband/baseband_gateway_timestamp.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <iio.h>
 #include <map>
@@ -67,8 +70,11 @@ expected<::iio_channel*, std::string> find_channel(::iio_device* device, const s
 /// Finds a 'voltage' channel with the given index and direction in the provided device.
 expected<::iio_channel*, std::string> find_voltage_channel(::iio_device* device, unsigned index, bool is_tx);
 
-/// Finds an 'altvoltage' channel with the given index in the provided device.
-expected<::iio_channel*, std::string> find_altvoltage_channel(::iio_device* device, unsigned index);
+/// \brief Finds an 'altvoltage' channel with the given index in the provided device.
+///
+/// \note In the PHY both \c altvoltage LO channels are exposed as outputs (DDS) regardless of the RF direction tuned.
+/// \note If a streaming device needs to access \c altvoltage channels, it must set \c is_tx argument.
+expected<::iio_channel*, std::string> find_altvoltage_channel(::iio_device* device, unsigned index, bool is_tx = true);
 
 /// \brief Writes a string-valued attribute on a libiio channel.
 ///
@@ -97,5 +103,20 @@ double get_iio_bw_Hz(double srate_Hz);
 
 /// Converts a libiio integer error value into a string.
 std::string iio_err_to_str(int err);
+
+/// \brief Writes the packet header at the start of the given buffer (backed by a DMA block).
+///
+/// The header occupies the first \ref iio_header_length \c ci16_t samples of the buffer:
+/// the six \ref iio_header_words sync words followed by the 64-bit timestamp.
+///
+/// \param[out] buffer Output buffer where the header must be inserted.
+/// \param[in]  ts     Timestamp written into the header.
+void write_iio_packet_header(span<ci16_t> buffer, baseband_gateway_timestamp ts);
+
+/// \brief Parses and validates the in-band packet header at the start of a DMA block.
+///
+/// \param[in] block Block whose first \ref iio_header_length words hold the header.
+/// \return The header timestamp on success, an error when any sync word does not match \ref iio_header_words.
+expected<baseband_gateway_timestamp> parse_iio_packet_header(span<const ci16_t> block);
 
 } // namespace ocudu

@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 
 namespace ocudu {
 
@@ -12,5 +14,18 @@ constexpr size_t iio_nof_streams_supported = 1;
 
 /// [Implementation defined] Number of supported channels per transmit or receive stream. Only SISO is supported.
 constexpr size_t iio_nof_stream_channels_supported = 1;
+
+/// \brief Total length in samples of the metadata header that prefixes every packet.
+///
+/// The header comprises six sync words and two words carrying the 64-bit timestamp.
+constexpr unsigned iio_header_length = 8u;
+
+/// Six 32-bit sync words used by the FPGA implementation to mark the start of a packet.
+constexpr std::array<uint32_t, 6> iio_header_words =
+    {0xbbbbaaaa, 0xddddcccc, 0xffffeeee, 0xabcddcba, 0xfedccdef, 0xdfcbaefd};
+
+/// \brief [Implementation defined] Number of kernel DMA blocks passed to \c iio_buffer_create_stream.
+/// TODO: make configurable via \c device_args?
+constexpr size_t iio_stream_nof_blocks = 8;
 
 } // namespace ocudu
