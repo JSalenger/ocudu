@@ -1,11 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+#include "../helpers/iio_helper_functions.h"
 #include "../iio_constants.h"
 #include "../radio_iio_phy_device.h"
 #include "radio_iio_tx_stream.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
+#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
+#include "ocudu/support/error_handling.h"
 
 using namespace ocudu;
 
@@ -22,19 +25,18 @@ public:
 
   ~radio_iio_tx_stream_legacy_impl() override;
 
-  // See radio_iio_tx_stream / baseband_gateway_transmitter interfaces for documentation.
-  void transmit(const baseband_gateway_buffer_reader&        data,
-                const baseband_gateway_transmitter_metadata& metadata) override;
-
-  // See interface for documentation.
-  unsigned get_buffer_size() const override;
-
   // See interface for documentation.
   void stop() override;
 
   // See interface for documentation.
-  void wait_stop() override;
+  bool acquire_next_block(baseband_gateway_timestamp start_timestamp) override;
+
+private:
+  /// Flags if data is pending to be pushed to the buffer.
+  bool block_pending = false;
 };
+
+} // namespace
 
 radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_description&  description,
                                                                  const stream_dependencies& dependencies) :
@@ -99,6 +101,8 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
 
   // Retrieve the sample size from the IIO device.
   tx_sample_size = ::iio_device_get_sample_size(tx_device);
+
+  state.store(tx_states::SUCCESSFUL_INIT);
 }
 
 radio_iio_tx_stream_legacy_impl::~radio_iio_tx_stream_legacy_impl()
@@ -120,31 +124,39 @@ radio_iio_tx_stream_legacy_impl::~radio_iio_tx_stream_legacy_impl()
   }
 }
 
-void radio_iio_tx_stream_legacy_impl::transmit(const baseband_gateway_buffer_reader&        data,
-                                               const baseband_gateway_transmitter_metadata& metadata)
+bool radio_iio_tx_stream_legacy_impl::acquire_next_block(baseband_gateway_timestamp start_timestamp)
 {
-  // TODO: serialize the metadata + timestamp + data samples into the iio_buffer
+  // Schedule Tx buffer.
+  if (block_pending) {
+    const ssize_t nbytes = ::iio_buffer_push(tx_buffer);
+    block_pending        = false;
+    if (nbytes < 0) {
+      logger.error("[IIO] Failed to transmit the next TX block: {}", iio_err_to_str(static_cast<int>(nbytes)));
+      return false;
+    }
+    ++blocks_since_poll;
 
-  // Throttled-poll the 0x80000088 register and emit UNDERFLOW events on the UNDERFLOW bit.
-}
+    auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(tx_buffer, tx_i[0]));
 
-unsigned radio_iio_tx_stream_legacy_impl::get_buffer_size() const
-{
-  // TODO: return the configured block size in samples.
-  return 0;
+    // Provide the block payload (samples after the header) for the alignment_buffer to fill.
+    alignment_buffer.load_block(span<ci16_t>(block_start + iio_header_length, tx_buffer_size), start_timestamp);
+
+    // Set the packet timestamp.
+    write_iio_packet_header(span<ci16_t>(block_start, iio_header_length), start_timestamp);
+  }
+  block_pending = true;
+
+  return true;
 }
 
 void radio_iio_tx_stream_legacy_impl::stop()
 {
-  // TODO: request a transition to STOP via the atomic FSM (the hot path will perform the buffer cancel).
+  // Mark the stream stopped so the hot path bails out, then cancel to unblock any in-flight block acquisition.
+  state.store(tx_states::STOP);
+  if (tx_buffer != nullptr) {
+    ::iio_buffer_cancel(tx_buffer);
+  }
 }
-
-void radio_iio_tx_stream_legacy_impl::wait_stop()
-{
-  // TODO: spin (with sleep) until the FSM reaches the STOP state set by the hot path.
-}
-
-} // namespace
 
 std::unique_ptr<radio_iio_tx_stream>
 ocudu::create_iio_tx_stream(const radio_iio_tx_stream::stream_description&  description,

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-#include "../helpers/iio_alignment_buffer.h"
 #include "../helpers/iio_helper_functions.h"
 #include "../iio_constants.h"
 #include "../radio_iio_phy_device.h"
@@ -10,8 +9,6 @@
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/error_handling.h"
-#include <chrono>
-#include <thread>
 
 using namespace ocudu;
 
@@ -31,45 +28,24 @@ public:
 
   ~radio_iio_tx_stream_v1_impl() override;
 
-  // See radio_iio_tx_stream / baseband_gateway_transmitter interfaces for documentation.
-  void transmit(const baseband_gateway_buffer_reader&        data,
-                const baseband_gateway_transmitter_metadata& metadata) override;
-
-  // See interface for documentation.
-  unsigned get_buffer_size() const override;
-
   // See interface for documentation.
   void stop() override;
 
   // See interface for documentation.
-  void wait_stop() override;
+  bool acquire_next_block(baseband_gateway_timestamp start_timestamp) override;
 
 private:
-  /// Fetches the next writable block from the stream, pushing the previously filled one, and stamps its header with
-  /// \c start_timestamp. Returns false on stream error.
-  bool acquire_next_block(baseband_gateway_timestamp start_timestamp);
-
-  /// Notifies an underflow event from the transmit chain.
-  void notify_underflow() const;
-
-  /// Polls the DMA status register and notifies an underflow event if its bit is set.
-  void poll_underflow();
-
   /// IIO channel mask.
   ::iio_channels_mask* tx_mask = nullptr;
   /// IIO Tx stream wrapping the buffer.
   ::iio_stream* tx_stream = nullptr;
-  /// Cursor over the current block payload.
-  iio_alignment_buffer alignment_buffer;
-  /// Counts transmitted blocks to throttle the underflow poll.
-  unsigned blocks_since_poll = 0;
 };
 
 } // namespace
 
 radio_iio_tx_stream_v1_impl::radio_iio_tx_stream_v1_impl(const stream_description&  description,
                                                          const stream_dependencies& dependencies) :
-  radio_iio_tx_stream(description, dependencies), alignment_buffer(1u)
+  radio_iio_tx_stream(description, dependencies)
 {
   // Locate the TX streaming device.
   tx_device = iio_device_find(&context, description.device_name);
@@ -170,82 +146,12 @@ bool radio_iio_tx_stream_v1_impl::acquire_next_block(baseband_gateway_timestamp 
   return true;
 }
 
-void radio_iio_tx_stream_v1_impl::transmit(const baseband_gateway_buffer_reader&        data,
-                                           const baseband_gateway_transmitter_metadata& metadata)
-{
-  if (state.load() == tx_states::STOP) {
-    return;
-  }
-
-  if (state.load() != tx_states::STREAMING) {
-    // Attempt to transition to STREAMING. Will fail if the current state is not SUCCESSFUL_INIT.
-    auto expected_state = tx_states::SUCCESSFUL_INIT;
-    bool success        = state.compare_exchange_weak(expected_state, tx_states::STREAMING);
-    if (!success) {
-      return;
-    }
-  }
-
-  const unsigned nof_data_samples = data.get_nof_samples();
-  unsigned       consumed         = 0;
-
-  while (consumed != nof_data_samples) {
-    // If there is no data in the alignment buffer or previous block of data is fully consumed, fetch a fresh block from
-    // the streaming device.
-    if (alignment_buffer.empty() || alignment_buffer.exhausted()) {
-      if (!acquire_next_block(metadata.ts + consumed)) {
-        return;
-      }
-    }
-
-    // Get a view of the input buffer for the remaining number of samples.
-    baseband_gateway_buffer_reader_view input(data, consumed, nof_data_samples - consumed);
-
-    // Append as many input samples as fits into the alignment buffer.
-    consumed += alignment_buffer.append(input, metadata.ts + consumed);
-  }
-
-  poll_underflow();
-}
-
-void radio_iio_tx_stream_v1_impl::notify_underflow() const
-{
-  radio_event_notifier::event_description event;
-  event.source = radio_event_source::TRANSMIT;
-  event.type   = radio_event_type::UNDERFLOW;
-  notifier.on_radio_rt_event(event);
-}
-
-void radio_iio_tx_stream_v1_impl::poll_underflow()
-{
-  if (blocks_since_poll < underflow_poll_period_blocks) {
-    return;
-  }
-  blocks_since_poll = 0;
-
-  if (fpga_status_checker.is_tx_dma_underflow(tx_device)) {
-    notify_underflow();
-  }
-}
-
-unsigned radio_iio_tx_stream_v1_impl::get_buffer_size() const
-{
-  return tx_buffer_size;
-}
-
 void radio_iio_tx_stream_v1_impl::stop()
 {
   // Mark the stream stopped so the hot path bails out, then cancel to unblock any in-flight block acquisition.
   state.store(tx_states::STOP);
   if (tx_stream != nullptr) {
     ::iio_stream_cancel(tx_stream);
-  }
-}
-
-void radio_iio_tx_stream_v1_impl::wait_stop()
-{
-  while (state.load() != tx_states::STOP) {
-    std::this_thread::sleep_for(std::chrono::microseconds(10));
   }
 }
 

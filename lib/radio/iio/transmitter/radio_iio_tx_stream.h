@@ -3,12 +3,10 @@
 
 #pragma once
 
-#include "../helpers/iio_helper_functions.h"
+#include "../helpers/iio_alignment_buffer.h"
 #include "ocudu/gateways/baseband/baseband_gateway_transmitter.h"
 #include "ocudu/ocudulog/ocudulog.h"
-#include <atomic>
 #include <iio.h>
-#include <memory>
 
 namespace ocudu {
 
@@ -54,43 +52,42 @@ public:
     logger(dependencies.logger),
     srate_Hz(description.srate_Hz),
     nof_tx_ports(description.nof_tx_ports),
-    tx_buffer_size(description.tx_buffer_size)
+    tx_buffer_size(description.tx_buffer_size),
+    alignment_buffer(1u)
   {
   }
 
   virtual ~radio_iio_tx_stream() = default;
 
-  /// Gets the optimal transmitter buffer size in samples.
-  virtual unsigned get_buffer_size() const = 0;
+  // See \ref baseband_gateway_transmitter interface for documentation.
+  void transmit(const baseband_gateway_buffer_reader&        data,
+                const baseband_gateway_transmitter_metadata& metadata) override;
 
   /// Stops the transmission.
   virtual void stop() = 0;
 
+  /// Fetches the next writable block from the stream, pushing the previously filled one, and stamps its header with
+  /// \c start_timestamp. Returns false on stream error.
+  virtual bool acquire_next_block(baseband_gateway_timestamp start_timestamp) = 0;
+
+  /// Gets the optimal transmitter buffer size in samples.
+  unsigned get_buffer_size() { return tx_buffer_size; }
+
   /// Waits until the transmit stream has stopped.
-  virtual void wait_stop() = 0;
+  void wait_stop();
 
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == tx_states::SUCCESSFUL_INIT; }
 
 protected:
   /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.
-  ::iio_channel* find_stream_channel(unsigned channel_index) const
-  {
-    // Try first the voltage<N> channel.
-    auto tx_channel = find_voltage_channel(tx_device, channel_index, true);
-    if (tx_channel.has_value()) {
-      return *tx_channel;
-    }
-    logger.warning("{}", tx_channel.error());
+  ::iio_channel* find_stream_channel(unsigned channel_index) const;
 
-    // On failure fall back to an altvoltage<N> channel.
-    tx_channel = find_altvoltage_channel(tx_device, channel_index);
-    if (!tx_channel.has_value()) {
-      logger.warning("{}", tx_channel.error());
-      return nullptr;
-    }
-    return *tx_channel;
-  }
+  /// Notifies an underflow event from the transmit chain.
+  void notify_underflow() const;
+
+  /// Polls the DMA status register and notifies an underflow event if its bit is set.
+  void poll_underflow();
 
   /// Offset between channels belonging to different ports.
   static constexpr unsigned port_channels_offset = 2u;
@@ -126,6 +123,10 @@ protected:
   size_t nof_tx_ports;
   /// Size of the Tx buffer (in samples).
   unsigned tx_buffer_size;
+  /// A view over the current block payload.
+  iio_alignment_buffer alignment_buffer;
+  /// Counts transmitted blocks to throttle the underflow poll.
+  unsigned blocks_since_poll = 0;
 };
 
 /// \brief Builds a concrete IIO transmit stream selected at compile time by the legacy/v1 build split.
