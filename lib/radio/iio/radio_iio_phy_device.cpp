@@ -116,7 +116,7 @@ bool radio_iio_phy_device::set_tx_lo_freq(double freq_Hz) const
   }
 
   return iio_attr_write_longlong_checked(
-      iio_tx_lo_altvoltage_index, lo_channel.value(), "frequency", static_cast<long long>(freq_Hz), logger);
+      iio_tx_lo_altvoltage_index, *lo_channel, "frequency", static_cast<long long>(freq_Hz), logger);
 }
 
 bool radio_iio_phy_device::set_rx_lo_freq(double freq_Hz) const
@@ -133,7 +133,7 @@ bool radio_iio_phy_device::set_rx_lo_freq(double freq_Hz) const
   }
 
   return iio_attr_write_longlong_checked(
-      iio_rx_lo_altvoltage_index, lo_channel.value(), "frequency", static_cast<long long>(freq_Hz), logger);
+      iio_rx_lo_altvoltage_index, *lo_channel, "frequency", static_cast<long long>(freq_Hz), logger);
 }
 
 bool radio_iio_phy_device::set_tx_gain(unsigned channel, double gain_dB) const
@@ -150,7 +150,7 @@ bool radio_iio_phy_device::set_tx_gain(unsigned channel, double gain_dB) const
   constexpr double iio_tx_gain_offset_dB = 89.0;
 
   const long long gain = static_cast<long long>(gain_dB - iio_tx_gain_offset_dB);
-  return iio_attr_write_longlong_checked(channel, tx_channel.value(), "hardwaregain", gain, logger);
+  return iio_attr_write_longlong_checked(channel, *tx_channel, "hardwaregain", gain, logger);
 }
 
 bool radio_iio_phy_device::set_rx_gain(unsigned channel, double gain_dB) const
@@ -161,8 +161,12 @@ bool radio_iio_phy_device::set_rx_gain(unsigned channel, double gain_dB) const
     return false;
   }
 
-  return iio_attr_write_longlong_checked(
-      channel, rx_channel.value(), "hardwaregain", static_cast<long long>(gain_dB), logger);
+  // Make sure that the channel is not using an automatic AGC mode.
+  if (!iio_attr_write_string_checked(channel, *rx_channel, "gain_control_mode", "manual", logger)) {
+    return false;
+  }
+
+  return iio_attr_write_longlong_checked(channel, *rx_channel, "hardwaregain", static_cast<long long>(gain_dB), logger);
 }
 
 bool radio_iio_phy_device::set_tx_port(unsigned channel, const std::string& port_id) const
@@ -173,7 +177,7 @@ bool radio_iio_phy_device::set_tx_port(unsigned channel, const std::string& port
     return false;
   }
 
-  return iio_attr_write_string_checked(channel, tx_channel.value(), "rf_port_select", port_id, logger);
+  return iio_attr_write_string_checked(channel, *tx_channel, "rf_port_select", port_id, logger);
 }
 
 bool radio_iio_phy_device::set_rx_port(unsigned channel, const std::string& port_id) const
@@ -184,7 +188,7 @@ bool radio_iio_phy_device::set_rx_port(unsigned channel, const std::string& port
     return false;
   }
 
-  return iio_attr_write_string_checked(channel, rx_channel.value(), "rf_port_select", port_id, logger);
+  return iio_attr_write_string_checked(channel, *rx_channel, "rf_port_select", port_id, logger);
 }
 
 bool radio_iio_phy_device::is_rx_dma_overflow(::iio_device* rx_device) const
