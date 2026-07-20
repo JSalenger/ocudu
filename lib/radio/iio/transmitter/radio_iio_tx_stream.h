@@ -63,13 +63,6 @@ public:
   void transmit(const baseband_gateway_buffer_reader&        data,
                 const baseband_gateway_transmitter_metadata& metadata) override;
 
-  /// Stops the transmission.
-  virtual void stop() = 0;
-
-  /// Fetches the next writable block from the stream, pushing the previously filled one, and stamps its header with
-  /// \c start_timestamp. Returns false on stream error.
-  virtual bool acquire_next_block(baseband_gateway_timestamp start_timestamp) = 0;
-
   /// Gets the optimal transmitter buffer size in samples.
   unsigned get_buffer_size() { return tx_buffer_size; }
 
@@ -78,6 +71,13 @@ public:
 
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == tx_states::SUCCESSFUL_INIT; }
+
+  /// Stops the transmission.
+  virtual void stop() = 0;
+
+  /// Fetches the next writable block from the stream, pushing the previously filled one, and stamps its header with
+  /// \c start_timestamp. Returns false on stream error.
+  virtual bool acquire_next_block(baseband_gateway_timestamp start_timestamp) = 0;
 
 protected:
   /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.

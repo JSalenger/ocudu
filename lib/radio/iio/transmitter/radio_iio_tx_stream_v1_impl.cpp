@@ -88,6 +88,7 @@ radio_iio_tx_stream_v1_impl::radio_iio_tx_stream_v1_impl(const stream_descriptio
   ::iio_channel_enable(tx_q[0], tx_mask);
 
   // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
+  // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
   const ssize_t sample_size = ::iio_device_get_sample_size(tx_device, tx_mask);
   report_error_if_not(sample_size == sizeof(ci16_t),
                       "[IIO] Unexpected TX sample size of '{}' bytes (expected {}).",

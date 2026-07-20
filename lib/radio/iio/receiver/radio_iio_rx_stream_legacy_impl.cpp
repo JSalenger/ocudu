@@ -1,9 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+#include "../helpers/iio_alignment_buffer.h"
+#include "../helpers/iio_helper_functions.h"
+#include "../iio_constants.h"
+#include "../radio_iio_phy_device.h"
 #include "radio_iio_rx_stream.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer.h"
+#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
+#include "ocudu/support/error_handling.h"
 
 using namespace ocudu;
 
@@ -20,71 +26,156 @@ public:
 
   ~radio_iio_rx_stream_legacy_impl() override;
 
-  // See radio_iio_rx_stream / baseband_gateway_receiver for documentation.
-  metadata receive(baseband_gateway_buffer_writer& data) override;
-
-  // See interface for documentation.
-  unsigned get_buffer_size() const override;
-
-  // See interface for documentation.
-  void start(baseband_gateway_timestamp init_time) override;
-
   // See interface for documentation.
   void stop() override;
 
   // See interface for documentation.
-  void wait_stop() override;
+  bool acquire_next_block() override;
 };
+
+} // namespace
 
 radio_iio_rx_stream_legacy_impl::radio_iio_rx_stream_legacy_impl(const stream_description&  description,
                                                                  const stream_dependencies& dependencies) :
   radio_iio_rx_stream(description, dependencies)
 {
-  // TODO: look up cf-ad9361-lpc on the context, locate the voltage0/voltage1 channels and enable them.
+  // Acquire Rx streaming device.
+  rx_device = iio_device_find(&dependencies.context, description.device_name);
+  if (rx_device == nullptr) {
+    logger.error("[IIO] Couldn't find the RX streaming device '{}'", description.device_name);
+    return;
+  }
+  logger.debug("[IIO] Found new '{}' RX streaming device", description.device_name);
 
-  // Ask the PHY device wrapper to program the RX port / LO / gain / bandwidth, also write sampling_frequency
-  // on this streaming device (required by AD9361 in addition to the PHY device).
+  // TODO: check if programming the sampling rate of the Rx streamer is really required. If not, parameter might go away
+  // from description.
 
-  // Create the legacy iio_buffer with iio_device_create_buffer(rx_device, nof_samples, false).
+  // Adjust the number of Rx channels of the current stream.
+  rx_i.resize(nof_rx_ports, nullptr);
+  rx_q.resize(nof_rx_ports, nullptr);
+
+  // Initialize Rx streaming IIO channel(s).
+  for (unsigned i = 0, e = nof_rx_ports; i != e; ++i) {
+    rx_i[i] = find_stream_channel(i * port_channels_offset);
+    if (rx_i[i] == nullptr) {
+      logger.error("[IIO] Couldn't get I-channel for RX streaming device '{}' and port {}", description.device_name, i);
+      return;
+    }
+
+    rx_q[i] = find_stream_channel(i * port_channels_offset + 1u);
+    if (rx_q[i] == nullptr) {
+      logger.error("[IIO] Couldn't get Q-channel for RX streaming device '{}' and port {}", description.device_name, i);
+      return;
+    }
+
+    // Enable the RX streaming channel.
+    ::iio_channel_enable(rx_i[i]);
+    ::iio_channel_enable(rx_q[i]);
+    logger.debug("[IIO] channel {} enabled successfully for streaming device '{}'", i, description.device_name);
+  }
+
+  // TODO: execute only for network or usb backends (requires passing type of backend)?
+  // Tune the kernel buffer count (optimized for network backends).
+  ::iio_device_set_kernel_buffers_count(rx_device, 32);
+
+  // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
+  // Create an IIO buffer for the Rx stream.
+  constexpr unsigned NOF_BUFFER_BLOCKS = 1;
+  size_t             nof_samples       = static_cast<size_t>(iio_header_length + NOF_BUFFER_BLOCKS * rx_buffer_size);
+  rx_buffer                            = ::iio_device_create_buffer(rx_device, nof_samples, false);
+  if (rx_buffer == nullptr) {
+    logger.error("[IIO] Unable to create a Rx streamer for device '{}' [buffer size={}, cyclic={}]",
+                 description.device_name,
+                 nof_samples,
+                 false);
+    return;
+  }
+  logger.debug("[IIO] Created Rx streamer for device '{}' [buffer size={}, cyclic={}]",
+               description.device_name,
+               nof_samples,
+               false);
+
+  // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
+  // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
+  // TODO: In the MIMO case do we need to deinterleave the samples after copying from the received buffer?
+  const ssize_t sample_size = ::iio_device_get_sample_size(rx_device);
+  report_error_if_not(sample_size == sizeof(ci16_t),
+                      "[IIO] Unexpected RX sample size of '{}' bytes (expected {}).",
+                      sample_size,
+                      sizeof(ci16_t));
+
+  rx_sample_size = sizeof(ci16_t);
+
+  state.store(rx_states::SUCCESSFUL_INIT);
 }
 
 radio_iio_rx_stream_legacy_impl::~radio_iio_rx_stream_legacy_impl()
 {
-  // TODO: destroy the iio_buffer and disable the streaming channels.
+  // Destroy Rx streamer (buffer).
+  if (rx_buffer) {
+    ::iio_buffer_destroy(rx_buffer);
+    logger.debug("[IIO] Rx streamer (buffer) destroyed successfully");
+  }
+
+  // Disable the Rx streaming channels.
+  for (unsigned ix = 0, ix_last = rx_i.size(); ix != ix_last; ++ix) {
+    if (rx_i[ix]) {
+      ::iio_channel_disable(rx_i[ix]);
+    }
+    if (rx_q[ix]) {
+      ::iio_channel_disable(rx_q[ix]);
+    }
+  }
 }
 
-baseband_gateway_receiver::metadata radio_iio_rx_stream_legacy_impl::receive(baseband_gateway_buffer_writer& data)
+bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
 {
-  // TODO: refill the iio_buffer, parse the IIO_HEADER_LENGTH metadata header (sync words + 64-bit timestamp).
+  // Refill Rx buffer. This call is blocking.
+  const ssize_t nbytes = ::iio_buffer_refill(rx_buffer);
+  if (nbytes < 0) {
+    // A cancelled buffer may report an error - ignore it.
+    if (state.load() == rx_states::STREAMING) {
+      logger.error("[IIO] Failed to obtain the next Rx block: {}.", iio_err_to_str(static_cast<int>(nbytes)));
+    }
+    return false;
+  }
+  ++blocks_since_poll;
 
-  // Copy IQ samples into data through an alignment buffer that bridges fixed iio block size and arbitrary caller size.
+  auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(rx_buffer, rx_i[0]));
+  auto  received_ts = parse_iio_packet_header(span<const ci16_t>(block_start, iio_header_length));
 
-  // Emit OVERFLOW events? (on short refills?).
-  return {};
-}
+  baseband_gateway_timestamp base_ts = software_ts.value_or(0);
+  // A failed parsing (corrupted sync words, or hardware without the timestamping HDL) notifies an overflow and falls
+  // back to the next expected timestamp.
+  if (received_ts.has_value()) {
+    base_ts = *received_ts;
+    // Check whether a received timestamp jumps away from the expected contiguous value.
+    // In this case, notify an overflow and resync the time.
+    auto status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
+    if (status.overflow) {
+      notify_overflow();
+    }
+    software_ts = status.next_expected;
+  } else {
+    notify_overflow();
+    software_ts = base_ts + rx_buffer_size;
+  }
 
-unsigned radio_iio_rx_stream_legacy_impl::get_buffer_size() const
-{
-  // TODO: return the configured block size in samples (currently a hard-coded 7680 + IIO_HEADER_LENGTH).
-  return 0;
-}
+  // Load the block payload into the alignment buffer.
+  span<ci16_t> payload(block_start + iio_header_length, rx_buffer_size);
+  alignment_buffer.load_block(payload, base_ts);
 
-void radio_iio_rx_stream_legacy_impl::start(baseband_gateway_timestamp init_time)
-{
-  // TODO: arm the iio buffer for streaming, transition FSM to STREAMING, store init_time as base offset.
+  return true;
 }
 
 void radio_iio_rx_stream_legacy_impl::stop()
 {
-  // TODO: request a transition to STOP via the atomic FSM (the hot path will perform the buffer cancel).
+  // Mark the stream stopped, then cancel to unblock any in-flight block acquisition.
+  state.store(rx_states::STOP);
+  if (rx_buffer != nullptr) {
+    ::iio_buffer_cancel(rx_buffer);
+  }
 }
-
-void radio_iio_rx_stream_legacy_impl::wait_stop()
-{
-  // TODO: spin (with sleep) until the FSM reaches the STOP state set by the hot path.
-}
-
-} // namespace
 
 std::unique_ptr<radio_iio_rx_stream>
 ocudu::create_iio_rx_stream(const radio_iio_rx_stream::stream_description&  description,

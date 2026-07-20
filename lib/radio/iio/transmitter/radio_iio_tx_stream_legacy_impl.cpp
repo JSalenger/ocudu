@@ -42,10 +42,6 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
                                                                  const stream_dependencies& dependencies) :
   radio_iio_tx_stream(description, dependencies)
 {
-  // Adjust the number of Tx channels of the current stream.
-  tx_i.resize(nof_tx_ports, nullptr);
-  tx_q.resize(nof_tx_ports, nullptr);
-
   // Acquire Tx streaming device.
   tx_device = iio_device_find(&dependencies.context, description.device_name);
   if (tx_device == nullptr) {
@@ -56,6 +52,10 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
 
   // TODO: check if programming the sampling rate of the Tx streamer is really required. If not, parameter might go away
   // from description.
+
+  // Adjust the number of Tx channels of the current stream.
+  tx_i.resize(nof_tx_ports, nullptr);
+  tx_q.resize(nof_tx_ports, nullptr);
 
   // Initialize Tx streaming IIO channel(s).
   for (unsigned i = 0, e = nof_tx_ports; i != e; ++i) {
@@ -84,23 +84,29 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
   // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
   // Create an IIO buffer for the Tx stream.
   constexpr unsigned NOF_BUFFER_BLOCKS = 1;
-  size_t             nof_samples       = static_cast<size_t>(NOF_BUFFER_BLOCKS * tx_buffer_size);
-  bool               cyclic_buff       = false;
-  tx_buffer                            = ::iio_device_create_buffer(tx_device, nof_samples, cyclic_buff);
+  size_t             nof_samples       = static_cast<size_t>(iio_header_length + NOF_BUFFER_BLOCKS * tx_buffer_size);
+  tx_buffer                            = ::iio_device_create_buffer(tx_device, nof_samples, false);
   if (tx_buffer == nullptr) {
     logger.error("[IIO] Unable to create a Tx streamer for device '{}' [buffer size={}, cyclic={}]",
                  description.device_name,
                  nof_samples,
-                 cyclic_buff);
+                 false);
     return;
   }
   logger.debug("[IIO] Created Tx streamer for device '{}' [buffer size={}, cyclic={}]",
                description.device_name,
                nof_samples,
-               cyclic_buff);
+               false);
 
-  // Retrieve the sample size from the IIO device.
-  tx_sample_size = ::iio_device_get_sample_size(tx_device);
+  // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
+  // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
+  const ssize_t sample_size = ::iio_device_get_sample_size(tx_device);
+  report_error_if_not(sample_size == sizeof(ci16_t),
+                      "[IIO] Unexpected TX sample size of '{}' bytes (expected {}).",
+                      sample_size,
+                      sizeof(ci16_t));
+
+  tx_sample_size = sizeof(ci16_t);
 
   state.store(tx_states::SUCCESSFUL_INIT);
 }
@@ -135,16 +141,16 @@ bool radio_iio_tx_stream_legacy_impl::acquire_next_block(baseband_gateway_timest
       return false;
     }
     ++blocks_since_poll;
-
-    auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(tx_buffer, tx_i[0]));
-
-    // Provide the block payload (samples after the header) for the alignment_buffer to fill.
-    alignment_buffer.load_block(span<ci16_t>(block_start + iio_header_length, tx_buffer_size), start_timestamp);
-
-    // Set the packet timestamp.
-    write_iio_packet_header(span<ci16_t>(block_start, iio_header_length), start_timestamp);
   }
   block_pending = true;
+
+  auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(tx_buffer, tx_i[0]));
+
+  // Provide the block payload (samples after the header) for the alignment_buffer to fill.
+  alignment_buffer.load_block(span<ci16_t>(block_start + iio_header_length, tx_buffer_size), start_timestamp);
+
+  // Set the packet timestamp.
+  write_iio_packet_header(span<ci16_t>(block_start, iio_header_length), start_timestamp);
 
   return true;
 }

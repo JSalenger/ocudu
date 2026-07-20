@@ -10,8 +10,6 @@
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/error_handling.h"
-#include <chrono>
-#include <thread>
 
 using namespace ocudu;
 
@@ -31,41 +29,17 @@ public:
 
   ~radio_iio_rx_stream_v1_impl() override;
 
-  // See radio_iio_rx_stream / baseband_gateway_receiver for documentation.
-  metadata receive(baseband_gateway_buffer_writer& data) override;
-
-  // See interface for documentation.
-  unsigned get_buffer_size() const override;
-
-  // See interface for documentation.
-  void start(baseband_gateway_timestamp init_time) override;
-
   // See interface for documentation.
   void stop() override;
 
   // See interface for documentation.
-  void wait_stop() override;
+  bool acquire_next_block() override;
 
 private:
-  /// Fetches the next received block and loads its payload into the \c alignment_buffer. Returns false on stream error.
-  bool acquire_next_block();
-
-  /// Notifies an overflow event from the receive chain.
-  void notify_overflow() const;
-
-  /// Polls the DMA status register and notifies an overflow event if its bit is set.
-  void poll_overflow();
-
   /// IIO channel mask.
   ::iio_channels_mask* rx_mask = nullptr;
   /// IIO Rx stream wrapping the buffer.
   ::iio_stream* rx_stream = nullptr;
-  /// Cursor over the current block payload.
-  iio_alignment_buffer alignment_buffer;
-  /// Expected timestamp of the next block, Used as a fallback when the packet header is absent or corrupted.
-  std::optional<baseband_gateway_timestamp> software_ts = 0;
-  /// Counts received blocks to dealy the overflow polling.
-  unsigned blocks_since_poll = 0;
 };
 
 } // namespace
@@ -196,96 +170,12 @@ bool radio_iio_rx_stream_v1_impl::acquire_next_block()
   return true;
 }
 
-baseband_gateway_receiver::metadata radio_iio_rx_stream_v1_impl::receive(baseband_gateway_buffer_writer& data)
-{
-  metadata ret_md = {};
-
-  // Do nothing if the stream has not started.
-  if (state.load() != rx_states::STREAMING) {
-    return ret_md;
-  }
-
-  unsigned writing_offset     = 0;
-  unsigned nof_output_samples = data.get_nof_samples();
-
-  ocudu_assert(nof_output_samples != 0, "The baseband buffer number of samples cannot be zero.");
-
-  while (writing_offset != nof_output_samples) {
-    // If there is no data in the alignment buffer, generate new data by fetch a fresh block from the streaming device.
-    if (alignment_buffer.empty()) {
-      if (!acquire_next_block()) {
-        return ret_md;
-      }
-    }
-
-    // Capture the timestamp of the first delivered sample.
-    auto current_timestamp = alignment_buffer.current_ts();
-    if (writing_offset == 0) {
-      ret_md.ts = current_timestamp;
-    }
-
-    // Remaining samples to write to the output.
-    unsigned remaining_samples = nof_output_samples - writing_offset;
-
-    // Get a view of the output buffer for the remaining number of samples.
-    baseband_gateway_buffer_writer_view data_writer(data, writing_offset, remaining_samples);
-
-    // The output buffer view will not be filled entirely if there are not enough samples in the buffer.
-    unsigned read_count = alignment_buffer.read(data_writer);
-
-    // Increment writing offset.
-    writing_offset += read_count;
-  }
-
-  poll_overflow();
-  return ret_md;
-}
-
-void radio_iio_rx_stream_v1_impl::notify_overflow() const
-{
-  radio_event_notifier::event_description event;
-  event.source = radio_event_source::RECEIVE;
-  event.type   = radio_event_type::OVERFLOW;
-  notifier.on_radio_rt_event(event);
-}
-
-void radio_iio_rx_stream_v1_impl::poll_overflow()
-{
-  if (blocks_since_poll < overflow_poll_period_blocks) {
-    return;
-  }
-  blocks_since_poll = 0;
-
-  if (fpga_status_checker.is_rx_dma_overflow(rx_device)) {
-    notify_overflow();
-  }
-}
-
-unsigned radio_iio_rx_stream_v1_impl::get_buffer_size() const
-{
-  return rx_buffer_size;
-}
-
-void radio_iio_rx_stream_v1_impl::start(baseband_gateway_timestamp init_time)
-{
-  // The stream is armed at construction; record the base timeline and begin delivering samples.
-  software_ts = init_time;
-  state.store(rx_states::STREAMING);
-}
-
 void radio_iio_rx_stream_v1_impl::stop()
 {
   // Mark the stream stopped, then cancel to unblock any in-flight block acquisition.
   state.store(rx_states::STOP);
   if (rx_stream != nullptr) {
     ::iio_stream_cancel(rx_stream);
-  }
-}
-
-void radio_iio_rx_stream_v1_impl::wait_stop()
-{
-  while (state.load() != rx_states::STOP) {
-    std::this_thread::sleep_for(std::chrono::microseconds(10));
   }
 }
 

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "../helpers/iio_helper_functions.h"
+#include "../helpers/iio_alignment_buffer.h"
 #include "ocudu/gateways/baseband/baseband_gateway_receiver.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <atomic>
@@ -55,28 +55,35 @@ public:
     logger(dependencies.logger),
     srate_Hz(description.srate_Hz),
     nof_rx_ports(description.nof_rx_ports),
-    rx_buffer_size(description.rx_buffer_size)
+    rx_buffer_size(description.rx_buffer_size),
+    alignment_buffer(1u)
   {
   }
 
-  ~radio_iio_rx_stream() override = default;
+  virtual ~radio_iio_rx_stream() = default;
+
+  // See radio_iio_rx_stream / baseband_gateway_receiver for documentation.
+  metadata receive(baseband_gateway_buffer_writer& data) override;
 
   /// Gets the optimal receiver buffer size in samples.
-  virtual unsigned get_buffer_size() const = 0;
+  unsigned get_buffer_size() { return rx_buffer_size; }
 
   /// \brief Starts the receive stream at the time indicated by \c init_time.
   ///
   /// \param[in] init_time IIO system timestamp value at which the receive stream should start.
-  virtual void start(baseband_gateway_timestamp init_time) = 0;
+  void start(baseband_gateway_timestamp init_time);
+
+  /// Waits until the receive stream has stopped.
+  void wait_stop();
+
+  /// Returns true when the stream initialised successfully.
+  bool init_successful() const { return state.load() == rx_states::SUCCESSFUL_INIT; }
 
   /// Stops the reception.
   virtual void stop() = 0;
 
-  /// Waits until the receive stream has stopped.
-  virtual void wait_stop() = 0;
-
-  /// Returns true when the stream initialised successfully.
-  bool init_successful() const { return state.load() == rx_states::SUCCESSFUL_INIT; }
+  /// Fetches the next received block and loads its payload into the \c alignment_buffer. Returns false on stream error.
+  virtual bool acquire_next_block() = 0;
 
   /// This struct is used to indicate a reception timestamp discontinuity.
   struct rx_block_status {
@@ -105,23 +112,13 @@ public:
 
 protected:
   /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.
-  ::iio_channel* find_stream_channel(unsigned channel_index) const
-  {
-    // Try first the voltage<N> channel.
-    auto rx_channel = find_voltage_channel(rx_device, channel_index, false);
-    if (rx_channel.has_value()) {
-      return *rx_channel;
-    }
-    logger.warning("{}", rx_channel.error());
+  ::iio_channel* find_stream_channel(unsigned channel_index) const;
 
-    // On failure fall back to an altvoltage<N> channel.
-    rx_channel = find_altvoltage_channel(rx_device, channel_index, false);
-    if (!rx_channel.has_value()) {
-      logger.warning("{}", rx_channel.error());
-      return nullptr;
-    }
-    return *rx_channel;
-  }
+  /// Notifies an overflow event from the receive chain.
+  void notify_overflow() const;
+
+  /// Polls the DMA status register and notifies an overflow event if its bit is set.
+  void poll_overflow();
 
   /// Offset between channels belonging to different ports.
   static constexpr unsigned port_channels_offset = 2u;
@@ -159,6 +156,12 @@ protected:
   size_t nof_rx_ports;
   /// Size of the Rx buffer (in samples).
   unsigned rx_buffer_size;
+  /// A view over the current block payload.
+  iio_alignment_buffer alignment_buffer;
+  /// Expected timestamp of the next block, Used as a fallback when the packet header is absent or corrupted.
+  std::optional<baseband_gateway_timestamp> software_ts = 0;
+  /// Counts received blocks to dealy the overflow polling.
+  unsigned blocks_since_poll = 0;
 };
 
 /// \brief Builds a concrete IIO receive stream selected at compile time by the legacy/v1 build split.
