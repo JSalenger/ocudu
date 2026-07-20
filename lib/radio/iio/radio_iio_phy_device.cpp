@@ -3,8 +3,11 @@
 
 #include "radio_iio_phy_device.h"
 #include "helpers/iio_helper_functions.h"
+#include "helpers/iio_mmap_register_block.h"
 #include "ocudu/adt/expected.h"
 #include "ocudu/support/error_handling.h"
+#include <memory>
+#include <string_view>
 
 using namespace ocudu;
 
@@ -17,7 +20,92 @@ constexpr uint32_t adi_rx_overflow_bit = 0x4;
 /// TX underflow indication bit in the DMA status register.
 constexpr uint32_t adi_tx_underflow_bit = 0x1;
 
+/// libiio backend name reported for the local (running on SoC) backend.
+constexpr std::string_view iio_local_backend_name = "local";
+
+/// \brief Physical base address of the AXI control block (device tree node 'srs_axi_control@9c430000').
+///
+/// \note: the implementation details are available at the zynq_timestamping project:
+/// https://github.com/srsran/zynq_timestamping/blob/main/projects/zcu102/src/bd/design_1.tcl
+/// https://github.com/srsran/zynq_timestamping/blob/main/ip/common/RTL_code/srs_axi_control.vhd
+constexpr uint64_t axi_control_base_address = 0x9c430000;
+
+/// Size in bytes of the AXI control register block (device tree 'reg' length).
+constexpr size_t axi_control_map_size = 0x2000;
+
+/// \brief Byte offset of the read-only DAC (TX) late-flag status register within the AXI control block.
+///
+/// \note: From the https://github.com/srsran/zynq_timestamping/blob/main/ip/common/RTL_code/srs_axi_control.vhd:
+/// - the address decodes as addr[10:7] = block base ('srs_axi_control' = 0b0111) and addr[6:2] = register index;
+/// - a DAC FIFO late flag is placed in register 0 at this offset;
+/// - the flag is latched on a late event and self-clears when read.
+constexpr unsigned axi_control_dac_late_flag_register_offset = 0x380;
+
+/// TX late-flag bit within the Timestamping DAC FIFO late-flag register.
+constexpr uint32_t axi_control_dac_late_flag_bit = 0x1;
+
 namespace {
+
+/// \brief FPGA status checks shared by the local and remote backends.
+///
+/// Both use the ADI DMA status register exposed through the libiio device register interface.
+class iio_fpga_status_checker_base : public radio_iio_fpga_status_checker
+{
+public:
+  // See interface for documentation.
+  bool is_rx_dma_overflow(::iio_device* rx_device) const override
+  {
+    uint32_t status = 0;
+    if (::iio_device_reg_read(rx_device, adi_axi_user_interface_status_register, &status) != 0) {
+      return false;
+    }
+    if ((status & adi_rx_overflow_bit) == 0) {
+      return false;
+    }
+    // Clear the overflow bit and notify the event.
+    ::iio_device_reg_write(rx_device, adi_axi_user_interface_status_register, status);
+    return true;
+  }
+
+  // See interface for documentation.
+  bool is_tx_dma_underflow(::iio_device* tx_device) const override
+  {
+    uint32_t status = 0;
+    if (::iio_device_reg_read(tx_device, adi_axi_user_interface_status_register, &status) != 0) {
+      return false;
+    }
+    if ((status & adi_tx_underflow_bit) == 0) {
+      return false;
+    }
+    // Clear the underflow bit and notify the event.
+    ::iio_device_reg_write(tx_device, adi_axi_user_interface_status_register, status);
+    return true;
+  }
+};
+
+/// Remote backend: the AXI control registers are unreachable, so DAC FIFO late packets cannot be detected.
+class iio_fpga_status_checker_remote : public iio_fpga_status_checker_base
+{
+public:
+  // See interface for documentation.
+  bool is_tx_packet_late() const override { return false; }
+};
+
+/// Local backend: owns the mapped AXI control block memory and reads its DAC FIFO late-flag register.
+class iio_fpga_status_checker_local : public iio_fpga_status_checker_base
+{
+public:
+  explicit iio_fpga_status_checker_local(iio_mmap_register_block axi_control_) : axi_control(std::move(axi_control_)) {}
+
+  bool is_tx_packet_late() const override
+  {
+    // The late-flag register latches a late event and self-clears on this read.
+    return (axi_control.read_u32(axi_control_dac_late_flag_register_offset) & axi_control_dac_late_flag_bit) != 0;
+  }
+
+private:
+  iio_mmap_register_block axi_control;
+};
 
 /// Helper struct aggregating input and output 'voltage' channels in the PHY device.
 struct iio_txrx_channels {
@@ -26,6 +114,31 @@ struct iio_txrx_channels {
 };
 
 } // namespace
+
+/// \brief Builds the FPGA status checker matching the libiio backend.
+///
+/// The AXI control block is only reachable via /dev/mem when the app runs on the SoC hosting the zynq_timestamping FPGA
+/// design. The libiio calls it a 'local' backend. On remote backends like USB or Ethernet, or when the mapping fails, a
+/// checker without late detection is returned.
+static std::unique_ptr<radio_iio_fpga_status_checker> make_fpga_status_checker(::iio_context*          context,
+                                                                               ocudulog::basic_logger& logger)
+{
+  const char* backend_name = ::iio_context_get_name(context);
+  if (backend_name == nullptr || backend_name != iio_local_backend_name) {
+    logger.debug("[IIO] Backend is '{}', not 'local'; TX-late detection disabled",
+                 backend_name != nullptr ? backend_name : "unknown");
+    return std::make_unique<iio_fpga_status_checker_remote>();
+  }
+
+  iio_mmap_register_block axi_control(axi_control_base_address, axi_control_map_size, logger);
+  if (!axi_control.is_valid()) {
+    logger.warning("[IIO] AXI control block mapping failed; TX-late detection disabled");
+    return std::make_unique<iio_fpga_status_checker_remote>();
+  }
+
+  logger.info("[IIO] Mapped AXI control block at {:#x}", axi_control_base_address);
+  return std::make_unique<iio_fpga_status_checker_local>(std::move(axi_control));
+}
 
 /// Finds the input and output 'voltage' channels with the given index in the PHY device.
 static expected<iio_txrx_channels, std::string> find_voltage_channels(::iio_device* phy_device, unsigned index)
@@ -57,6 +170,8 @@ radio_iio_phy_device::radio_iio_phy_device(::iio_context*          context_,
 
   phy_device = ::iio_context_find_device(context_, fmt::format("{}-phy", rfic_type).c_str());
   report_fatal_error_if_not(phy_device, "[IIO] Couldn't find the '{}' PHY device", rfic_type);
+
+  fpga_status_checker = make_fpga_status_checker(context_, logger);
 }
 
 // Rate and bandwidth are device-wide on the AD936x, channel 0 (according to libiio examples) covers the whole device.
@@ -189,42 +304,4 @@ bool radio_iio_phy_device::set_rx_port(unsigned channel, const std::string& port
   }
 
   return iio_attr_write_string_checked(channel, *rx_channel, "rf_port_select", port_id, logger);
-}
-
-bool radio_iio_phy_device::is_rx_dma_overflow(::iio_device* rx_device) const
-{
-  uint32_t status = 0;
-  if (::iio_device_reg_read(rx_device, adi_axi_user_interface_status_register, &status) != 0) {
-    return false;
-  }
-  // Check the overflow bit.
-  if ((status & adi_rx_overflow_bit) == 0) {
-    return false;
-  }
-
-  // Clear the overflow bit and notify the event.
-  ::iio_device_reg_write(rx_device, adi_axi_user_interface_status_register, status);
-  return true;
-}
-
-bool radio_iio_phy_device::is_tx_dma_underflow(iio_device* tx_device) const
-{
-  uint32_t status = 0;
-  if (::iio_device_reg_read(tx_device, adi_axi_user_interface_status_register, &status) != 0) {
-    return false;
-  }
-  // Check the underflow bit.
-  if ((status & adi_tx_underflow_bit) == 0) {
-    return false;
-  }
-
-  // Clear the underflow bit and notify the event.
-  ::iio_device_reg_write(tx_device, adi_axi_user_interface_status_register, status);
-  return true;
-}
-
-bool radio_iio_phy_device::is_tx_packet_late() const
-{
-  // TODO: mmap the SRS AXI Controller register if the backend is 'local' and check the 'TX FIFO late' register.
-  return false;
 }

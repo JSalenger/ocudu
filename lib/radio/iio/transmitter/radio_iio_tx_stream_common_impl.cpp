@@ -70,6 +70,11 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
     consumed += alignment_buffer.append(input, metadata.ts + consumed);
   }
 
+  // Polls the Timestamping DAC FIFO status register and notifies a 'late' event if its bit is set.
+  if (fpga_status_checker.is_tx_packet_late()) {
+    notify_late();
+  }
+  // Poll the DMA 'underflow' bit.
   poll_underflow();
 }
 
@@ -78,6 +83,14 @@ void radio_iio_tx_stream::notify_underflow() const
   radio_event_notifier::event_description event;
   event.source = radio_event_source::TRANSMIT;
   event.type   = radio_event_type::UNDERFLOW;
+  notifier.on_radio_rt_event(event);
+}
+
+void radio_iio_tx_stream::notify_late() const
+{
+  radio_event_notifier::event_description event;
+  event.source = radio_event_source::TRANSMIT;
+  event.type   = radio_event_type::LATE;
   notifier.on_radio_rt_event(event);
 }
 

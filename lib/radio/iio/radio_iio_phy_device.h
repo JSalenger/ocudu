@@ -5,6 +5,7 @@
 
 #include "ocudu/ocudulog/ocudulog.h"
 #include <iio.h>
+#include <memory>
 #include <string>
 
 namespace ocudu {
@@ -27,7 +28,7 @@ public:
   /// \return true if a TX DMA overflow has occurred, false otherwise.
   virtual bool is_tx_dma_underflow(::iio_device* tx_device) const = 0;
 
-  /// \brief Checks for late packets reported by the timestamping TX FIFO block.
+  /// \brief Checks for late packets reported by the timestamping DAC FIFO block.
   /// \return true if a late packet has been detected, false otherwise.
   virtual bool is_tx_packet_late() const = 0;
 };
@@ -44,7 +45,7 @@ public:
 ///
 /// The two streaming devices (cf-ad9361-lpc for RX and cf-ad9361-dds-core-lpc for TX) carry only the DMA channels.
 /// \note For AD9361, sampling frequency must also be programmed on the streaming devices.
-class radio_iio_phy_device : public radio_iio_fpga_status_checker
+class radio_iio_phy_device
 {
 public:
   /// \brief Constructs the PHY wrapper.
@@ -80,17 +81,8 @@ public:
   /// Returns the RFIC type.
   const char* get_rfic_type() { return rfic_type.data(); }
 
-  // See interface for documentation.
-  bool is_rx_dma_overflow(::iio_device* rx_device) const override;
-
-  // See interface for documentation.
-  bool is_tx_dma_underflow(::iio_device* tx_device) const override;
-
-  // See interface for documentation.
-  bool is_tx_packet_late() const override;
-
   /// Returns reference to the FPGA status checker.
-  const radio_iio_fpga_status_checker& get_fpga_status_checker() const { return *this; }
+  const radio_iio_fpga_status_checker& get_fpga_status_checker() const { return *fpga_status_checker; }
 
 private:
   /// Pointer to the AD936x PHY IIO device, owned by the IIO context.
@@ -99,6 +91,8 @@ private:
   std::string rfic_type;
   /// RF logger.
   ocudulog::basic_logger& logger;
+  /// Backend-specific FPGA status checker ('local' libiio backend variant owns the mapped AXI control block).
+  std::unique_ptr<radio_iio_fpga_status_checker> fpga_status_checker;
 };
 
 } // namespace ocudu

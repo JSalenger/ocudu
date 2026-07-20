@@ -83,10 +83,13 @@ protected:
   /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.
   ::iio_channel* find_stream_channel(unsigned channel_index) const;
 
-  /// Notifies an underflow event from the transmit chain.
+  /// Notifies an 'underflow' event from the transmit chain.
   void notify_underflow() const;
 
-  /// Polls the DMA status register and notifies an underflow event if its bit is set.
+  /// Notifies a 'late' event in the transmit chain.
+  void notify_late() const;
+
+  /// Polls the DMA status register and notifies an 'underflow' event if its bit is set.
   void poll_underflow();
 
   /// Offset between channels belonging to different ports.

@@ -15,9 +15,6 @@ using namespace ocudu;
 
 namespace {
 
-/// Number of transmitted blocks between consecutive FPGA register polls.
-constexpr unsigned overflow_poll_period_blocks = 1000;
-
 /// Concrete RX stream implementation for the libiio v1.x API.
 class radio_iio_rx_stream_v1_impl : public radio_iio_rx_stream
 {
@@ -46,7 +43,7 @@ private:
 
 radio_iio_rx_stream_v1_impl::radio_iio_rx_stream_v1_impl(const stream_description&  description,
                                                          const stream_dependencies& dependencies) :
-  radio_iio_rx_stream(description, dependencies), alignment_buffer(1u)
+  radio_iio_rx_stream(description, dependencies)
 {
   // Locate the RX streaming device.
   rx_device = ::iio_context_find_device(&context, description.device_name);
