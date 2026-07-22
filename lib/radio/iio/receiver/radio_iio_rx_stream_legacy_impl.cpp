@@ -30,6 +30,9 @@ public:
   void stop() override;
 
   // See interface for documentation.
+  void start() override;
+
+  // See interface for documentation.
   bool acquire_next_block() override;
 };
 
@@ -46,9 +49,6 @@ radio_iio_rx_stream_legacy_impl::radio_iio_rx_stream_legacy_impl(const stream_de
     return;
   }
   logger.debug("[IIO] Found new '{}' RX streaming device", description.device_name);
-
-  // TODO: check if programming the sampling rate of the Rx streamer is really required. If not, parameter might go away
-  // from description.
 
   // Adjust the number of Rx channels of the current stream.
   rx_i.resize(nof_rx_ports, nullptr);
@@ -74,26 +74,9 @@ radio_iio_rx_stream_legacy_impl::radio_iio_rx_stream_legacy_impl(const stream_de
     logger.debug("[IIO] channel {} enabled successfully for streaming device '{}'", i, description.device_name);
   }
 
-  // TODO: execute only for network or usb backends (requires passing type of backend)?
-  // Tune the kernel buffer count (optimized for network backends).
+  // Tune the kernel buffer count (optimized for network backends). TODO: execute only for network or usb backends
+  // (requires passing type of backend)?
   ::iio_device_set_kernel_buffers_count(rx_device, 32);
-
-  // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
-  // Create an IIO buffer for the Rx stream.
-  constexpr unsigned NOF_BUFFER_BLOCKS = 1;
-  size_t             nof_samples       = static_cast<size_t>(iio_header_length + NOF_BUFFER_BLOCKS * rx_buffer_size);
-  rx_buffer                            = ::iio_device_create_buffer(rx_device, nof_samples, false);
-  if (rx_buffer == nullptr) {
-    logger.error("[IIO] Unable to create a Rx streamer for device '{}' [buffer size={}, cyclic={}]",
-                 description.device_name,
-                 nof_samples,
-                 false);
-    return;
-  }
-  logger.debug("[IIO] Created Rx streamer for device '{}' [buffer size={}, cyclic={}]",
-               description.device_name,
-               nof_samples,
-               false);
 
   // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
   // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
@@ -135,7 +118,7 @@ bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
   if (nbytes < 0) {
     // A cancelled buffer may report an error - ignore it.
     if (state.load() == rx_states::STREAMING) {
-      logger.error("[IIO] Failed to obtain the next Rx block: {}.", iio_err_to_str(static_cast<int>(nbytes)));
+      logger.error("[IIO] Failed to obtain the next rx block: {}.", iio_err_to_str(static_cast<int>(nbytes)));
     }
     return false;
   }
@@ -157,6 +140,7 @@ bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
     }
     software_ts = status.next_expected;
   } else {
+    logger.warning("Buffer refilled but failed to extract TS - notifying overflow");
     notify_overflow();
     software_ts = base_ts + rx_buffer_size;
   }
@@ -166,6 +150,22 @@ bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
   alignment_buffer.load_block(payload, base_ts);
 
   return true;
+}
+
+void radio_iio_rx_stream_legacy_impl::start()
+{
+  // Creating the buffer starts the DMA, thus we do it when the stream start is requested.
+
+  // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
+  // Create an IIO buffer for the Rx stream.
+  constexpr unsigned NOF_BUFFER_BLOCKS = 1;
+  size_t             nof_samples       = static_cast<size_t>(iio_header_length + NOF_BUFFER_BLOCKS * rx_buffer_size);
+  rx_buffer                            = ::iio_device_create_buffer(rx_device, nof_samples, false);
+  if (rx_buffer == nullptr) {
+    logger.error("[IIO] Unable to create a Rx streamer for device,  [buffer size={}, cyclic={}]", nof_samples, false);
+    return;
+  }
+  logger.debug("[IIO] Created Rx streamer for device, [buffer size={}, cyclic={}]", nof_samples, false);
 }
 
 void radio_iio_rx_stream_legacy_impl::stop()

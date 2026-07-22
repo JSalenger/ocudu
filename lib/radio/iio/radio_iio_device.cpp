@@ -20,7 +20,6 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
   auto& phy = dependencies.phy_device;
 
   // Bandwidth and sampling rate are device-wide on the AD936x; program them once.
-  // Note: in addition to the PHY side, each stream also programs the sampling rate on its streaming device.
   if (!phy.set_bandwidth(config.bw_Hz)) {
     logger.error("[IIO] Failed to apply analog bandwidth of {} Hz.", config.bw_Hz);
     return;
@@ -32,21 +31,20 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
 
   // Apply the per-channel PHY parameters through the shared PHY wrapper.
   // TX side.
-  for (unsigned i = 0, e = config.tx_port_config.size(); i != e; ++i) {
-    if (!tune_tx_phy_channel(config.tx_port_config[i], phy)) {
+  for (const auto& tx_params : config.tx_port_config) {
+    if (!tune_tx_phy_channel(tx_params, phy)) {
       return;
     }
   }
   // RX side.
-  for (unsigned i = 0, e = config.rx_port_config.size(); i != e; ++i) {
-    if (!tune_rx_phy_channel(config.rx_port_config[i], phy)) {
+  for (const auto& rx_params : config.rx_port_config) {
+    if (!tune_rx_phy_channel(rx_params, phy)) {
       return;
     }
   }
 
   // Construct the TX stream.
   const radio_iio_tx_stream::stream_description  tx_desc{.device_name  = get_iio_tx_streamer_name(phy.get_rfic_type()),
-                                                         .srate_Hz     = config.srate_Hz,
                                                          .nof_tx_ports = config.tx_port_config.size(),
                                                          .tx_buffer_size = get_iio_default_buffer_size(config.srate_Hz)};
   const radio_iio_tx_stream::stream_dependencies tx_deps{.context             = dependencies.context,
@@ -61,7 +59,6 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
 
   // Construct the RX stream.
   const radio_iio_rx_stream::stream_description  rx_desc{.device_name  = get_iio_rx_streamer_name(phy.get_rfic_type()),
-                                                         .srate_Hz     = config.srate_Hz,
                                                          .nof_rx_ports = config.rx_port_config.size(),
                                                          .rx_buffer_size = get_iio_default_buffer_size(config.srate_Hz)};
   const radio_iio_rx_stream::stream_dependencies rx_deps{.context             = dependencies.context,

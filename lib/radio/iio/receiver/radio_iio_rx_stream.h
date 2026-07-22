@@ -28,8 +28,6 @@ public:
   struct stream_description {
     /// Streaming device name.
     const char* device_name;
-    /// Baseband sampling rate in Hz.
-    double srate_Hz;
     /// Number of Rx RF ports.
     size_t nof_rx_ports;
     /// Size of the Rx buffer (in samples).
@@ -53,7 +51,6 @@ public:
     fpga_status_checker(dependencies.fpga_status_checker),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
-    srate_Hz(description.srate_Hz),
     nof_rx_ports(description.nof_rx_ports),
     rx_buffer_size(description.rx_buffer_size),
     alignment_buffer(1u)
@@ -81,6 +78,9 @@ public:
 
   /// Stops the reception.
   virtual void stop() = 0;
+
+  /// Starts the receive stream.
+  virtual void start() = 0;
 
   /// Fetches the next received block and loads its payload into the \c alignment_buffer. Returns false on stream error.
   virtual bool acquire_next_block() = 0;
@@ -148,8 +148,6 @@ protected:
 
   /// Rx sample size in bytes.
   size_t rx_sample_size = 0;
-  /// Baseband sampling rate in Hz.
-  double srate_Hz;
   /// Port identifier.
   std::string rf_port_id;
   /// Number of Rx RF ports.

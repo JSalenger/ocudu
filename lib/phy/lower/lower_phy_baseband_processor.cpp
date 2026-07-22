@@ -97,6 +97,13 @@ void lower_phy_baseband_processor::dl_process(baseband_gateway_timestamp timesta
     return;
   }
 
+  // If the transmit timeline fell behind the receive timeline (e.g. due to an RX overflow advancing the receive
+  // timestamp), jump directly to the new desired transmit timestamps rather than processing already-late buffers that
+  // the transmitter would ultimately drop.
+  if (baseband_gateway_timestamp rx_now = last_rx_timestamp.load(std::memory_order_acquire); timestamp < rx_now) {
+    timestamp = rx_now + rx_to_tx_max_delay;
+  }
+
   // Throttling mechanism to keep a maximum latency of one millisecond in the transmit buffer based on the latest
   // received timestamp.
   {

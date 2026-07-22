@@ -50,9 +50,6 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
   }
   logger.debug("[IIO] Found new '{}' TX streaming device", description.device_name);
 
-  // TODO: check if programming the sampling rate of the Tx streamer is really required. If not, parameter might go away
-  // from description.
-
   // Adjust the number of Tx channels of the current stream.
   tx_i.resize(nof_tx_ports, nullptr);
   tx_q.resize(nof_tx_ports, nullptr);

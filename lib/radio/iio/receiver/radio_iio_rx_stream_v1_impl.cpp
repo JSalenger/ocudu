@@ -30,6 +30,9 @@ public:
   void stop() override;
 
   // See interface for documentation.
+  void start() override;
+
+  // See interface for documentation.
   bool acquire_next_block() override;
 
 private:
@@ -71,12 +74,6 @@ radio_iio_rx_stream_v1_impl::radio_iio_rx_stream_v1_impl(const stream_descriptio
     }
   }
 
-  // Program the sampling rate on the streaming device (ADC DMA and its FIFOs).
-  const auto srate = static_cast<long long>(srate_Hz);
-  if (!iio_attr_write_longlong_checked(0, rx_i[0], "sampling_frequency", srate, logger)) {
-    return;
-  }
-
   // Create the channels mask and enable both I and Q channels into it.
   rx_mask = ::iio_create_channels_mask(::iio_device_get_channels_count(rx_device));
   if (rx_mask == nullptr) {
@@ -99,21 +96,6 @@ radio_iio_rx_stream_v1_impl::radio_iio_rx_stream_v1_impl(const stream_descriptio
 
   rx_sample_size = sizeof(ci16_t);
 
-  // Retrieve the device buffer and wrap it with a stream of fixed-size blocks (header plus payload).
-  rx_buffer = ::iio_device_get_buffer(rx_device, 0);
-  if (auto err = ::iio_err(rx_buffer); err != 0) {
-    logger.error("[IIO] Couldn't get the RX buffer: {}.", iio_err_to_str(err));
-    rx_buffer = nullptr;
-    return;
-  }
-
-  rx_stream = ::iio_buffer_create_stream(rx_buffer, iio_stream_nof_blocks, iio_header_length + rx_buffer_size, rx_mask);
-  if (auto err = ::iio_err(rx_stream); err != 0) {
-    logger.error("[IIO] Couldn't create the RX stream: {}.", iio_err_to_str(err));
-    rx_stream = nullptr;
-    return;
-  }
-
   state.store(rx_states::SUCCESSFUL_INIT);
 }
 
@@ -131,6 +113,10 @@ radio_iio_rx_stream_v1_impl::~radio_iio_rx_stream_v1_impl()
 
 bool radio_iio_rx_stream_v1_impl::acquire_next_block()
 {
+  if (rx_stream == nullptr) {
+    return false;
+  }
+
   const ::iio_block* block = ::iio_stream_get_next_block(rx_stream);
   if (auto err = ::iio_err(block); err != 0) {
     // A cancelled stream may report an error - ignore it.
@@ -165,6 +151,30 @@ bool radio_iio_rx_stream_v1_impl::acquire_next_block()
   span<ci16_t> payload(block_start + iio_header_length, rx_buffer_size);
   alignment_buffer.load_block(payload, base_ts);
   return true;
+}
+
+void radio_iio_rx_stream_v1_impl::start()
+{
+  // Creating the stream and buffer starts the DMA, thus we do it when the stream start is requested.
+
+  // Retrieve the device-owned buffer and wrap it with a stream of fixed-size blocks (header plus payload).
+  rx_buffer = ::iio_device_get_buffer(rx_device, 0);
+  if (auto err = ::iio_err(rx_buffer); err != 0) {
+    logger.error("[IIO] Couldn't get the RX buffer: {}.", iio_err_to_str(err));
+    rx_buffer = nullptr;
+    return;
+  }
+
+  rx_stream = ::iio_buffer_create_stream(rx_buffer, iio_stream_nof_blocks, iio_header_length + rx_buffer_size, rx_mask);
+  if (auto err = ::iio_err(rx_stream); err != 0) {
+    logger.error("[IIO] Couldn't create the RX stream: {}.", iio_err_to_str(err));
+    rx_stream = nullptr;
+    return;
+  }
+
+  logger.debug("[IIO] Created Rx stream, [nof blocks={}, block size={}]",
+               iio_stream_nof_blocks,
+               iio_header_length + rx_buffer_size);
 }
 
 void radio_iio_rx_stream_v1_impl::stop()

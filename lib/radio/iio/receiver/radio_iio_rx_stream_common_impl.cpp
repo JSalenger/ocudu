@@ -101,7 +101,9 @@ void radio_iio_rx_stream::poll_overflow()
 
 void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
 {
-  // The stream is armed at construction; record the base timeline and begin delivering samples.
+  // Arm the stream.
+  start();
+  // Record the base timeline and begin delivering samples.
   software_ts = init_time;
   state.store(rx_states::STREAMING);
 }

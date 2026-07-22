@@ -25,8 +25,6 @@ public:
   struct stream_description {
     /// Streaming device name.
     const char* device_name;
-    /// Baseband sampling rate in Hz.
-    double srate_Hz;
     /// Number of Tx RF ports.
     size_t nof_tx_ports;
     /// Size of the Tx buffer (in samples).
@@ -50,7 +48,6 @@ public:
     fpga_status_checker(dependencies.fpga_status_checker),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
-    srate_Hz(description.srate_Hz),
     nof_tx_ports(description.nof_tx_ports),
     tx_buffer_size(description.tx_buffer_size),
     alignment_buffer(1u)
@@ -120,8 +117,6 @@ protected:
 
   /// Tx sample size in bytes.
   size_t tx_sample_size;
-  /// Baseband sampling rate in Hz.
-  double srate_Hz;
   /// Number of Tx RF ports.
   size_t nof_tx_ports;
   /// Size of the Tx buffer (in samples).

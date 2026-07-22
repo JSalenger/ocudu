@@ -44,7 +44,6 @@ public:
 /// - channel gains.
 ///
 /// The two streaming devices (cf-ad9361-lpc for RX and cf-ad9361-dds-core-lpc for TX) carry only the DMA channels.
-/// \note For AD9361, sampling frequency must also be programmed on the streaming devices.
 class radio_iio_phy_device
 {
 public:

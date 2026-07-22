@@ -72,12 +72,6 @@ radio_iio_tx_stream_v1_impl::radio_iio_tx_stream_v1_impl(const stream_descriptio
     }
   }
 
-  // Program the sampling rate on the streaming device (DAC DMA and its FIFOs).
-  const long long srate = static_cast<long long>(srate_Hz);
-  if (!iio_attr_write_longlong_checked(0, tx_i[0], "sampling_frequency", srate, logger)) {
-    return;
-  }
-
   // Create the channels mask and enable both I and Q channels into it.
   tx_mask = ::iio_create_channels_mask(::iio_device_get_channels_count(tx_device));
   if (tx_mask == nullptr) {
