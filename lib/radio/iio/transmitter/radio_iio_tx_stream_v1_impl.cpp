@@ -29,12 +29,12 @@ public:
   ~radio_iio_tx_stream_v1_impl() override;
 
   // See interface for documentation.
-  void stop() override;
-
-  // See interface for documentation.
   bool acquire_next_block(baseband_gateway_timestamp start_timestamp) override;
 
 private:
+  // See interface for documentation.
+  void cancel() override;
+
   /// IIO channel mask.
   ::iio_channels_mask* tx_mask = nullptr;
   /// IIO Tx stream wrapping the buffer.
@@ -141,10 +141,8 @@ bool radio_iio_tx_stream_v1_impl::acquire_next_block(baseband_gateway_timestamp 
   return true;
 }
 
-void radio_iio_tx_stream_v1_impl::stop()
+void radio_iio_tx_stream_v1_impl::cancel()
 {
-  // Mark the stream stopped so the hot path bails out, then cancel to unblock any in-flight block acquisition.
-  state.store(tx_states::STOP);
   if (tx_stream != nullptr) {
     ::iio_stream_cancel(tx_stream);
   }

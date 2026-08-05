@@ -103,9 +103,13 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
 
 radio_session_iio_impl::~radio_session_iio_impl()
 {
-  // Streams and devices destructors should release their iio_buffer handles before the iio_context is destroyed.
+  // Make sure streaming has stopped.
+  stop();
 
-  // Clean up the IIO context.
+  // Streams and devices destructors should release their iio_buffer handles before the iio_context is destroyed.
+  devices.clear();
+  phy_device.reset();
+
   iio_context_cleanup(context, logger);
 }
 

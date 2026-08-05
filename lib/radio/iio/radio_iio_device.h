@@ -116,7 +116,7 @@ private:
   /// Current device state.
   std::atomic<device_states> state{device_states::UNINITIALIZED};
   /// IIO device configuration parameters.
-  const iio_dev_config& config;
+  const iio_dev_config config;
   /// Logger instance.
   ocudulog::basic_logger& logger;
   /// Transmit stream.

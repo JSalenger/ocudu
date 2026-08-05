@@ -27,13 +27,14 @@ public:
   ~radio_iio_rx_stream_legacy_impl() override;
 
   // See interface for documentation.
-  void stop() override;
-
-  // See interface for documentation.
   void start() override;
 
   // See interface for documentation.
   bool acquire_next_block() override;
+
+private:
+  // See interface for documentation.
+  void cancel() override;
 };
 
 } // namespace
@@ -168,10 +169,8 @@ void radio_iio_rx_stream_legacy_impl::start()
   logger.debug("[IIO] Created Rx streamer for device, [buffer size={}, cyclic={}]", nof_samples, false);
 }
 
-void radio_iio_rx_stream_legacy_impl::stop()
+void radio_iio_rx_stream_legacy_impl::cancel()
 {
-  // Mark the stream stopped, then cancel to unblock any in-flight block acquisition.
-  state.store(rx_states::STOP);
   if (rx_buffer != nullptr) {
     ::iio_buffer_cancel(rx_buffer);
   }

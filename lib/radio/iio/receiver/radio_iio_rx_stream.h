@@ -6,6 +6,7 @@
 #include "../helpers/iio_alignment_buffer.h"
 #include "ocudu/gateways/baseband/baseband_gateway_receiver.h"
 #include "ocudu/ocudulog/ocudulog.h"
+#include "ocudu/support/synchronization/stop_event.h"
 #include <atomic>
 #include <iio.h>
 #include <memory>
@@ -70,14 +71,13 @@ public:
   /// \param[in] init_time IIO system timestamp value at which the receive stream should start.
   void start(baseband_gateway_timestamp init_time);
 
-  /// Waits until the receive stream has stopped.
-  void wait_stop();
+  /// \brief Stops the reception.
+  ///
+  /// Cancels any in-flight libiio call and waits for the \c receive method to finish its work.
+  void stop();
 
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == rx_states::SUCCESSFUL_INIT; }
-
-  /// Stops the reception.
-  virtual void stop() = 0;
 
   /// Starts the receive stream.
   virtual void start() = 0;
@@ -111,6 +111,12 @@ public:
   }
 
 protected:
+  /// \brief Cancels streaming.
+  ///
+  /// This method is called by the \c stop(). It unblocks any libiio call so that a pending \c acquire_next_block
+  /// returns.
+  virtual void cancel() = 0;
+
   /// Locates and returns a pointer to a streaming channel with the given index. Returns \c nullptr on failure.
   ::iio_channel* find_stream_channel(unsigned channel_index) const;
 
@@ -145,6 +151,8 @@ protected:
 
   /// Reception state.
   std::atomic<rx_states> state{rx_states::UNINITIALIZED};
+  /// Stop manager.
+  rt_stop_event_source stop_control;
 
   /// Rx sample size in bytes.
   size_t rx_sample_size = 0;

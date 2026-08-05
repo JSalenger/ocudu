@@ -82,13 +82,14 @@ bool radio_iio_device::is_successful() const
 
 void radio_iio_device::stop()
 {
-  // Request both streams to stop, then wait until each has acknowledged before transitioning the device FSM.
+  auto expected = device_states::SUCCESSFUL_INIT;
+  if (!state.compare_exchange_strong(expected, device_states::STOP)) {
+    return;
+  }
+
+  // Each call blocks until the respective streaming device is fully stopped.
   tx_stream->stop();
   rx_stream->stop();
-  tx_stream->wait_stop();
-  rx_stream->wait_stop();
-
-  state.store(device_states::STOP);
 }
 
 bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params, radio_iio_phy_device& phy) const

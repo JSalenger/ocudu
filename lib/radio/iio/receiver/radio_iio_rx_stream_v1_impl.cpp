@@ -27,15 +27,15 @@ public:
   ~radio_iio_rx_stream_v1_impl() override;
 
   // See interface for documentation.
-  void stop() override;
-
-  // See interface for documentation.
   void start() override;
 
   // See interface for documentation.
   bool acquire_next_block() override;
 
 private:
+  // See interface for documentation.
+  void cancel() override;
+
   /// IIO channel mask.
   ::iio_channels_mask* rx_mask = nullptr;
   /// IIO Rx stream wrapping the buffer.
@@ -177,10 +177,8 @@ void radio_iio_rx_stream_v1_impl::start()
                iio_header_length + rx_buffer_size);
 }
 
-void radio_iio_rx_stream_v1_impl::stop()
+void radio_iio_rx_stream_v1_impl::cancel()
 {
-  // Mark the stream stopped, then cancel to unblock any in-flight block acquisition.
-  state.store(rx_states::STOP);
   if (rx_stream != nullptr) {
     ::iio_stream_cancel(rx_stream);
   }

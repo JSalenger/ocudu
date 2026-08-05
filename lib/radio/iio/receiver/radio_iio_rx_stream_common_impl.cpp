@@ -7,9 +7,8 @@
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
+#include "ocudu/support/compiler.h"
 #include "ocudu/support/error_handling.h"
-#include <chrono>
-#include <thread>
 
 using namespace ocudu;
 
@@ -37,6 +36,11 @@ constexpr unsigned overflow_poll_period_blocks = 1000;
 baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gateway_buffer_writer& data)
 {
   metadata ret_md = {};
+
+  auto token = stop_control.get_token();
+  if (OCUDU_UNLIKELY(token.is_stop_requested())) {
+    return ret_md;
+  }
 
   // Do nothing if the stream has not started.
   if (state.load() != rx_states::STREAMING) {
@@ -108,9 +112,14 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
   state.store(rx_states::STREAMING);
 }
 
-void radio_iio_rx_stream::wait_stop()
+void radio_iio_rx_stream::stop()
 {
-  while (state.load() != rx_states::STOP) {
-    std::this_thread::sleep_for(std::chrono::microseconds(10));
-  }
+  // Mark the stream stopped.
+  state.store(rx_states::STOP);
+
+  // Cancel streaming and unblock the \c receive method.
+  cancel();
+
+  // Block and wait until the reception is fully stopped.
+  stop_control.stop();
 }

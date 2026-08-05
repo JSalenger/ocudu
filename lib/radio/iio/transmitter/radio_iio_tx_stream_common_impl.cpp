@@ -8,9 +8,8 @@
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
+#include "ocudu/support/compiler.h"
 #include "ocudu/support/error_handling.h"
-#include <chrono>
-#include <thread>
 
 using namespace ocudu;
 
@@ -38,6 +37,11 @@ constexpr unsigned underflow_poll_period_blocks = 1000;
 void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        data,
                                    const baseband_gateway_transmitter_metadata& metadata)
 {
+  auto token = stop_control.get_token();
+  if (OCUDU_UNLIKELY(token.is_stop_requested())) {
+    return;
+  }
+
   if (state.load() == tx_states::STOP) {
     return;
   }
@@ -106,9 +110,14 @@ void radio_iio_tx_stream::poll_underflow()
   }
 }
 
-void radio_iio_tx_stream::wait_stop()
+void radio_iio_tx_stream::stop()
 {
-  while (state.load() != tx_states::STOP) {
-    std::this_thread::sleep_for(std::chrono::microseconds(10));
-  }
+  // Mark the stream stopped.
+  state.store(tx_states::STOP);
+
+  // Cancel streaming (i.e., unblock a transmit method currently pushing a block).
+  cancel();
+
+  // Block and wait until the transmission is fully stopped.
+  stop_control.stop();
 }
