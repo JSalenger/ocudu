@@ -11,11 +11,11 @@
 
 namespace ocudu {
 
-/// Interface used for checking runtime status of FPGA blocks forming the TX/RX data path.
-class radio_iio_fpga_status_checker
+/// Interface used for reading the runtime status of FPGA blocks forming the TX/RX data path.
+class radio_iio_fpga_status_reader
 {
 public:
-  virtual ~radio_iio_fpga_status_checker() = default;
+  virtual ~radio_iio_fpga_status_reader() = default;
 
   /// \brief Checks if there has been an RX DMA overflow for the specified RX device.
   ///
@@ -81,8 +81,8 @@ public:
   /// Returns the RFIC type.
   const char* get_rfic_type() { return rfic_type.data(); }
 
-  /// Returns reference to the FPGA status checker.
-  const radio_iio_fpga_status_checker& get_fpga_status_checker() const { return *fpga_status_checker; }
+  /// Returns reference to the FPGA status reader.
+  const radio_iio_fpga_status_reader& get_fpga_status_reader() const { return *fpga_status_reader; }
 
 private:
   /// Pointer to the AD936x PHY IIO device, owned by the IIO context.
@@ -91,8 +91,8 @@ private:
   std::string rfic_type;
   /// RF logger.
   ocudulog::basic_logger& logger;
-  /// Backend-specific FPGA status checker ('local' libiio backend variant owns the mapped AXI control block).
-  std::unique_ptr<radio_iio_fpga_status_checker> fpga_status_checker;
+  /// Backend-specific FPGA status reader ('local' libiio backend variant owns the mapped AXI control block).
+  std::unique_ptr<radio_iio_fpga_status_reader> fpga_status_reader;
 };
 
 } // namespace ocudu

@@ -28,12 +28,12 @@ public:
   ~radio_iio_rx_stream_v1_impl() override;
 
   // See interface for documentation.
-  void start() override;
-
-  // See interface for documentation.
   bool acquire_next_block() override;
 
 private:
+  // See interface for documentation.
+  span<ci16_t> start_streaming() override;
+
   // See interface for documentation.
   void cancel() override;
 
@@ -141,6 +141,10 @@ bool radio_iio_rx_stream_v1_impl::acquire_next_block()
     auto status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
     if (status.overflow) {
       notify_overflow();
+      logger.debug("Overflow, [received_ts={}, expected_ts={}, rx_buffer_size={}]",
+                   base_ts,
+                   software_ts.value(),
+                   rx_buffer_size);
     }
     software_ts = status.next_expected;
   } else {
@@ -154,7 +158,7 @@ bool radio_iio_rx_stream_v1_impl::acquire_next_block()
   return true;
 }
 
-void radio_iio_rx_stream_v1_impl::start()
+span<ci16_t> radio_iio_rx_stream_v1_impl::start_streaming()
 {
   // Creating the stream and buffer starts the DMA, thus we do it when the stream start is requested.
 
@@ -163,19 +167,28 @@ void radio_iio_rx_stream_v1_impl::start()
   if (auto err = ::iio_err(rx_buffer); err != 0) {
     logger.error("[IIO] Couldn't get the RX buffer: {}.", iio_err_to_str(err));
     rx_buffer = nullptr;
-    return;
+    return {};
   }
 
   rx_stream = ::iio_buffer_create_stream(rx_buffer, iio_stream_nof_blocks, iio_header_length + rx_buffer_size, rx_mask);
   if (auto err = ::iio_err(rx_stream); err != 0) {
     logger.error("[IIO] Couldn't create the RX stream: {}.", iio_err_to_str(err));
     rx_stream = nullptr;
-    return;
+    return {};
   }
 
   logger.debug("[IIO] Created Rx stream, [nof blocks={}, block size={}]",
                iio_stream_nof_blocks,
                iio_header_length + rx_buffer_size);
+
+  const ::iio_block* block = ::iio_stream_get_next_block(rx_stream);
+  if (auto err = ::iio_err(block); err != 0) {
+    logger.error("[IIO] Failed to obtain the first RX block: {}.", iio_err_to_str(err));
+    return {};
+  }
+
+  auto* block_start = static_cast<ci16_t*>(::iio_block_first(block, rx_i[0]));
+  return {block_start, iio_header_length + rx_buffer_size};
 }
 
 void radio_iio_rx_stream_v1_impl::cancel()

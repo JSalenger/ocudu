@@ -29,6 +29,9 @@ constexpr std::string_view iio_local_backend_name = "local";
 /// \note: the implementation details are available at the zynq_timestamping project:
 /// https://github.com/srsran/zynq_timestamping/blob/main/projects/zcu102/src/bd/design_1.tcl
 /// https://github.com/srsran/zynq_timestamping/blob/main/ip/common/RTL_code/srs_axi_control.vhd
+///
+/// The register offsets below decode as addr[10:7] = block base ('srs_axi_control' = 0b0111) and addr[6:2] = register
+/// index, as per srs_axi_control.vhd.
 constexpr uint64_t axi_control_base_address = 0x9c430000;
 
 /// Size in bytes of the AXI control register block (device tree 'reg' length).
@@ -37,7 +40,6 @@ constexpr size_t axi_control_map_size = 0x2000;
 /// \brief Byte offset of the read-only DAC (TX) late-flag status register within the AXI control block.
 ///
 /// \note: From the https://github.com/srsran/zynq_timestamping/blob/main/ip/common/RTL_code/srs_axi_control.vhd:
-/// - the address decodes as addr[10:7] = block base ('srs_axi_control' = 0b0111) and addr[6:2] = register index;
 /// - a DAC FIFO late flag is placed in register 0 at this offset;
 /// - the flag is latched on a late event and self-clears when read.
 constexpr unsigned axi_control_dac_late_flag_register_offset = 0x380;
@@ -45,12 +47,24 @@ constexpr unsigned axi_control_dac_late_flag_register_offset = 0x380;
 /// TX late-flag bit within the Timestamping DAC FIFO late-flag register.
 constexpr uint32_t axi_control_dac_late_flag_bit = 0x1;
 
+/// \brief Byte offsets of the read-only 64-bit timestamp registers within the AXI control block.
+///
+/// \note: From the https://github.com/srsran/zynq_timestamping/blob/main/ip/common/RTL_code/srs_axi_control.vhd:
+/// - the 32 LSBs are placed in register 5;
+/// - the 32 MSBs are placed in register 6.
+constexpr unsigned axi_control_timestamp_lsb_register_offset = 0x394;
+constexpr unsigned axi_control_timestamp_msb_register_offset = 0x398;
+
+/// Timestamp LSB and MSB bitmasks.
+constexpr uint64_t axi_control_timestamp_lsb_mask = 0x00000000FFFFFFFF;
+constexpr uint64_t axi_control_timestamp_msb_mask = 0xFFFFFFFF00000000;
+
 namespace {
 
 /// \brief FPGA status checks shared by the local and remote backends.
 ///
 /// Both use the ADI DMA status register exposed through the libiio device register interface.
-class iio_fpga_status_checker_base : public radio_iio_fpga_status_checker
+class iio_fpga_status_reader_base : public radio_iio_fpga_status_reader
 {
 public:
   // See interface for documentation.
@@ -85,7 +99,7 @@ public:
 };
 
 /// Remote backend: the AXI control registers are unreachable, so DAC FIFO late packets cannot be detected.
-class iio_fpga_status_checker_remote : public iio_fpga_status_checker_base
+class iio_fpga_status_reader_remote : public iio_fpga_status_reader_base
 {
 public:
   // See interface for documentation.
@@ -93,10 +107,10 @@ public:
 };
 
 /// Local backend: owns the mapped AXI control block memory and reads its DAC FIFO late-flag register.
-class iio_fpga_status_checker_local : public iio_fpga_status_checker_base
+class iio_fpga_status_reader_local : public iio_fpga_status_reader_base
 {
 public:
-  explicit iio_fpga_status_checker_local(iio_mmap_register_block axi_control_) : axi_control(std::move(axi_control_)) {}
+  explicit iio_fpga_status_reader_local(iio_mmap_register_block axi_control_) : axi_control(std::move(axi_control_)) {}
 
   bool is_tx_packet_late() const override
   {
@@ -116,29 +130,29 @@ struct iio_txrx_channels {
 
 } // namespace
 
-/// \brief Builds the FPGA status checker matching the libiio backend.
+/// \brief Builds the FPGA status reader matching the libiio backend.
 ///
 /// The AXI control block is only reachable via /dev/mem when the app runs on the SoC hosting the zynq_timestamping FPGA
 /// design. The libiio calls it a 'local' backend. On remote backends like USB or Ethernet, or when the mapping fails, a
-/// checker without late detection is returned.
-static std::unique_ptr<radio_iio_fpga_status_checker> make_fpga_status_checker(::iio_context*          context,
-                                                                               ocudulog::basic_logger& logger)
+/// reader without late detection is returned.
+static std::unique_ptr<radio_iio_fpga_status_reader> make_fpga_status_reader(::iio_context*          context,
+                                                                             ocudulog::basic_logger& logger)
 {
   const char* backend_name = ::iio_context_get_name(context);
   if (backend_name == nullptr || backend_name != iio_local_backend_name) {
     logger.debug("[IIO] Backend is '{}', not 'local'; TX-late detection disabled",
                  backend_name != nullptr ? backend_name : "unknown");
-    return std::make_unique<iio_fpga_status_checker_remote>();
+    return std::make_unique<iio_fpga_status_reader_remote>();
   }
 
   iio_mmap_register_block axi_control(axi_control_base_address, axi_control_map_size, logger);
   if (!axi_control.is_valid()) {
     logger.warning("[IIO] AXI control block mapping failed; TX-late detection disabled");
-    return std::make_unique<iio_fpga_status_checker_remote>();
+    return std::make_unique<iio_fpga_status_reader_remote>();
   }
 
   logger.info("[IIO] Mapped AXI control block at {:#x}", axi_control_base_address);
-  return std::make_unique<iio_fpga_status_checker_local>(std::move(axi_control));
+  return std::make_unique<iio_fpga_status_reader_local>(std::move(axi_control));
 }
 
 /// Finds the input and output 'voltage' channels with the given index in the PHY device.
@@ -172,7 +186,7 @@ radio_iio_phy_device::radio_iio_phy_device(::iio_context*          context_,
   phy_device = ::iio_context_find_device(context_, fmt::format("{}-phy", rfic_type).c_str());
   report_fatal_error_if_not(phy_device, "[IIO] Couldn't find the '{}' PHY device", rfic_type);
 
-  fpga_status_checker = make_fpga_status_checker(context_, logger);
+  fpga_status_reader = make_fpga_status_reader(context_, logger);
 }
 
 // Rate and bandwidth are device-wide on the AD936x, channel 0 (according to libiio examples) covers the whole device.

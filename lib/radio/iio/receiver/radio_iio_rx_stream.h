@@ -16,7 +16,7 @@
 namespace ocudu {
 
 class radio_event_notifier;
-class radio_iio_fpga_status_checker;
+class radio_iio_fpga_status_reader;
 class radio_iio_phy_device;
 
 /// \brief Abstract base for an IIO-backed gateway receiver.
@@ -40,8 +40,8 @@ public:
   struct stream_dependencies {
     /// IIO context that owns the streaming device.
     ::iio_context& context;
-    /// FPGA status checker obtained from a PHY device.
-    const radio_iio_fpga_status_checker& fpga_status_checker;
+    /// FPGA status reader obtained from a PHY device.
+    const radio_iio_fpga_status_reader& fpga_status_reader;
     /// Radio notification interface.
     radio_event_notifier& notifier;
     /// Logger.
@@ -50,7 +50,7 @@ public:
 
   radio_iio_rx_stream(const stream_description& description, const stream_dependencies& dependencies) :
     context(dependencies.context),
-    fpga_status_checker(dependencies.fpga_status_checker),
+    fpga_status_reader(dependencies.fpga_status_reader),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
     nof_rx_ports(description.nof_rx_ports),
@@ -67,7 +67,7 @@ public:
   /// Gets the optimal receiver buffer size in samples.
   unsigned get_buffer_size() { return rx_buffer_size; }
 
-  /// \brief Starts the receive stream at the time indicated by \c init_time.
+  /// \brief Starts the receive stream and sets the initial FPGA-based timestamp.
   ///
   /// \param[in] init_time IIO system timestamp value at which the receive stream should start.
   void start(baseband_gateway_timestamp init_time);
@@ -79,9 +79,6 @@ public:
 
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == rx_states::SUCCESSFUL_INIT; }
-
-  /// Starts the receive stream.
-  virtual void start() = 0;
 
   /// Fetches the next received block and loads its payload into the \c alignment_buffer. Returns false on stream error.
   virtual bool acquire_next_block() = 0;
@@ -112,6 +109,12 @@ public:
   }
 
 protected:
+  /// \brief Starts the DMA and waits for the first received block.
+  ///
+  /// \return The first DMA block, i.e., \ref iio_header_length plus \c rx_buffer_size samples, or an empty span if the
+  /// stream could not be started.
+  virtual span<ci16_t> start_streaming() = 0;
+
   /// \brief Cancels streaming.
   ///
   /// This method is called by the \c stop(). It unblocks any libiio call so that a pending \c acquire_next_block
@@ -135,8 +138,8 @@ protected:
 
   /// IIO context.
   ::iio_context& context;
-  /// FPGA status checker obtained from the PHY device.
-  const radio_iio_fpga_status_checker& fpga_status_checker;
+  /// FPGA status reader obtained from the PHY device.
+  const radio_iio_fpga_status_reader& fpga_status_reader;
   /// Radio notification interface.
   radio_event_notifier& notifier;
   /// RF logger.

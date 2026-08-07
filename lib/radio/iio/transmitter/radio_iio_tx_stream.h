@@ -13,7 +13,7 @@
 namespace ocudu {
 
 class radio_event_notifier;
-class radio_iio_fpga_status_checker;
+class radio_iio_fpga_status_reader;
 class radio_iio_phy_device;
 
 /// \brief Abstract base for an IIO-backed gateway transmitter.
@@ -37,8 +37,8 @@ public:
   struct stream_dependencies {
     /// IIO context that owns the streaming device.
     ::iio_context& context;
-    /// FPGA status checker obtained from a PHY device.
-    const radio_iio_fpga_status_checker& fpga_status_checker;
+    /// FPGA status reader obtained from a PHY device.
+    const radio_iio_fpga_status_reader& fpga_status_reader;
     /// Radio notification interface.
     radio_event_notifier& notifier;
     /// Logger.
@@ -47,7 +47,7 @@ public:
 
   radio_iio_tx_stream(const stream_description& description, const stream_dependencies& dependencies) :
     context(dependencies.context),
-    fpga_status_checker(dependencies.fpga_status_checker),
+    fpga_status_reader(dependencies.fpga_status_reader),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
     nof_tx_ports(description.nof_tx_ports),
@@ -104,8 +104,8 @@ protected:
 
   /// IIO context.
   ::iio_context& context;
-  /// FPGA status checker obtained from a PHY device.
-  const radio_iio_fpga_status_checker& fpga_status_checker;
+  /// FPGA status reader obtained from a PHY device.
+  const radio_iio_fpga_status_reader& fpga_status_reader;
   /// Radio notification interface.
   radio_event_notifier& notifier;
   /// RF logger.

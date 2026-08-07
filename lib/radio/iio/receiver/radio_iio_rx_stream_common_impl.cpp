@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "../helpers/iio_helper_functions.h"
+#include "../iio_constants.h"
 #include "../radio_iio_phy_device.h"
 #include "radio_iio_rx_stream.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer.h"
@@ -99,16 +100,34 @@ void radio_iio_rx_stream::poll_overflow()
   }
   blocks_since_poll = 0;
 
-  if (fpga_status_checker.is_rx_dma_overflow(rx_device)) {
+  if (fpga_status_reader.is_rx_dma_overflow(rx_device)) {
     notify_overflow();
   }
 }
 
 void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
 {
-  // Arm the stream.
-  start();
-  // Record the base timeline and begin delivering samples.
+  // Arm the stream and wait for the first block.
+  span<ci16_t> first_block = start_streaming();
+
+  // The stream stays out of the streaming state, so the receive method delivers no samples.
+  if (first_block.empty()) {
+    return;
+  }
+
+  // A failed parsing (corrupted sync words, or hardware without the timestamping HDL) won't produce a valid timestamp.
+  expected<baseband_gateway_timestamp> init_time_from_fpga =
+      parse_iio_packet_header(first_block.first(iio_header_length));
+
+  // Note that 'init_time' is not used for IIO devices. In case of using the zynq timestamping FPGA design it is
+  // computed based on the initial timestamp read from the FPGA.
+  if (init_time_from_fpga.has_value()) {
+    logger.debug("[IIO] Timestamp retrieved from FPGA={}", *init_time_from_fpga);
+    // The first block is discarded, the next one starts one block later.
+    init_time = *init_time_from_fpga + rx_buffer_size;
+  } else {
+    logger.debug("[IIO] No valid initial timestamp was retrieved from the FPGA. Setting it to {}.", init_time);
+  }
   software_ts = init_time;
   state.store(rx_states::STREAMING);
 }

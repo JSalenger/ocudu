@@ -28,12 +28,12 @@ public:
   ~radio_iio_rx_stream_legacy_impl() override;
 
   // See interface for documentation.
-  void start() override;
-
-  // See interface for documentation.
   bool acquire_next_block() override;
 
 private:
+  // See interface for documentation.
+  span<ci16_t> start_streaming() override;
+
   // See interface for documentation.
   void cancel() override;
 };
@@ -139,6 +139,10 @@ bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
     auto status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
     if (status.overflow) {
       notify_overflow();
+      logger.debug("Overflow, [received_ts={}, expected_ts={}, rx_buffer_size={}]",
+                   base_ts,
+                   software_ts.value(),
+                   rx_buffer_size);
     }
     software_ts = status.next_expected;
   } else {
@@ -154,7 +158,7 @@ bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
   return true;
 }
 
-void radio_iio_rx_stream_legacy_impl::start()
+span<ci16_t> radio_iio_rx_stream_legacy_impl::start_streaming()
 {
   // Creating the buffer starts the DMA, thus we do it when the stream start is requested.
 
@@ -165,9 +169,19 @@ void radio_iio_rx_stream_legacy_impl::start()
   rx_buffer                            = ::iio_device_create_buffer(rx_device, nof_samples, false);
   if (rx_buffer == nullptr) {
     logger.error("[IIO] Unable to create a Rx streamer for device,  [buffer size={}, cyclic={}]", nof_samples, false);
-    return;
+    return {};
   }
   logger.debug("[IIO] Created Rx streamer for device, [buffer size={}, cyclic={}]", nof_samples, false);
+
+  // Refill Rx buffer. This call is blocking.
+  const ssize_t nbytes = ::iio_buffer_refill(rx_buffer);
+  if (nbytes < 0) {
+    logger.error("[IIO] Failed to obtain the first rx block: {}.", iio_err_to_str(static_cast<int>(nbytes)));
+    return {};
+  }
+
+  auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(rx_buffer, rx_i[0]));
+  return {block_start, iio_header_length + rx_buffer_size};
 }
 
 void radio_iio_rx_stream_legacy_impl::cancel()

@@ -125,10 +125,15 @@ baseband_gateway& radio_session_iio_impl::get_baseband_gateway(unsigned stream_i
 
 baseband_gateway_timestamp radio_session_iio_impl::read_current_time()
 {
-  // Path A (stock libiio): no hardware timestamping is available; the lower PHY relies on a software counter
-  // maintained from the per-block sample count. For now return 0 and let the caller fall back to that path.
-  // TODO(iio): implement Path B (read the Zynq custom-HDL timestamp register) when targeting that build.
-  return 0;
+  baseband_gateway_timestamp ts = 0;
+
+  // TODO: check if it's zynq timestamping FPGA design; otherwise (stock libiio), no hardware timestamping is available.
+
+  // The zynq timestamping FPGA design gives the means to obtain timestamps. There is even a memory-mapped register with
+  // the current clock count, but it won't be aligned to DMA packets/slots. Hence, we don't use it here. Initial timing
+  // is part of the start() function of the Rx stream.
+
+  return ts;
 }
 
 void radio_session_iio_impl::start(baseband_gateway_timestamp init_time)

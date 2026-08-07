@@ -76,7 +76,7 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
   }
 
   // Polls the Timestamping DAC FIFO status register and notifies a 'late' event if its bit is set.
-  if (fpga_status_checker.is_tx_packet_late()) {
+  if (fpga_status_reader.is_tx_packet_late()) {
     notify_late();
   }
   // Poll the DMA 'underflow' bit.
@@ -106,7 +106,7 @@ void radio_iio_tx_stream::poll_underflow()
   }
   blocks_since_poll = 0;
 
-  if (fpga_status_checker.is_tx_dma_underflow(tx_device)) {
+  if (fpga_status_reader.is_tx_dma_underflow(tx_device)) {
     notify_underflow();
   }
 }
