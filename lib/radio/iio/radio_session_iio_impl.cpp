@@ -57,6 +57,7 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
                                                        .bw_Hz     = get_iio_bw_Hz(radio_config.sampling_rate_Hz),
                                                        .srate_Hz  = radio_config.sampling_rate_Hz};
 
+    dev_config.enable_metrics = parsed.enable_metrics;
     dev_config.tx_port_config.reserve(tx_stream_cfg.channels.size());
     dev_config.rx_port_config.reserve(rx_stream_cfg.channels.size());
 

@@ -63,7 +63,7 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
     // If there is no data in the alignment buffer or previous block of data is fully consumed, fetch a fresh block from
     // the streaming device.
     if (alignment_buffer.empty() || alignment_buffer.exhausted()) {
-      if (!acquire_next_block(metadata.ts + consumed)) {
+      if (!try_fetching_next_block(metadata.ts + consumed)) {
         return;
       }
     }
@@ -77,10 +77,26 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
 
   // Polls the Timestamping DAC FIFO status register and notifies a 'late' event if its bit is set.
   if (fpga_status_reader.is_tx_packet_late()) {
+    metrics_collector.on_late_flag();
     notify_late();
   }
   // Poll the DMA 'underflow' bit.
   poll_underflow();
+}
+
+bool radio_iio_tx_stream::try_fetching_next_block(baseband_gateway_timestamp start_timestamp)
+{
+  // Acquiring a new block pushes the current one, if any.
+  if (!alignment_buffer.empty()) {
+    metrics_collector.on_block_pushed(alignment_buffer.block_start_ts());
+  }
+
+  iio_time_execution_measurer meas = metrics_collector.create_time_execution_measurer();
+  if (!acquire_next_block(start_timestamp)) {
+    return false;
+  }
+  metrics_collector.on_block_acquired(meas.stop());
+  return true;
 }
 
 void radio_iio_tx_stream::notify_underflow() const

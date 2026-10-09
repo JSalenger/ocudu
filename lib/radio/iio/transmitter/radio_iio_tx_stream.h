@@ -5,6 +5,8 @@
 #pragma once
 
 #include "../helpers/iio_alignment_buffer.h"
+#include "../radio_iio_phy_device.h"
+#include "iio_tx_metrics_collector.h"
 #include "ocudu/gateways/baseband/baseband_gateway_transmitter.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/support/synchronization/stop_event.h"
@@ -13,7 +15,6 @@
 namespace ocudu {
 
 class radio_event_notifier;
-class radio_iio_fpga_status_reader;
 class radio_iio_phy_device;
 
 /// \brief Abstract base for an IIO-backed gateway transmitter.
@@ -31,6 +32,8 @@ public:
     size_t nof_tx_ports;
     /// Size of the Tx buffer (in samples).
     unsigned tx_buffer_size;
+    /// Enables periodic streaming metrics reports.
+    bool enable_metrics = false;
   };
 
   /// Describes the dependencies of an IIO transmit stream.
@@ -52,6 +55,10 @@ public:
     logger(dependencies.logger),
     nof_tx_ports(description.nof_tx_ports),
     tx_buffer_size(description.tx_buffer_size),
+    metrics_collector(description.enable_metrics,
+                      description.tx_buffer_size,
+                      dependencies.fpga_status_reader,
+                      dependencies.logger),
     alignment_buffer(1u)
   {
   }
@@ -72,10 +79,6 @@ public:
 
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == tx_states::SUCCESSFUL_INIT; }
-
-  /// Fetches the next writable block from the stream, pushing the previously filled one, and stamps its header with
-  /// \c start_timestamp. Returns false on stream error.
-  virtual bool acquire_next_block(baseband_gateway_timestamp start_timestamp) = 0;
 
 protected:
   /// \brief Cancels streaming.
@@ -130,10 +133,21 @@ protected:
   size_t nof_tx_ports;
   /// Size of the Tx buffer (in samples).
   unsigned tx_buffer_size;
+  /// Streaming metrics collector.
+  iio_tx_metrics_collector metrics_collector;
   /// A view over the current block payload.
   iio_alignment_buffer alignment_buffer;
   /// Counts transmitted blocks to throttle the underflow poll.
   unsigned blocks_since_poll = 0;
+
+private:
+  /// Fetches the next writable block from the stream, pushing the previously filled one, and stamps its header with
+  /// \c start_timestamp. Returns false on stream error.
+  virtual bool acquire_next_block(baseband_gateway_timestamp start_timestamp) = 0;
+
+  /// \brief Fetches the next writable block, pushing the previously filled one, and records the push margin and the
+  /// acquisition time. Returns false on stream error.
+  bool try_fetching_next_block(baseband_gateway_timestamp start_timestamp);
 };
 
 /// \brief Builds a concrete IIO transmit stream selected at compile time by the legacy/v1 build split.

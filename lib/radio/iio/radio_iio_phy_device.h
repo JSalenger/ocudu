@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "iio_fpga_time_reader.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include <iio.h>
 #include <memory>
@@ -12,7 +13,7 @@
 namespace ocudu {
 
 /// Interface used for reading the runtime status of FPGA blocks forming the TX/RX data path.
-class radio_iio_fpga_status_reader
+class radio_iio_fpga_status_reader : public iio_fpga_time_reader
 {
 public:
   virtual ~radio_iio_fpga_status_reader() = default;

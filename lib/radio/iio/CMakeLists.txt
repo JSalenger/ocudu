@@ -10,7 +10,9 @@ set(SOURCES_IIO
         radio_iio_device.cpp
         radio_iio_phy_device.cpp
         radio_session_iio_impl.cpp
+        receiver/iio_rx_metrics_collector.cpp
         receiver/radio_iio_rx_stream_common_impl.cpp
+        transmitter/iio_tx_metrics_collector.cpp
         transmitter/radio_iio_tx_stream_common_impl.cpp)
 
 if (IIO_HAS_V1_API)

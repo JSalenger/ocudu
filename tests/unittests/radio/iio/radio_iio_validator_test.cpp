@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+#include "helpers/iio_helper_functions.h"
 #include "iio_constants.h"
 #include "ocudu/radio/radio_factory.h"
 #include "fmt/ostream.h"
@@ -162,6 +163,13 @@ const std::vector<test_case_t> radio_iio_validator_test_data = {
        return config;
      },
      ""},
+    // Metrics argument is accepted.
+    {[] {
+       radio_configuration::radio config = radio_base_config;
+       config.args                       = "backend=local:,metrics=1";
+       return config;
+     },
+     ""},
     // Backend prefix "usb:" is accepted.
     {[] {
        radio_configuration::radio config = radio_base_config;
@@ -304,6 +312,19 @@ TEST_P(RadioIIOValidatorFixture, RadioIioValidatorTest)
 
   // Unlike software-only radios, the IIO backend opens real hardware on create(); the validator is exercised in
   // isolation, so the session is not created here.
+}
+
+TEST(RadioIIOArgsTest, ParsesMetricsArgument)
+{
+  ocudulog::basic_logger& logger = ocudulog::fetch_basic_logger("TEST", false);
+
+  ASSERT_FALSE(parse_iio_args("backend=local:", logger).enable_metrics);
+  ASSERT_TRUE(parse_iio_args("backend=local:,metrics=1", logger).enable_metrics);
+  ASSERT_TRUE(parse_iio_args("metrics=true", logger).enable_metrics);
+  ASSERT_TRUE(parse_iio_args("metrics=on", logger).enable_metrics);
+  ASSERT_FALSE(parse_iio_args("metrics=0", logger).enable_metrics);
+  ASSERT_FALSE(parse_iio_args("metrics=off", logger).enable_metrics);
+  ASSERT_FALSE(parse_iio_args("metrics=maybe", logger).enable_metrics);
 }
 
 // Creates test suite that combines all possible parameters.

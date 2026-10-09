@@ -28,6 +28,8 @@ struct iio_args_t {
   std::map<unsigned, std::string> tx_ports;
   /// AD936x RX RF port associated with a particular channel index, parsed from "rx_port<N>" arguments.
   std::map<unsigned, std::string> rx_ports;
+  /// Enables periodic streaming metrics reports, parsed from the "metrics" argument (e.g. "metrics=1").
+  bool enable_metrics = false;
 };
 
 /// Returns true if the requested RFIC is supported, false otherwise.

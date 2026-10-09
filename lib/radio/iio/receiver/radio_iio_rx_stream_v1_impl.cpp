@@ -27,10 +27,10 @@ public:
 
   ~radio_iio_rx_stream_v1_impl() override;
 
+private:
   // See interface for documentation.
   bool acquire_next_block() override;
 
-private:
   // See interface for documentation.
   span<ci16_t> start_streaming() override;
 

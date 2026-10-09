@@ -4,7 +4,7 @@
 
 
 add_executable(radio_iio_validator_test radio_iio_validator_test.cpp)
-target_link_libraries(radio_iio_validator_test ocudu_radio ocudu_support GTest::gtest GTest::gtest_main)
+target_link_libraries(radio_iio_validator_test ocudu_radio ocudu_support ocudu::iio GTest::gtest GTest::gtest_main)
 target_include_directories(radio_iio_validator_test PRIVATE ${CMAKE_SOURCE_DIR}/lib/radio/iio)
 add_test(radio_iio_validator_test radio_iio_validator_test)
 

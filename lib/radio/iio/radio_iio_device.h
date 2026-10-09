@@ -61,6 +61,8 @@ public:
     std::vector<tx_port_params> tx_port_config;
     /// RX port configuration parameters.
     std::vector<rx_port_params> rx_port_config;
+    /// Enables periodic streaming metrics reports.
+    bool enable_metrics = false;
   };
 
   /// Describes the dependencies of an IIO baseband device.

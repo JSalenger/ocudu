@@ -25,6 +25,15 @@ constexpr unsigned iio_header_length = 8u;
 constexpr std::array<uint32_t, 6> iio_header_words =
     {0xbbbbaaaa, 0xddddcccc, 0xffffeeee, 0xabcddcba, 0xfedccdef, 0xdfcbaefd};
 
+/// \brief Fixed latency, in samples, of the zynq_timestamping DAC scheduler.
+///
+/// A transmit packet must reach the head of the FPGA queue at least this many samples before its timestamp; otherwise
+/// it is (partially) dropped as late.
+constexpr unsigned iio_fpga_tx_latency_samples = 4;
+
+/// Number of packet slots in the zynq_timestamping DAC circular buffer. The FPGA does not protect it against overruns.
+constexpr unsigned iio_fpga_tx_nof_slots = 8;
+
 /// \brief [Implementation defined] Number of kernel DMA blocks passed to \c iio_buffer_create_stream.
 /// TODO: make configurable via \c device_args?
 constexpr size_t iio_stream_nof_blocks = 8;

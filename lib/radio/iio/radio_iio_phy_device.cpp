@@ -47,17 +47,16 @@ constexpr unsigned axi_control_dac_late_flag_register_offset = 0x380;
 /// TX late-flag bit within the Timestamping DAC FIFO late-flag register.
 constexpr uint32_t axi_control_dac_late_flag_bit = 0x1;
 
-/// \brief Byte offsets of the read-only 64-bit timestamp registers within the AXI control block.
+/// \brief Byte offsets of the read-only 64-bit FPGA sample counter registers within the AXI control block.
 ///
 /// \note: From the https://github.com/srsran/zynq_timestamping/blob/main/ip/common/RTL_code/srs_axi_control.vhd:
-/// - the 32 LSBs are placed in register 5;
-/// - the 32 MSBs are placed in register 6.
+/// - the 32 LSBs are placed in register 5 and the 32 MSBs in register 6;
+/// - both registers track the live counter value and are not latched together, so a read may tear across a carry.
 constexpr unsigned axi_control_timestamp_lsb_register_offset = 0x394;
 constexpr unsigned axi_control_timestamp_msb_register_offset = 0x398;
 
-/// Timestamp LSB and MSB bitmasks.
-constexpr uint64_t axi_control_timestamp_lsb_mask = 0x00000000FFFFFFFF;
-constexpr uint64_t axi_control_timestamp_msb_mask = 0xFFFFFFFF00000000;
+/// Maximum number of attempts to obtain a consistent reading of the FPGA sample counter.
+constexpr unsigned axi_control_timestamp_max_read_attempts = 3;
 
 namespace {
 
@@ -104,6 +103,9 @@ class iio_fpga_status_reader_remote : public iio_fpga_status_reader_base
 public:
   // See interface for documentation.
   bool is_tx_packet_late() const override { return false; }
+
+  // See interface for documentation.
+  std::optional<uint64_t> get_fpga_time() const override { return std::nullopt; }
 };
 
 /// Local backend: owns the mapped AXI control block memory and reads its DAC FIFO late-flag register.
@@ -116,6 +118,23 @@ public:
   {
     // The late-flag register latches a late event and self-clears on this read.
     return (axi_control.read_u32(axi_control_dac_late_flag_register_offset) & axi_control_dac_late_flag_bit) != 0;
+  }
+
+  // See interface for documentation.
+  std::optional<uint64_t> get_fpga_time() const override
+  {
+    // The LSB and MSB registers are not latched together. The reading is consistent if the MSB does not change while
+    // reading the LSB.
+    uint32_t msb = axi_control.read_u32(axi_control_timestamp_msb_register_offset);
+    for (unsigned i_attempt = 0; i_attempt != axi_control_timestamp_max_read_attempts; ++i_attempt) {
+      uint32_t lsb      = axi_control.read_u32(axi_control_timestamp_lsb_register_offset);
+      uint32_t msb_next = axi_control.read_u32(axi_control_timestamp_msb_register_offset);
+      if (msb_next == msb) {
+        return (static_cast<uint64_t>(msb) << 32U) | lsb;
+      }
+      msb = msb_next;
+    }
+    return std::nullopt;
   }
 
 private:

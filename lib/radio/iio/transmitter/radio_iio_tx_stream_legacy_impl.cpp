@@ -26,10 +26,10 @@ public:
 
   ~radio_iio_tx_stream_legacy_impl() override;
 
+private:
   // See interface for documentation.
   bool acquire_next_block(baseband_gateway_timestamp start_timestamp) override;
 
-private:
   // See interface for documentation.
   void cancel() override;
 

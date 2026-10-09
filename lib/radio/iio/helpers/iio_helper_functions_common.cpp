@@ -145,6 +145,16 @@ iio_args_t ocudu::parse_iio_args(const std::string& args, ocudulog::basic_logger
       parsed.rfic_type = value;
       continue;
     }
+    if (key == "metrics") {
+      if (value == "1" || value == "true" || value == "on") {
+        parsed.enable_metrics = true;
+      } else if (value == "0" || value == "false" || value == "off") {
+        parsed.enable_metrics = false;
+      } else {
+        logger.warning("[IIO] Ignoring invalid value '{}' for argument 'metrics'.", value);
+      }
+      continue;
+    }
     if (auto chain = match_indexed_port(key, "tx_port")) {
       parsed.tx_ports[*chain] = value;
       continue;

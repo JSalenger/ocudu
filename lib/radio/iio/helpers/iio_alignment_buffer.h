@@ -44,6 +44,9 @@ public:
   /// Returns the timestamp of the sample at the current read/write position.
   baseband_gateway_timestamp current_ts() const { return buffer_start_timestamp + offset; }
 
+  /// Returns the timestamp of the first sample of the current block.
+  baseband_gateway_timestamp block_start_ts() const { return buffer_start_timestamp; }
+
   /// \brief Reads the contents of the current block.
   ///
   /// Copies up to \c output's capacity from the current block into \c output, advancing the read offset and clearing

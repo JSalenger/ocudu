@@ -57,7 +57,7 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
   while (writing_offset != nof_output_samples) {
     // If there is no data in the alignment buffer, generate new data by fetch a fresh block from the streaming device.
     if (alignment_buffer.empty()) {
-      if (!acquire_next_block()) {
+      if (!try_fetching_next_block()) {
         return ret_md;
       }
     }
@@ -81,12 +81,26 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
     writing_offset += read_count;
   }
 
+  metrics_collector.on_samples_delivered(ret_md.ts + nof_output_samples);
+
   poll_overflow();
   return ret_md;
 }
 
-void radio_iio_rx_stream::notify_overflow() const
+bool radio_iio_rx_stream::try_fetching_next_block()
 {
+  iio_time_execution_measurer meas = metrics_collector.create_time_execution_measurer();
+  if (!acquire_next_block()) {
+    return false;
+  }
+  metrics_collector.on_block_acquired(meas.stop());
+  return true;
+}
+
+void radio_iio_rx_stream::notify_overflow()
+{
+  metrics_collector.on_overflow();
+
   radio_event_notifier::event_description event;
   event.source = radio_event_source::RECEIVE;
   event.type   = radio_event_type::OVERFLOW;

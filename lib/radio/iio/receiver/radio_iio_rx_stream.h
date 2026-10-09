@@ -5,6 +5,8 @@
 #pragma once
 
 #include "../helpers/iio_alignment_buffer.h"
+#include "../radio_iio_phy_device.h"
+#include "iio_rx_metrics_collector.h"
 #include "ocudu/gateways/baseband/baseband_gateway_receiver.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/support/synchronization/stop_event.h"
@@ -16,7 +18,6 @@
 namespace ocudu {
 
 class radio_event_notifier;
-class radio_iio_fpga_status_reader;
 class radio_iio_phy_device;
 
 /// \brief Abstract base for an IIO-backed gateway receiver.
@@ -34,6 +35,8 @@ public:
     size_t nof_rx_ports;
     /// Size of the Rx buffer (in samples).
     unsigned rx_buffer_size;
+    /// Enables periodic streaming metrics reports.
+    bool enable_metrics = false;
   };
 
   /// Describes the dependencies of an IIO receive stream.
@@ -55,6 +58,7 @@ public:
     logger(dependencies.logger),
     nof_rx_ports(description.nof_rx_ports),
     rx_buffer_size(description.rx_buffer_size),
+    metrics_collector(description.enable_metrics, dependencies.fpga_status_reader, dependencies.logger),
     alignment_buffer(1u)
   {
   }
@@ -79,9 +83,6 @@ public:
 
   /// Returns true when the stream initialised successfully.
   bool init_successful() const { return state.load() == rx_states::SUCCESSFUL_INIT; }
-
-  /// Fetches the next received block and loads its payload into the \c alignment_buffer. Returns false on stream error.
-  virtual bool acquire_next_block() = 0;
 
   /// This struct is used to indicate a reception timestamp discontinuity.
   struct rx_block_status {
@@ -125,7 +126,7 @@ protected:
   ::iio_channel* find_stream_channel(unsigned channel_index) const;
 
   /// Notifies an overflow event from the receive chain.
-  void notify_overflow() const;
+  void notify_overflow();
 
   /// Polls the DMA status register and notifies an overflow event if its bit is set.
   void poll_overflow();
@@ -166,12 +167,21 @@ protected:
   size_t nof_rx_ports;
   /// Size of the Rx buffer (in samples).
   unsigned rx_buffer_size;
+  /// Streaming metrics collector.
+  iio_rx_metrics_collector metrics_collector;
   /// A view over the current block payload.
   iio_alignment_buffer alignment_buffer;
   /// Expected timestamp of the next block, Used as a fallback when the packet header is absent or corrupted.
   std::optional<baseband_gateway_timestamp> software_ts = 0;
   /// Counts received blocks to dealy the overflow polling.
   unsigned blocks_since_poll = 0;
+
+private:
+  /// Fetches the next received block and loads its payload into the \c alignment_buffer. Returns false on stream error.
+  virtual bool acquire_next_block() = 0;
+
+  /// Fetches the next received block and records its acquisition time. Returns false on stream error.
+  bool try_fetching_next_block();
 };
 
 /// \brief Builds a concrete IIO receive stream selected at compile time by the legacy/v1 build split.
