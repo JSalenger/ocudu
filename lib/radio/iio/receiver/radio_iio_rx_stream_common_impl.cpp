@@ -87,6 +87,48 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
   return ret_md;
 }
 
+void radio_iio_rx_stream::load_received_block(span<ci16_t> block)
+{
+  iio_rx_block_samples samples = block_parser.parse(block);
+
+  // The FPGA ADC packet controller lost the packet alignment, the header is now at a different position in the block.
+  if (samples.realigned) {
+    metrics_collector.on_realignment(block_parser.get_header_offset());
+    logger.warning("[IIO] RX packet header realigned to sample offset {} within the DMA block.",
+                   block_parser.get_header_offset());
+  }
+
+  baseband_gateway_timestamp base_ts = software_ts.value_or(0);
+  // A missing header (corrupted sync words or the header end not received yet) notifies an overflow and falls back to
+  // the next expected timestamp.
+  if (samples.timestamp.has_value()) {
+    base_ts = *samples.timestamp;
+    // Check whether a received timestamp jumps away from the expected contiguous value.
+    // In this case, notify an overflow and resync the time.
+    auto status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
+    if (status.overflow) {
+      notify_overflow();
+      logger.debug("Overflow, [received_ts={}, expected_ts={}, rx_buffer_size={}]",
+                   base_ts,
+                   software_ts.value_or(0),
+                   rx_buffer_size);
+    }
+    software_ts = status.next_expected;
+  } else {
+    // Warn only when the header goes missing, not on every block without it.
+    if (last_block_had_header) {
+      logger.warning(
+          "[IIO] RX packet header not found, falling back to the expected timestamp and notifying overflows.");
+    }
+    notify_overflow();
+    software_ts = base_ts + rx_buffer_size;
+  }
+  last_block_had_header = samples.timestamp.has_value();
+
+  // Load the block samples into the alignment buffer.
+  alignment_buffer.load_block(samples.payload, base_ts);
+}
+
 bool radio_iio_rx_stream::try_fetching_next_block()
 {
   iio_time_execution_measurer meas = metrics_collector.create_time_execution_measurer();
@@ -129,9 +171,15 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
     return;
   }
 
-  // A failed parsing (corrupted sync words, or hardware without the timestamping HDL) won't produce a valid timestamp.
-  expected<baseband_gateway_timestamp> init_time_from_fpga =
-      parse_iio_packet_header(first_block.first(iio_header_length));
+  // A failed parsing (corrupted sync words or a header split across the first two blocks) won't produce a valid
+  // timestamp. Otherwise, the timestamp is the one of the first payload sample.
+  iio_rx_block_samples first_samples = block_parser.parse(first_block);
+  if (first_samples.realigned) {
+    metrics_collector.on_realignment(block_parser.get_header_offset());
+    logger.warning("[IIO] RX packet header found at sample offset {} within the DMA block.",
+                   block_parser.get_header_offset());
+  }
+  std::optional<baseband_gateway_timestamp> init_time_from_fpga = first_samples.timestamp;
 
   // Note that 'init_time' is not used for IIO devices. In case of using the zynq timestamping FPGA design it is
   // computed based on the initial timestamp read from the FPGA.
@@ -140,7 +188,8 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
     // The first block is discarded, the next one starts one block later.
     init_time = *init_time_from_fpga + rx_buffer_size;
   } else {
-    logger.debug("[IIO] No valid initial timestamp was retrieved from the FPGA. Setting it to {}.", init_time);
+    logger.debug("[IIO] The first RX block carries no complete packet header. Setting the initial timestamp to {}.",
+                 init_time);
   }
   software_ts = init_time;
   state.store(rx_states::STREAMING);

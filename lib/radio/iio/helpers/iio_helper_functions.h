@@ -9,6 +9,8 @@
 #include "ocudu/adt/span.h"
 #include "ocudu/gateways/baseband/baseband_gateway_timestamp.h"
 #include "ocudu/ocudulog/ocudulog.h"
+#include <cstdint>
+#include <cstring>
 #include <iio.h>
 #include <map>
 #include <string>
@@ -115,6 +117,17 @@ std::string iio_err_to_str(int err);
 /// \param[out] buffer Output buffer where the header must be inserted.
 /// \param[in]  ts     Timestamp written into the header.
 void write_iio_packet_header(span<ci16_t> buffer, baseband_gateway_timestamp ts);
+
+/// \brief Returns a 32-bit word of the in-band packet header, as laid out in memory by the FPGA.
+///
+/// \param[in] header Samples starting at the beginning of the header.
+/// \param[in] i_word Index of the word, i.e., of the sample that carries it.
+inline uint32_t get_iio_header_word(span<const ci16_t> header, unsigned i_word)
+{
+  uint32_t word;
+  std::memcpy(&word, &header[i_word], sizeof(word));
+  return word;
+}
 
 /// \brief Parses and validates the in-band packet header at the start of a DMA block.
 ///

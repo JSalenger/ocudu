@@ -5,6 +5,7 @@
 set(SOURCES_IIO
         helpers/iio_helper_functions_common.cpp
         helpers/iio_mmap_register_block.cpp
+        helpers/iio_rx_block_parser.cpp
         radio_config_iio_validator.cpp
         radio_factory_iio_impl.cpp
         radio_iio_device.cpp

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "iio_rx_block_view.h"
 #include "ocudu/adt/complex.h"
 #include "ocudu/adt/span.h"
 #include "ocudu/gateways/baseband/baseband_gateway_timestamp.h"
@@ -36,7 +37,17 @@ public:
   /// Loads a new block payload and its base timestamp (the timestamp of the first sample).
   void load_block(span<ci16_t> data, baseband_gateway_timestamp base_timestamp)
   {
-    payload                = data;
+    load_block(iio_rx_block_view{.first = data, .second = {}}, base_timestamp);
+  }
+
+  /// \brief Loads a received block payload made of two contiguous-in-time segments and its base timestamp.
+  ///
+  /// It is used on the receive path when the packet header is embedded in the block, to skip it without copying.
+  /// \note Only \ref read supports a non-empty second segment.
+  void load_block(const iio_rx_block_view& view, baseband_gateway_timestamp base_timestamp)
+  {
+    payload_first          = view.first;
+    payload_second         = view.second;
     buffer_start_timestamp = base_timestamp;
     offset                 = 0u;
   }
@@ -68,16 +79,21 @@ public:
     ocudu_assert(!empty(), "Attempting to read samples from an empty buffer.");
 
     // Select the minimum among the samples to process and the number of stored samples that have not been read.
-    unsigned nof_available_samples = payload.size() - offset;
+    unsigned nof_available_samples = get_size() - offset;
     unsigned count                 = get_available_nof_samples(output.get_nof_samples());
-
-    // Select view of the temporary buffer.
-    span<const ci16_t> temp_buffer_src = get_view(count);
 
     // Select view of the output samples.
     span<ci16_t> temp_buffer_dst = output.get_channel_buffer(i_port).first(count);
 
-    ocuduvec::copy(temp_buffer_dst, temp_buffer_src);
+    // Copy from the first segment, then continue with the second one.
+    unsigned nof_first = (offset < payload_first.size()) ? std::min<unsigned>(count, payload_first.size() - offset) : 0;
+    if (nof_first != 0) {
+      ocuduvec::copy(temp_buffer_dst.first(nof_first), payload_first.subspan(offset, nof_first));
+    }
+    if (nof_first != count) {
+      ocuduvec::copy(temp_buffer_dst.last(count - nof_first),
+                     payload_second.subspan(offset + nof_first - payload_first.size(), count - nof_first));
+    }
     advance(count);
 
     // Clear the buffer if all available samples have been read.
@@ -120,7 +136,7 @@ public:
     // Input is ahead of the current write position: fill the gap by zero-padding within the current block only.
     if (input_ts > current_ts()) {
       const unsigned pad = static_cast<unsigned>(std::min<baseband_gateway_timestamp>(
-          input_ts - current_ts(), static_cast<baseband_gateway_timestamp>(payload.size() - offset)));
+          input_ts - current_ts(), static_cast<baseband_gateway_timestamp>(get_size() - offset)));
       ocuduvec::zero(get_view(pad));
       advance(pad);
 
@@ -140,32 +156,38 @@ public:
   /// Returns the number of contiguous samples available in the current block, capped at \c requested.
   unsigned get_available_nof_samples(unsigned requested) const
   {
-    const unsigned remaining = payload.size() - offset;
+    const unsigned remaining = get_size() - offset;
     return std::min(requested, remaining);
   }
 
-  /// Returns a view of the next \c count samples in the current block.
+  /// Returns a view of the next \c count samples in the current block. Only valid for single-segment blocks.
   span<ci16_t> get_view(unsigned count) const
   {
     ocudu_assert(!empty(), "Cannot get a view of an empty buffer.");
-    return payload.subspan(offset, count);
+    ocudu_assert(payload_second.empty(), "Views are not supported for blocks with two segments.");
+    return payload_first.subspan(offset, count);
   }
 
   /// Clears the pointer to a data buffer.
-  void clear() { load_block({}, 0u); }
+  void clear() { load_block(iio_rx_block_view{}, 0u); }
 
   /// Advances the current read/write offset by \c count samples.
   void advance(unsigned count) { offset += count; }
 
   /// Returns true when the current block payload has been fully used.
-  bool exhausted() const { return offset == payload.size(); }
+  bool exhausted() const { return offset == get_size(); }
 
   /// Returns \c true if the buffer is empty, \c false otherwise.
-  bool empty() const { return payload.data() == nullptr; }
+  bool empty() const { return payload_first.data() == nullptr; }
 
 private:
-  /// View of the current block's payload (samples after the header).
-  span<ci16_t> payload;
+  /// Returns the total number of samples of the current block.
+  unsigned get_size() const { return payload_first.size() + payload_second.size(); }
+
+  /// View of the current block's payload (samples after the header), or its first segment.
+  span<ci16_t> payload_first;
+  /// Second segment of the current block's payload. Empty unless the block has an embedded header.
+  span<ci16_t> payload_second;
   /// Offset, in samples, from the start of the payload. Used for getting a view of available samples.
   unsigned offset = 0;
   /// Number of ports of the buffer.

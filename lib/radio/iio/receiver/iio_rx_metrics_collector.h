@@ -41,6 +41,9 @@ public:
   /// Records an overflow notification.
   void on_overflow();
 
+  /// Records a change of the packet header position to \c header_offset_ samples from the beginning of the DMA block.
+  void on_realignment(unsigned header_offset_);
+
 private:
   /// Set to true to collect and report the metrics.
   const bool enabled;
@@ -52,6 +55,10 @@ private:
   unsigned nof_blocks = 0;
   /// Number of overflow notifications (timestamp gaps, header parse failures and DMA overflow flags).
   unsigned nof_overflows = 0;
+  /// Number of changes of the packet header position within the DMA blocks.
+  unsigned nof_realignments = 0;
+  /// Current packet header position within the DMA blocks, kept across reporting periods.
+  unsigned header_offset = 0;
   /// Number of measurements without a valid FPGA time.
   unsigned nof_missing_fpga_time = 0;
   /// Duration of a block acquisition (i.e., buffer refill or next block dequeue), in microseconds.

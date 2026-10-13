@@ -32,15 +32,19 @@ void iio_rx_metrics_collector::on_samples_delivered(baseband_gateway_timestamp n
     return;
   }
 
-  logger.info("[IIO] RX metrics: blocks={} overflows={} missing_fpga_time={} acquire_us=[{}] staleness_samples=[{}]",
+  logger.info("[IIO] RX metrics: blocks={} overflows={} realignments={} header_offset={} missing_fpga_time={} "
+              "acquire_us=[{}] staleness_samples=[{}]",
               nof_blocks,
               nof_overflows,
+              nof_realignments,
+              header_offset,
               nof_missing_fpga_time,
               iio_metric_summary{acquire_us},
               iio_metric_summary{staleness});
 
   nof_blocks            = 0;
   nof_overflows         = 0;
+  nof_realignments      = 0;
   nof_missing_fpga_time = 0;
   acquire_us.reset();
   staleness.reset();
@@ -52,4 +56,13 @@ void iio_rx_metrics_collector::on_overflow()
     return;
   }
   ++nof_overflows;
+}
+
+void iio_rx_metrics_collector::on_realignment(unsigned header_offset_)
+{
+  if (!enabled) {
+    return;
+  }
+  ++nof_realignments;
+  header_offset = header_offset_;
 }

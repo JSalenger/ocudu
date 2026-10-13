@@ -216,17 +216,16 @@ expected<baseband_gateway_timestamp> ocudu::parse_iio_packet_header(span<const c
                block.size(),
                iio_header_length);
 
-  std::array<uint32_t, iio_header_length> header;
-  std::memcpy(header.data(), reinterpret_cast<const uint32_t*>(block.data()), header.size() * sizeof(uint32_t));
-
-  if (!std::equal(iio_header_words.begin(), iio_header_words.end(), header.begin())) {
-    return make_unexpected(default_error_t{});
+  for (unsigned i_word = 0, nof_words = iio_header_words.size(); i_word != nof_words; ++i_word) {
+    if (get_iio_header_word(block, i_word) != iio_header_words[i_word]) {
+      return make_unexpected(default_error_t{});
+    }
   }
 
-  uint64_t ts_value = 0;
-  std::memcpy(&ts_value, &header[iio_header_words.size()], sizeof(ts_value));
-
-  return ts_value;
+  // The 64-bit timestamp follows the synchronization words, least significant word first.
+  uint64_t ts_lsb = get_iio_header_word(block, iio_header_words.size());
+  uint64_t ts_msb = get_iio_header_word(block, iio_header_words.size() + 1);
+  return (ts_msb << 32U) | ts_lsb;
 }
 
 namespace fmt {

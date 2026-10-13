@@ -5,6 +5,7 @@
 #pragma once
 
 #include "../helpers/iio_alignment_buffer.h"
+#include "../helpers/iio_rx_block_parser.h"
 #include "../radio_iio_phy_device.h"
 #include "iio_rx_metrics_collector.h"
 #include "ocudu/gateways/baseband/baseband_gateway_receiver.h"
@@ -59,7 +60,8 @@ public:
     nof_rx_ports(description.nof_rx_ports),
     rx_buffer_size(description.rx_buffer_size),
     metrics_collector(description.enable_metrics, dependencies.fpga_status_reader, dependencies.logger),
-    alignment_buffer(1u)
+    alignment_buffer(1u),
+    block_parser(description.rx_buffer_size)
   {
   }
 
@@ -131,6 +133,11 @@ protected:
   /// Polls the DMA status register and notifies an overflow event if its bit is set.
   void poll_overflow();
 
+  /// \brief Parses a DMA block, checks its timestamp continuity and loads its samples into the alignment buffer.
+  ///
+  /// \param[in] block DMA block, i.e., \ref iio_header_length plus \c rx_buffer_size samples.
+  void load_received_block(span<ci16_t> block);
+
   /// Offset between channels belonging to different ports.
   static constexpr unsigned port_channels_offset = 2u;
 
@@ -171,8 +178,12 @@ protected:
   iio_rx_metrics_collector metrics_collector;
   /// A view over the current block payload.
   iio_alignment_buffer alignment_buffer;
+  /// Locates the packet header within the received blocks.
+  iio_rx_block_parser block_parser;
   /// Expected timestamp of the next block, Used as a fallback when the packet header is absent or corrupted.
   std::optional<baseband_gateway_timestamp> software_ts = 0;
+  /// True if the packet header of the last received block was found.
+  bool last_block_had_header = true;
   /// Counts received blocks to dealy the overflow polling.
   unsigned blocks_since_poll = 0;
 

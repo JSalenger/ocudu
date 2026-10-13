@@ -127,33 +127,7 @@ bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
   ++blocks_since_poll;
 
   auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(rx_buffer, rx_i[0]));
-  auto  received_ts = parse_iio_packet_header(span<const ci16_t>(block_start, iio_header_length));
-
-  baseband_gateway_timestamp base_ts = software_ts.value_or(0);
-  // A failed parsing (corrupted sync words, or hardware without the timestamping HDL) notifies an overflow and falls
-  // back to the next expected timestamp.
-  if (received_ts.has_value()) {
-    base_ts = *received_ts;
-    // Check whether a received timestamp jumps away from the expected contiguous value.
-    // In this case, notify an overflow and resync the time.
-    auto status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
-    if (status.overflow) {
-      notify_overflow();
-      logger.debug("Overflow, [received_ts={}, expected_ts={}, rx_buffer_size={}]",
-                   base_ts,
-                   software_ts.value(),
-                   rx_buffer_size);
-    }
-    software_ts = status.next_expected;
-  } else {
-    logger.warning("Buffer refilled but failed to extract TS - notifying overflow");
-    notify_overflow();
-    software_ts = base_ts + rx_buffer_size;
-  }
-
-  // Load the block payload into the alignment buffer.
-  span<ci16_t> payload(block_start + iio_header_length, rx_buffer_size);
-  alignment_buffer.load_block(payload, base_ts);
+  load_received_block(span<ci16_t>(block_start, iio_header_length + rx_buffer_size));
 
   return true;
 }
