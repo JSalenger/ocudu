@@ -34,6 +34,8 @@ public:
     unsigned tx_buffer_size;
     /// Enables periodic streaming metrics reports.
     bool enable_metrics = false;
+    /// Aligns the DMA blocks with the transmit buffers and pushes them as soon as they are full.
+    bool enable_block_alignment = true;
   };
 
   /// Describes the dependencies of an IIO transmit stream.
@@ -55,6 +57,7 @@ public:
     logger(dependencies.logger),
     nof_tx_ports(description.nof_tx_ports),
     tx_buffer_size(description.tx_buffer_size),
+    block_alignment_enabled(description.enable_block_alignment),
     metrics_collector(description.enable_metrics,
                       description.tx_buffer_size,
                       dependencies.fpga_status_reader,
@@ -133,6 +136,8 @@ protected:
   size_t nof_tx_ports;
   /// Size of the Tx buffer (in samples).
   unsigned tx_buffer_size;
+  /// Set to true to align the DMA blocks with the transmit buffers and push them as soon as they are full.
+  bool block_alignment_enabled;
   /// Streaming metrics collector.
   iio_tx_metrics_collector metrics_collector;
   /// A view over the current block payload.

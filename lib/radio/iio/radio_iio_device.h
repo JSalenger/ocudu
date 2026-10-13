@@ -63,6 +63,8 @@ public:
     std::vector<rx_port_params> rx_port_config;
     /// Enables periodic streaming metrics reports.
     bool enable_metrics = false;
+    /// Aligns the transmit DMA blocks with the transmit buffers and pushes them as soon as they are full.
+    bool enable_tx_block_alignment = true;
   };
 
   /// Describes the dependencies of an IIO baseband device.

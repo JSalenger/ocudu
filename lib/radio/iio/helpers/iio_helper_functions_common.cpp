@@ -120,6 +120,19 @@ static std::optional<unsigned> match_indexed_port(const std::string& key, const 
   return port_index;
 }
 
+/// Parses a boolean argument value. Invalid values are ignored, leaving \c result unchanged.
+static void
+parse_bool_arg(const std::string& key, const std::string& value, bool& result, ocudulog::basic_logger& logger)
+{
+  if (value == "1" || value == "true" || value == "on") {
+    result = true;
+  } else if (value == "0" || value == "false" || value == "off") {
+    result = false;
+  } else {
+    logger.warning("[IIO] Ignoring invalid value '{}' for argument '{}'.", value, key);
+  }
+}
+
 iio_args_t ocudu::parse_iio_args(const std::string& args, ocudulog::basic_logger& logger)
 {
   iio_args_t parsed;
@@ -146,13 +159,11 @@ iio_args_t ocudu::parse_iio_args(const std::string& args, ocudulog::basic_logger
       continue;
     }
     if (key == "metrics") {
-      if (value == "1" || value == "true" || value == "on") {
-        parsed.enable_metrics = true;
-      } else if (value == "0" || value == "false" || value == "off") {
-        parsed.enable_metrics = false;
-      } else {
-        logger.warning("[IIO] Ignoring invalid value '{}' for argument 'metrics'.", value);
-      }
+      parse_bool_arg(key, value, parsed.enable_metrics, logger);
+      continue;
+    }
+    if (key == "tx_align") {
+      parse_bool_arg(key, value, parsed.enable_tx_block_alignment, logger);
       continue;
     }
     if (auto chain = match_indexed_port(key, "tx_port")) {

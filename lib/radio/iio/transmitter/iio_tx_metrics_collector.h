@@ -34,7 +34,10 @@ public:
   iio_time_execution_measurer create_time_execution_measurer() const { return iio_time_execution_measurer(enabled); }
 
   /// \brief Records how far ahead of the FPGA time a DMA block is pushed.
-  /// \param[in] block_start_ts FPGA timestamp of the first sample of the pushed block.
+  ///
+  /// The margin refers to the packet header timestamp, which the FPGA uses to detect late packets.
+  /// \param[in] block_start_ts FPGA timestamp of the first sample of the pushed block, zero-padding included.
+  /// \note Call it right before handing the block to libiio, which may then block waiting for a free block.
   void on_block_pushed(baseband_gateway_timestamp block_start_ts);
 
   /// Records the acquisition of a DMA block that took \c duration and reports the metrics periodically.
@@ -64,7 +67,7 @@ private:
   unsigned nof_missing_fpga_time = 0;
   /// Duration of a block acquisition (i.e., push of the previous block and dequeue of the next one), in microseconds.
   sample_statistics<int64_t> acquire_us;
-  /// Timestamp of the first sample of a block minus the FPGA time, measured when the block is pushed.
+  /// Packet header timestamp of a block, zero-padding included, minus the FPGA time, measured when the block is pushed.
   sample_statistics<int64_t> push_margin;
 };
 

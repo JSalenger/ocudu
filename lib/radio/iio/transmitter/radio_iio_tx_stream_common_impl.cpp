@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "../helpers/iio_helper_functions.h"
+#include "../helpers/iio_tx_block_alignment.h"
 #include "../iio_constants.h"
 #include "../radio_iio_phy_device.h"
 #include "radio_iio_tx_stream.h"
@@ -63,7 +64,16 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
     // If there is no data in the alignment buffer or previous block of data is fully consumed, fetch a fresh block from
     // the streaming device.
     if (alignment_buffer.empty() || alignment_buffer.exhausted()) {
-      if (!try_fetching_next_block(metadata.ts + consumed)) {
+      baseband_gateway_timestamp block_start = metadata.ts + consumed;
+      if (block_alignment_enabled) {
+        std::optional<baseband_gateway_timestamp> previous_block_end;
+        if (!alignment_buffer.empty()) {
+          previous_block_end = alignment_buffer.current_ts();
+        }
+        block_start = get_aligned_tx_block_start(
+            metadata.ts + consumed, nof_data_samples - consumed, tx_buffer_size, previous_block_end);
+      }
+      if (!try_fetching_next_block(block_start)) {
         return;
       }
     }
@@ -73,6 +83,13 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
 
     // Append as many input samples as fits into the alignment buffer.
     consumed += alignment_buffer.append(input, metadata.ts + consumed);
+  }
+
+  // Push the block as soon as it is full instead of waiting for the next transmission. The next block is contiguous.
+  if (block_alignment_enabled && alignment_buffer.exhausted()) {
+    if (!try_fetching_next_block(alignment_buffer.current_ts())) {
+      return;
+    }
   }
 
   // Polls the Timestamping DAC FIFO status register and notifies a 'late' event if its bit is set.

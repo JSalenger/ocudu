@@ -32,6 +32,9 @@ struct iio_args_t {
   std::map<unsigned, std::string> rx_ports;
   /// Enables periodic streaming metrics reports, parsed from the "metrics" argument (e.g. "metrics=1").
   bool enable_metrics = false;
+  /// Aligns the transmit DMA blocks with the transmit buffers and pushes them as soon as they are full, parsed from the
+  /// "tx_align" argument.
+  bool enable_tx_block_alignment = true;
 };
 
 /// Returns true if the requested RFIC is supported, false otherwise.

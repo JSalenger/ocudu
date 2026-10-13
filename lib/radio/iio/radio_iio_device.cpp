@@ -48,7 +48,8 @@ radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_
   const radio_iio_tx_stream::stream_description  tx_desc{.device_name  = get_iio_tx_streamer_name(phy.get_rfic_type()),
                                                          .nof_tx_ports = config.tx_port_config.size(),
                                                          .tx_buffer_size = get_iio_default_buffer_size(config.srate_Hz),
-                                                         .enable_metrics = config.enable_metrics};
+                                                         .enable_metrics = config.enable_metrics,
+                                                         .enable_block_alignment = config.enable_tx_block_alignment};
   const radio_iio_tx_stream::stream_dependencies tx_deps{.context            = dependencies.context,
                                                          .fpga_status_reader = phy.get_fpga_status_reader(),
                                                          .notifier           = dependencies.notifier,

@@ -327,6 +327,17 @@ TEST(RadioIIOArgsTest, ParsesMetricsArgument)
   ASSERT_FALSE(parse_iio_args("metrics=maybe", logger).enable_metrics);
 }
 
+TEST(RadioIIOArgsTest, ParsesStreamingOptions)
+{
+  ocudulog::basic_logger& logger = ocudulog::fetch_basic_logger("TEST", false);
+
+  iio_args_t defaults = parse_iio_args("backend=local:", logger);
+  ASSERT_TRUE(defaults.enable_tx_block_alignment);
+
+  iio_args_t disabled = parse_iio_args("backend=local:, tx_align=off", logger);
+  ASSERT_FALSE(disabled.enable_tx_block_alignment);
+}
+
 // Creates test suite that combines all possible parameters.
 INSTANTIATE_TEST_SUITE_P(RadioIIOValidatorTest,
                          RadioIIOValidatorFixture,
