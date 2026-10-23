@@ -45,6 +45,9 @@ struct worker_manager_config {
     unsigned                 nof_cells;
     /// Enable task tracing.
     bool executor_tracing_enable = false;
+    /// Set to true to run the reception thread with the same priority as the transmission thread (dual and triple
+    /// profiles).
+    bool rx_high_priority = false;
   };
 
   /// RU dummy worker configuration.

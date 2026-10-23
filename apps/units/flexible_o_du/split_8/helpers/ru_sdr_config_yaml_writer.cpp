@@ -40,6 +40,7 @@ static void fill_ru_sdr_expert_execution_section(YAML::Node node, const ru_sdr_u
     YAML::Node threads_node         = node["threads"];
     YAML::Node lower_node           = threads_node["lower_phy"];
     lower_node["execution_profile"] = to_string(config.threads.execution_profile);
+    lower_node["rx_high_priority"]  = config.threads.rx_high_priority;
   }
 
   auto cell_affinities_node = node["cell_affinities"];

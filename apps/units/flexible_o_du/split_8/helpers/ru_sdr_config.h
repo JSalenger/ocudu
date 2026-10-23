@@ -96,6 +96,11 @@ struct ru_sdr_unit_expert_threads_config {
 
   /// Lower PHY thread configuration of the SDR Radio Unit.
   lower_phy_thread_profile execution_profile;
+  /// \brief Set to true to run the lower PHY reception thread with the same priority as the transmission thread.
+  ///
+  /// It applies to the dual and triple profiles. On hosts with few CPUs, the reception thread may otherwise be delayed
+  /// by the demodulation and the upper PHY threads, which delays the transmission timeline.
+  bool rx_high_priority = false;
 };
 
 /// Expert configuration of the SDR Radio Unit.

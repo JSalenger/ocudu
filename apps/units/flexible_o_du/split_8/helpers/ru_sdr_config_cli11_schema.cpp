@@ -206,8 +206,9 @@ static void configure_cli11_cell_affinity_args(CLI::App& app, ru_sdr_unit_cpu_af
       "Policy used for assigning CPU cores to the Radio Unit tasks");
 }
 
-static void configure_cli11_lower_phy_threads_args(CLI::App& app, lower_phy_thread_profile& execution_profile)
+static void configure_cli11_lower_phy_threads_args(CLI::App& app, ru_sdr_unit_expert_threads_config& config)
 {
+  lower_phy_thread_profile& execution_profile = config.execution_profile;
   add_option_function<std::string>(
       app,
       "--execution_profile",
@@ -247,6 +248,13 @@ static void configure_cli11_lower_phy_threads_args(CLI::App& app, lower_phy_thre
         return {};
       })
       ->capture_default_str();
+
+  add_option(app,
+             "--rx_high_priority",
+             config.rx_high_priority,
+             "Run the reception thread with the same priority as the transmission thread in the dual and triple "
+             "profiles. Useful on hosts with few CPUs.")
+      ->capture_default_str();
 }
 
 static void configure_cli11_expert_execution_args(CLI::App& app, ru_sdr_unit_expert_execution_config& config)
@@ -257,7 +265,7 @@ static void configure_cli11_expert_execution_args(CLI::App& app, ru_sdr_unit_exp
   // Lower PHY threads.
   CLI::App* lower_phy_threads_subcmd =
       add_subcommand(*threads_subcmd, "lower_phy", "Lower PHY thread configuration")->configurable();
-  configure_cli11_lower_phy_threads_args(*lower_phy_threads_subcmd, config.threads.execution_profile);
+  configure_cli11_lower_phy_threads_args(*lower_phy_threads_subcmd, config.threads);
 
   // Cell affinity section.
   add_option_object_list<ru_sdr_unit_cpu_affinities_cell_config>(

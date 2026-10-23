@@ -307,7 +307,8 @@ void ocudu::fill_sdr_worker_manager_config(worker_manager_config& config, const 
   config.ru_sdr_cfg.emplace(
       worker_manager_config::ru_sdr_config{.profile                 = thread_profile,
                                            .nof_cells               = nof_cells,
-                                           .executor_tracing_enable = ru_cfg.tracer.executor_tracing_enable});
+                                           .executor_tracing_enable = ru_cfg.tracer.executor_tracing_enable,
+                                           .rx_high_priority = ru_cfg.expert_execution_cfg.threads.rx_high_priority});
 
   ocudu_assert(config.config_affinities.size() == ru_cfg.expert_execution_cfg.cell_affinities.size(),
                "Invalid number of cell affinities");

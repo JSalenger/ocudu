@@ -760,7 +760,8 @@ void worker_manager::create_lower_phy_executors(const worker_manager_config::ru_
                            concurrent_queue_policy::lockfree_mpmc,
                            std::chrono::microseconds{10},
                            affinity_mng[cell_id].calcute_affinity_mask(sched_affinity_mask_types::ru),
-                           os_thread_realtime_priority::max() - 1);
+                           config.rx_high_priority ? os_thread_realtime_priority::max()
+                                                   : os_thread_realtime_priority::max() - 1);
 
         ru_sdr_exec_map_config.baseband_exec.emplace_back(ru_sdr_executor_mapper_dual_configuration::cell_executors{
             .tx_exec = exec_mng.executors().at(exec_tx), .rx_exec = exec_mng.executors().at(exec_rx)});
@@ -797,7 +798,8 @@ void worker_manager::create_lower_phy_executors(const worker_manager_config::ru_
                            concurrent_queue_policy::lockfree_mpmc,
                            std::chrono::microseconds{10},
                            affinity_mng[cell_id].calcute_affinity_mask(sched_affinity_mask_types::ru),
-                           os_thread_realtime_priority::max() - 2);
+                           config.rx_high_priority ? os_thread_realtime_priority::max()
+                                                   : os_thread_realtime_priority::max() - 2);
         create_prio_worker(name_ul,
                            exec_ul,
                            128,
