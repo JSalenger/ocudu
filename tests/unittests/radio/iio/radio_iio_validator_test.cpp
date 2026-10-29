@@ -333,9 +333,11 @@ TEST(RadioIIOArgsTest, ParsesStreamingOptions)
 
   iio_args_t defaults = parse_iio_args("backend=local:", logger);
   ASSERT_TRUE(defaults.enable_tx_block_alignment);
+  ASSERT_TRUE(defaults.enable_rx_block_alignment);
 
-  iio_args_t disabled = parse_iio_args("backend=local:, tx_align=off", logger);
+  iio_args_t disabled = parse_iio_args("backend=local:, tx_align=off, rx_align=0", logger);
   ASSERT_FALSE(disabled.enable_tx_block_alignment);
+  ASSERT_FALSE(disabled.enable_rx_block_alignment);
 }
 
 // Creates test suite that combines all possible parameters.

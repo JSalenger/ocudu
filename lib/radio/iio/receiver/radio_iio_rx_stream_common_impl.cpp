@@ -51,6 +51,8 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
 
   unsigned writing_offset     = 0;
   unsigned nof_output_samples = data.get_nof_samples();
+  // FPGA timestamp of the first delivered sample.
+  baseband_gateway_timestamp first_fpga_ts = 0;
 
   ocudu_assert(nof_output_samples != 0, "The baseband buffer number of samples cannot be zero.");
 
@@ -62,10 +64,10 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
       }
     }
 
-    // Capture the timestamp of the first delivered sample.
-    auto current_timestamp = alignment_buffer.current_ts();
+    // Capture the timestamp of the first delivered sample, converted to the baseband timeline.
     if (writing_offset == 0) {
-      ret_md.ts = current_timestamp;
+      first_fpga_ts = alignment_buffer.current_ts();
+      ret_md.ts     = timeline.to_baseband(first_fpga_ts);
     }
 
     // Remaining samples to write to the output.
@@ -81,7 +83,7 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
     writing_offset += read_count;
   }
 
-  metrics_collector.on_samples_delivered(ret_md.ts + nof_output_samples);
+  metrics_collector.on_samples_delivered(first_fpga_ts + nof_output_samples, ret_md.ts % rx_buffer_size);
 
   poll_overflow();
   return ret_md;
@@ -124,6 +126,16 @@ void radio_iio_rx_stream::load_received_block(span<ci16_t> block)
     software_ts = base_ts + rx_buffer_size;
   }
   last_block_had_header = samples.timestamp.has_value();
+
+  // The timeline offset is only computed at start. A later loss of samples that is not a multiple of the block size
+  // moves the blocks off the slot grid, which delays the transmission of each slot for the rest of the run.
+  if (blocks_on_slot_grid && (timeline.to_baseband(base_ts) % rx_buffer_size != 0)) {
+    blocks_on_slot_grid = false;
+    logger.warning("[IIO] RX blocks no longer start on the slot grid, they start at sample {} of the {}-sample grid. "
+                   "The transmit margin is reduced for the rest of the run.",
+                   timeline.to_baseband(base_ts) % rx_buffer_size,
+                   rx_buffer_size);
+  }
 
   // Load the block samples into the alignment buffer.
   alignment_buffer.load_block(samples.payload, base_ts);
@@ -187,10 +199,31 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
     logger.debug("[IIO] Timestamp retrieved from FPGA={}", *init_time_from_fpga);
     // The first block is discarded, the next one starts one block later.
     init_time = *init_time_from_fpga + rx_buffer_size;
+
+    // The received blocks start at this phase of the lower PHY slot grid, which is set by the random time at which the
+    // DMA starts. Shift the baseband timeline so that the blocks start on the grid, otherwise the transmission of each
+    // slot is delayed by the phase. The shift is only computed here, so a later loss of samples moves the blocks off
+    // the grid again.
+    baseband_gateway_timestamp block_phase = *init_time_from_fpga % rx_buffer_size;
+    if (block_alignment_enabled) {
+      timeline.set_offset(block_phase);
+      blocks_on_slot_grid = true;
+      logger.info("[IIO] RX blocks start at sample {} of the {}-sample slot grid, baseband timeline shifted by {} "
+                  "samples.",
+                  block_phase,
+                  rx_buffer_size,
+                  block_phase);
+    } else {
+      logger.info("[IIO] RX blocks start at sample {} of the {}-sample slot grid, timeline alignment disabled.",
+                  block_phase,
+                  rx_buffer_size);
+    }
   } else {
-    logger.debug("[IIO] The first RX block carries no complete packet header. Setting the initial timestamp to {}.",
-                 init_time);
+    logger.warning("[IIO] The first RX block carries no complete packet header. Setting the initial timestamp to {}{}.",
+                   init_time,
+                   block_alignment_enabled ? ", the RX blocks are not aligned with the slot grid" : "");
   }
+  // The software timestamp continues the FPGA time of the received blocks.
   software_ts = init_time;
   state.store(rx_states::STREAMING);
 }

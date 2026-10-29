@@ -6,6 +6,7 @@
 
 #include "../helpers/iio_alignment_buffer.h"
 #include "../helpers/iio_rx_block_parser.h"
+#include "../helpers/iio_timeline.h"
 #include "../radio_iio_phy_device.h"
 #include "iio_rx_metrics_collector.h"
 #include "ocudu/gateways/baseband/baseband_gateway_receiver.h"
@@ -38,6 +39,8 @@ public:
     unsigned rx_buffer_size;
     /// Enables periodic streaming metrics reports.
     bool enable_metrics = false;
+    /// Aligns the receive DMA blocks with the lower PHY slot grid by shifting the baseband timeline at start.
+    bool enable_block_alignment = true;
   };
 
   /// Describes the dependencies of an IIO receive stream.
@@ -50,6 +53,8 @@ public:
     radio_event_notifier& notifier;
     /// Logger.
     ocudulog::basic_logger& logger;
+    /// Baseband timeline shared with the transmit stream.
+    iio_timeline& timeline;
   };
 
   radio_iio_rx_stream(const stream_description& description, const stream_dependencies& dependencies) :
@@ -57,8 +62,10 @@ public:
     fpga_status_reader(dependencies.fpga_status_reader),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
+    timeline(dependencies.timeline),
     nof_rx_ports(description.nof_rx_ports),
     rx_buffer_size(description.rx_buffer_size),
+    block_alignment_enabled(description.enable_block_alignment),
     metrics_collector(description.enable_metrics, dependencies.fpga_status_reader, dependencies.logger),
     alignment_buffer(1u),
     block_parser(description.rx_buffer_size)
@@ -152,6 +159,8 @@ protected:
   radio_event_notifier& notifier;
   /// RF logger.
   ocudulog::basic_logger& logger;
+  /// Baseband timeline shared with the transmit stream.
+  iio_timeline& timeline;
   /// Pointer to an IIO Rx streaming device, owned by the IIO context.
   ::iio_device* rx_device = nullptr;
   /// Vector of pointers to IIO (I) Rx channels.
@@ -174,6 +183,8 @@ protected:
   size_t nof_rx_ports;
   /// Size of the Rx buffer (in samples).
   unsigned rx_buffer_size;
+  /// Set to true to align the receive DMA blocks with the lower PHY slot grid when the stream starts.
+  bool block_alignment_enabled;
   /// Streaming metrics collector.
   iio_rx_metrics_collector metrics_collector;
   /// A view over the current block payload.
@@ -184,6 +195,8 @@ protected:
   std::optional<baseband_gateway_timestamp> software_ts = 0;
   /// True if the packet header of the last received block was found.
   bool last_block_had_header = true;
+  /// Slot grid alignment flag, true while the received blocks start on the slot grid after aligning them at start.
+  bool blocks_on_slot_grid = false;
   /// Counts received blocks to dealy the overflow polling.
   unsigned blocks_since_poll = 0;
 

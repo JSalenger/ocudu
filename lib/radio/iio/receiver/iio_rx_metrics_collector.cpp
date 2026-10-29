@@ -16,11 +16,13 @@ void iio_rx_metrics_collector::on_block_acquired(std::chrono::nanoseconds durati
   ++nof_blocks;
 }
 
-void iio_rx_metrics_collector::on_samples_delivered(baseband_gateway_timestamp next_ts)
+void iio_rx_metrics_collector::on_samples_delivered(baseband_gateway_timestamp next_ts, unsigned block_phase_)
 {
   if (!enabled) {
     return;
   }
+
+  block_phase = block_phase_;
 
   if (std::optional<uint64_t> fpga_time = time_reader.get_fpga_time()) {
     staleness.update(static_cast<int64_t>(*fpga_time - next_ts));
@@ -32,12 +34,13 @@ void iio_rx_metrics_collector::on_samples_delivered(baseband_gateway_timestamp n
     return;
   }
 
-  logger.info("[IIO] RX metrics: blocks={} overflows={} realignments={} header_offset={} missing_fpga_time={} "
-              "acquire_us=[{}] staleness_samples=[{}]",
+  logger.info("[IIO] RX metrics: blocks={} overflows={} realignments={} header_offset={} rx_phase={} "
+              "missing_fpga_time={} acquire_us=[{}] staleness_samples=[{}]",
               nof_blocks,
               nof_overflows,
               nof_realignments,
               header_offset,
+              block_phase,
               nof_missing_fpga_time,
               iio_metric_summary{acquire_us},
               iio_metric_summary{staleness});

@@ -58,20 +58,22 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
   }
 
   const unsigned nof_data_samples = data.get_nof_samples();
-  unsigned       consumed         = 0;
+  // FPGA timestamp of the first input sample.
+  const baseband_gateway_timestamp tx_ts    = timeline.to_fpga(metadata.ts);
+  unsigned                         consumed = 0;
 
   while (consumed != nof_data_samples) {
     // If there is no data in the alignment buffer or previous block of data is fully consumed, fetch a fresh block from
     // the streaming device.
     if (alignment_buffer.empty() || alignment_buffer.exhausted()) {
-      baseband_gateway_timestamp block_start = metadata.ts + consumed;
+      baseband_gateway_timestamp block_start = tx_ts + consumed;
       if (block_alignment_enabled) {
         std::optional<baseband_gateway_timestamp> previous_block_end;
         if (!alignment_buffer.empty()) {
           previous_block_end = alignment_buffer.current_ts();
         }
         block_start = get_aligned_tx_block_start(
-            metadata.ts + consumed, nof_data_samples - consumed, tx_buffer_size, previous_block_end);
+            tx_ts + consumed, nof_data_samples - consumed, tx_buffer_size, previous_block_end);
       }
       if (!try_fetching_next_block(block_start)) {
         return;
@@ -82,7 +84,7 @@ void radio_iio_tx_stream::transmit(const baseband_gateway_buffer_reader&        
     baseband_gateway_buffer_reader_view input(data, consumed, nof_data_samples - consumed);
 
     // Append as many input samples as fits into the alignment buffer.
-    consumed += alignment_buffer.append(input, metadata.ts + consumed);
+    consumed += alignment_buffer.append(input, tx_ts + consumed);
   }
 
   // Push the block as soon as it is full instead of waiting for the next transmission. The next block is contiguous.

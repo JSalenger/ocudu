@@ -5,6 +5,7 @@
 #pragma once
 
 #include "../helpers/iio_alignment_buffer.h"
+#include "../helpers/iio_timeline.h"
 #include "../radio_iio_phy_device.h"
 #include "iio_tx_metrics_collector.h"
 #include "ocudu/gateways/baseband/baseband_gateway_transmitter.h"
@@ -48,6 +49,8 @@ public:
     radio_event_notifier& notifier;
     /// Logger.
     ocudulog::basic_logger& logger;
+    /// Baseband timeline shared with the receive stream.
+    const iio_timeline& timeline;
   };
 
   radio_iio_tx_stream(const stream_description& description, const stream_dependencies& dependencies) :
@@ -55,6 +58,7 @@ public:
     fpga_status_reader(dependencies.fpga_status_reader),
     notifier(dependencies.notifier),
     logger(dependencies.logger),
+    timeline(dependencies.timeline),
     nof_tx_ports(description.nof_tx_ports),
     tx_buffer_size(description.tx_buffer_size),
     block_alignment_enabled(description.enable_block_alignment),
@@ -116,6 +120,8 @@ protected:
   radio_event_notifier& notifier;
   /// RF logger.
   ocudulog::basic_logger& logger;
+  /// Baseband timeline shared with the receive stream.
+  const iio_timeline& timeline;
   /// Pointer to an IIO Tx streaming device, owned by the IIO context.
   ::iio_device* tx_device = nullptr;
   /// Vector of pointers to IIO (I) Tx channels.

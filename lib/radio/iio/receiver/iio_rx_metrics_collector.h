@@ -35,8 +35,9 @@ public:
   void on_block_acquired(std::chrono::nanoseconds duration);
 
   /// \brief Records the staleness of the samples handed to the lower PHY and reports the metrics periodically.
-  /// \param[in] next_ts FPGA timestamp following the last delivered sample.
-  void on_samples_delivered(baseband_gateway_timestamp next_ts);
+  /// \param[in] next_ts     FPGA timestamp following the last delivered sample.
+  /// \param[in] block_phase_ Position, in samples, of the delivered buffer start within the baseband slot grid.
+  void on_samples_delivered(baseband_gateway_timestamp next_ts, unsigned block_phase_);
 
   /// Records an overflow notification.
   void on_overflow();
@@ -59,6 +60,8 @@ private:
   unsigned nof_realignments = 0;
   /// Current packet header position within the DMA blocks, kept across reporting periods.
   unsigned header_offset = 0;
+  /// Position, in samples, of the last delivered buffer start within the baseband slot grid (zero when aligned).
+  unsigned block_phase = 0;
   /// Number of measurements without a valid FPGA time.
   unsigned nof_missing_fpga_time = 0;
   /// Duration of a block acquisition (i.e., buffer refill or next block dequeue), in microseconds.

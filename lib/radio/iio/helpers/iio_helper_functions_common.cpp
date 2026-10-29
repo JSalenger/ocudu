@@ -166,6 +166,10 @@ iio_args_t ocudu::parse_iio_args(const std::string& args, ocudulog::basic_logger
       parse_bool_arg(key, value, parsed.enable_tx_block_alignment, logger);
       continue;
     }
+    if (key == "rx_align") {
+      parse_bool_arg(key, value, parsed.enable_rx_block_alignment, logger);
+      continue;
+    }
     if (auto chain = match_indexed_port(key, "tx_port")) {
       parsed.tx_ports[*chain] = value;
       continue;

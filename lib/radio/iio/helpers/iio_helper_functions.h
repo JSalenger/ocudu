@@ -35,6 +35,8 @@ struct iio_args_t {
   /// Aligns the transmit DMA blocks with the transmit buffers and pushes them as soon as they are full, parsed from the
   /// "tx_align" argument.
   bool enable_tx_block_alignment = true;
+  /// Aligns the receive DMA blocks with the lower PHY slot grid, parsed from the "rx_align" argument.
+  bool enable_rx_block_alignment = true;
 };
 
 /// Returns true if the requested RFIC is supported, false otherwise.

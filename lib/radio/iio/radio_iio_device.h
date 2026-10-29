@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "helpers/iio_timeline.h"
 #include "receiver/radio_iio_rx_stream.h"
 #include "transmitter/radio_iio_tx_stream.h"
 #include "ocudu/gateways/baseband/baseband_gateway.h"
@@ -65,6 +66,8 @@ public:
     bool enable_metrics = false;
     /// Aligns the transmit DMA blocks with the transmit buffers and pushes them as soon as they are full.
     bool enable_tx_block_alignment = true;
+    /// Aligns the receive DMA blocks with the lower PHY slot grid by shifting the baseband timeline.
+    bool enable_rx_block_alignment = true;
   };
 
   /// Describes the dependencies of an IIO baseband device.
@@ -124,6 +127,8 @@ private:
   const iio_dev_config config;
   /// Logger instance.
   ocudulog::basic_logger& logger;
+  /// Baseband timeline shared by the transmit and receive streams. It must outlive them.
+  iio_timeline timeline;
   /// Transmit stream.
   std::unique_ptr<radio_iio_tx_stream> tx_stream;
   /// Receive stream.
