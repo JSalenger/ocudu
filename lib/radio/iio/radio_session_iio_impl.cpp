@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "radio_session_iio_impl.h"
@@ -59,7 +60,7 @@ radio_session_iio_impl::radio_session_iio_impl(const radio_configuration::radio&
     dev_config.tx_port_config.reserve(tx_stream_cfg.channels.size());
     dev_config.rx_port_config.reserve(rx_stream_cfg.channels.size());
 
-    // Populate the port maps in stream-major, channel-minor order to match the radio_management_plane convention.
+    // Populate the port maps in stream-major, channel-minor order to match the radio capability port-id convention.
     for (unsigned channel_id = 0, nof_tx_channels = tx_stream_cfg.channels.size(); channel_id != nof_tx_channels;
          ++channel_id) {
       tx_port_map.emplace_back(stream_id, channel_id);
