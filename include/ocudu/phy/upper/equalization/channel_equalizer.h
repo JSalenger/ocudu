@@ -41,6 +41,15 @@ public:
     virtual unsigned get_nof_tx_layers() const = 0;
   };
 
+  /// \brief Channel equalizer bundle size, in REs.
+  ///
+  /// The channel equalizer can be configured to work in bundles. When enabled, it will equalize REs as per the average
+  /// of \c bundle_size REs channel estimates.
+  enum class channel_equalizer_bundle_size {
+    n1  = 1,
+    n12 = 12,
+  };
+
   /// Default destructor.
   virtual ~channel_equalizer() = default;
 
@@ -61,20 +70,29 @@ public:
   /// \param[in]  ch_estimates        Channel estimation coefficients, indexed by receive port and transmission layer.
   /// \param[in]  noise_var_estimates Noise variance estimation for each receive port.
   /// \param[in]  tx_scaling          Transmission gain scaling factor.
+  /// \param[in]  bundle_size            RE bundle size. By default, no bundling enabled (one RE, \c bundle_size::n1).
   /// \note The sizes of \c eq_symbols, \c eq_noise_vars, \c ch_symbols and \c noise_var_estimates must be consistent
   /// with the \c ch_estimates channel dimensions.
+  /// \note When the channel equalizer is set to work in bundles, it will equalize groups of \c bundle_size REs using an
+  /// averaged channel estimate over the bundle.
   /// \warning If, for a given transmitted RE, the combined channel across all paths results in a non-normal value
   /// (zero, infinity or NaN), the corresponding equalized modulation RE and equalized noise variance will be set to
   /// zero and infinity, respectively.
+  /// \note If RE bundling is enabled (\c bundle_size greater than \c bundle_size::n1), the computed channel estimate
+  /// average skips any RE in the given RE bundle which is a non-normal value (zero, infinity, or NaN); the resulting RE
+  /// bundle is effectively computed for the remaining normal values (\c bundle_size - non-normal REs).
   /// \warning If the \c noise_var_estimates noise variances have ill-formed values (zero, negative, infinity or NaN),
   /// the corresponding equalized modulation REs and equalized noise variances will be set to zero and infinity,
   /// respectively.
+  /// \remark An assertion is triggered if input sizes do not match.
+  /// \remark When RE bundling is enabled, the number of channel estimates must be a multiple of \c bundle_size.
   virtual void equalize(span<cf_t>                       eq_symbols,
                         span<float>                      eq_noise_vars,
                         const re_buffer_reader<cbf16_t>& ch_symbols,
                         const ch_est_list&               ch_estimates,
                         span<const float>                noise_var_estimates,
-                        float                            tx_scaling) = 0;
+                        float                            tx_scaling,
+                        channel_equalizer_bundle_size    bundle_size = channel_equalizer_bundle_size::n1) = 0;
 };
 
 } // namespace ocudu

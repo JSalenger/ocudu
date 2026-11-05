@@ -32,7 +32,8 @@ public:
                 const re_buffer_reader<cbf16_t>& ch_symbols,
                 const ch_est_list&               ch_estimates,
                 span<const float>                noise_var_estimates,
-                float                            tx_scaling) override;
+                float                            tx_scaling,
+                channel_equalizer_bundle_size    bundle_size = channel_equalizer_bundle_size::n1) override;
 
 private:
   /// Determines whether a combination of the algorithm type, number of layers, and number of ports is supported.
