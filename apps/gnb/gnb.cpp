@@ -28,16 +28,21 @@
 #include "apps/units/o_cu_up/o_cu_up_application_unit.h"
 #include "apps/units/o_cu_up/o_cu_up_unit_config.h"
 #include "apps/units/o_cu_up/pcap_factory.h"
+#include "apps/units/worker_manager_config_builder.h"
+#include "apps/units/worker_manager_executor_mapper_builder.h"
 #include "gnb_appconfig.h"
 #include "gnb_appconfig_cli11_schema.h"
-#include "gnb_appconfig_translators.h"
 #include "gnb_appconfig_validators.h"
 #include "gnb_appconfig_yaml_writer.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/adt/scope_exit.h"
+#include "ocudu/cu_cp/cu_cp.h"
+#include "ocudu/cu_cp/cu_cp_executor_mapper.h"
 #include "ocudu/cu_cp/cu_cp_operation_controller.h"
+#include "ocudu/cu_up/cu_up_executor_mapper.h"
 #include "ocudu/cu_up/cu_up_operation_controller.h"
 #include "ocudu/du/du_high/du_high_clock_controller.h"
+#include "ocudu/du/du_high/du_high_executor_mapper.h"
 #include "ocudu/du/du_operation_controller.h"
 #include "ocudu/e1ap/gateways/e1_local_connector_factory.h"
 #include "ocudu/e2/gateways/e2_network_client_factory.h"
@@ -379,15 +384,18 @@ int main(int argc, char** argv)
   app_services::executor_metrics_service_and_metrics exec_metrics_service = build_executor_metrics_service(
       metrics_configs, app_timers, gnb_cfg.metrics_cfg.executors_metrics_cfg, remote_server_gateway);
 
+  auto units =
+      std::array<std::reference_wrapper<application_unit>, 3>{*o_cu_cp_app_unit, *o_cu_up_app_unit, *o_du_app_unit};
+
   // Instantiate worker manager.
-  worker_manager_config worker_manager_cfg;
-  o_cu_cp_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  o_cu_up_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  o_du_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  fill_gnb_worker_manager_config(worker_manager_cfg, gnb_cfg);
-  worker_manager_cfg.app_timers                    = &app_timers;
-  worker_manager_cfg.exec_metrics_channel_registry = exec_metrics_service.channel_registry;
-  worker_manager workers{worker_manager_cfg};
+  worker_manager workers{build_worker_manager_config(gnb_cfg.expert_execution_cfg, &app_timers, units)};
+
+  // Create the executor mappers of the units on top of the created workers.
+  build_executor_mappers(
+      executor_mapper_dependencies{.workers                       = workers,
+                                   .timers                        = app_timers,
+                                   .exec_metrics_channel_registry = exec_metrics_service.channel_registry},
+      units);
 
   // Create IO broker.
   io_broker_config           io_broker_cfg(os_thread_realtime_priority::min() + 5,
@@ -404,11 +412,11 @@ int main(int argc, char** argv)
   o_cu_up_app_unit->get_o_cu_up_unit_config().cu_up_cfg.pcap_cfg.disable_e1_pcaps();
   o_du_app_unit->get_o_du_high_unit_config().du_high_cfg.config.pcaps.disable_f1_pcaps();
   o_cu_cp_dlt_pcaps cu_cp_dlt_pcaps = create_o_cu_cp_dlt_pcap(
-      o_cu_cp_app_unit->get_o_cu_cp_unit_config(), workers.get_cu_cp_pcap_executors(), cleanup_signal_dispatcher);
+      o_cu_cp_app_unit->get_o_cu_cp_unit_config(), o_cu_cp_app_unit->get_pcap_executors(), cleanup_signal_dispatcher);
   o_cu_up_dlt_pcaps cu_up_dlt_pcaps = create_o_cu_up_dlt_pcaps(
-      o_cu_up_app_unit->get_o_cu_up_unit_config(), workers.get_cu_up_pcap_executors(), cleanup_signal_dispatcher);
+      o_cu_up_app_unit->get_o_cu_up_unit_config(), o_cu_up_app_unit->get_pcap_executors(), cleanup_signal_dispatcher);
   flexible_o_du_pcaps du_pcaps = create_o_du_pcaps(
-      o_du_app_unit->get_o_du_high_unit_config(), workers.get_du_pcap_executors(), cleanup_signal_dispatcher);
+      o_du_app_unit->get_o_du_high_unit_config(), o_du_app_unit->get_pcap_executors(), cleanup_signal_dispatcher);
   auto on_pcap_close_init = make_scope_exit([&gnb_logger]() { gnb_logger.info("Closing PCAP files..."); });
 
   // Initiate schedtrace, if enabled.
@@ -462,25 +470,24 @@ int main(int argc, char** argv)
   std::unique_ptr<e2_connection_client> e2_gw_du = create_e2_gateway_client(
       generate_e2_client_gateway_config(o_du_app_unit->get_o_du_high_unit_config().e2_cfg.base_cfg,
                                         *epoll_broker,
-                                        workers.get_du_high_executor_mapper().e2_rx_executor(),
+                                        o_du_app_unit->get_du_high_executor_mapper().e2_rx_executor(),
                                         *du_pcaps.e2ap,
                                         E2_DU_PPID));
   std::unique_ptr<e2_connection_client> e2_gw_cu_cp = create_e2_gateway_client(
       generate_e2_client_gateway_config(o_cu_cp_app_unit->get_o_cu_cp_unit_config().e2_cfg.base_config,
                                         *epoll_broker,
-                                        workers.get_cu_cp_executor_mapper().e2_rx_executor(),
+                                        o_cu_cp_app_unit->get_executor_mapper().e2_rx_executor(),
                                         *cu_cp_dlt_pcaps.e2ap,
                                         E2_CP_PPID));
   std::unique_ptr<e2_connection_client> e2_gw_cu_up = create_e2_gateway_client(
       generate_e2_client_gateway_config(o_cu_up_app_unit->get_o_cu_up_unit_config().e2_cfg.base_config,
                                         *epoll_broker,
-                                        workers.get_cu_up_executor_mapper().e2_rx_executor(),
+                                        o_cu_up_app_unit->get_executor_mapper().e2_rx_executor(),
                                         *cu_up_dlt_pcaps.e2ap,
                                         E2_UP_PPID));
 
   // Create O-CU-CP dependencies.
-  o_cu_cp_unit_dependencies o_cucp_deps{.executor_mapper        = workers.get_cu_cp_executor_mapper(),
-                                        .timers                 = *cu_timers,
+  o_cu_cp_unit_dependencies o_cucp_deps{.timers                 = *cu_timers,
                                         .ngap_pcap              = *cu_cp_dlt_pcaps.ngap,
                                         .broker                 = *epoll_broker,
                                         .e2_gw                  = e2_gw_cu_cp.get(),

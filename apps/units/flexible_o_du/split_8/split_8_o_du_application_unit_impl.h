@@ -5,8 +5,14 @@
 
 #pragma once
 
+#include "apps/helpers/pcap/pcap_executor_mapper.h"
 #include "apps/units/flexible_o_du/flexible_o_du_application_unit.h"
+#include "apps/units/flexible_o_du/split_helpers/o_du_execution_params.h"
 #include "split_8_o_du_unit_config.h"
+#include "ocudu/du/du_high/du_high_executor_mapper.h"
+#include "ocudu/du/du_low/du_low_executor_mapper.h"
+#include "ocudu/ru/sdr/ru_sdr_executor_mapper.h"
+#include <memory>
 
 namespace ocudu {
 
@@ -39,13 +45,34 @@ public:
   const o_du_high_unit_config& get_o_du_high_unit_config() const override { return unit_cfg.odu_high_cfg; }
 
   // See interface for documentation.
+  odu::du_high_executor_mapper& get_du_high_executor_mapper() override;
+
+  // See interface for documentation.
+  du_pcap_executor_mapper& get_pcap_executors() override;
+
+  // See interface for documentation.
   void dump_config(YAML::Node& node) const override;
 
   // See interface for documentation.
   void fill_worker_manager_config(worker_manager_config& config) override;
 
+  // See interface for documentation.
+  void create_executor_mappers(const executor_mapper_dependencies& dependencies) override;
+
 private:
   split_8_o_du_unit_config unit_cfg;
+  /// DU high executor mapper.
+  std::unique_ptr<odu::du_high_executor_mapper> du_high_exec_mapper;
+  /// DU low executor mapper.
+  std::unique_ptr<odu::du_low_executor_mapper> du_low_exec_mapper;
+  /// SDR RU executor mapper.
+  std::unique_ptr<ru_sdr_executor_mapper> sdr_exec_mapper;
+  /// PCAP executor mapper.
+  std::unique_ptr<pcap_executor_mapper_impl> pcap_exec_mapper;
+  /// FAPI control executor.
+  std::unique_ptr<task_executor> fapi_ctrl_exec;
+  /// Execution decisions, set in fill_worker_manager_config().
+  std::optional<o_du_execution_params> exec_params;
 };
 
 } // namespace ocudu

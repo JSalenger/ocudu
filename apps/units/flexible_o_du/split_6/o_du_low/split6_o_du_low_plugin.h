@@ -48,7 +48,17 @@ public:
   virtual std::unique_ptr<fapi_adaptor::mac_fapi_p7_sector_adaptor_factory>
   create_fapi_p7_sector_adaptor_factory(task_executor& executor, task_executor& control_executor) = 0;
 
-  /// Fills the given worker manager split 6 configuration.
+  /// \brief Returns true if the plugin needs the dedicated split 6 worker to process the FAPI messages.
+  ///
+  /// When true, the application unit adds the dedicated split 6 worker to the worker requirements and passes its
+  /// executor to create_fapi_p5_sector_adaptor() and create_fapi_p7_sector_adaptor_factory(). Otherwise, the given
+  /// executor is a strand on the main worker pool.
+  virtual bool uses_dedicated_worker() const = 0;
+
+  /// \brief Fills the given worker manager configuration with any additional requirements of the plugin.
+  ///
+  /// The plugin must not add the dedicated split 6 worker: the application unit adds it when uses_dedicated_worker()
+  /// returns true.
   virtual void fill_worker_manager_config(worker_manager_config& config) = 0;
 };
 

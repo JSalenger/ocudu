@@ -5,7 +5,8 @@
 
 #pragma once
 
-#include "apps/services/worker_manager/pcap_executor_mapper.h"
+#include "apps/helpers/pcap/pcap_executor_mapper.h"
+#include "apps/services/worker_manager/worker_manager.h"
 #include "o_du_high_unit_config.h"
 #include "ocudu/pcap/dlt_pcap.h"
 #include "ocudu/pcap/mac_pcap.h"
@@ -47,6 +48,19 @@ struct flexible_o_du_pcaps {
     rlc.reset();
   }
 };
+
+/// Creates the PCAP executors of the O-RAN DU on top of the main pool of the given worker manager.
+inline std::unique_ptr<pcap_executor_mapper_impl> create_o_du_pcap_executor_mapper(const o_du_high_unit_config& config,
+                                                                                   worker_manager&              workers)
+{
+  const auto& pcap_cfg = config.du_high_cfg.config.pcaps;
+  return std::make_unique<pcap_executor_mapper_impl>(
+      pcap_executor_mapper_config{.is_common_enabled = pcap_cfg.f1ap.enabled || config.e2_cfg.pcaps.enabled,
+                                  .is_f1u_enabled    = pcap_cfg.f1u.enabled,
+                                  .is_mac_enabled    = pcap_cfg.mac.enabled,
+                                  .is_rlc_enabled    = pcap_cfg.rlc.enabled},
+      workers.get_main_pool_executors().non_rt_medium_prio);
+}
 
 /// Creates the PCAPs of the O-RAN DU.
 inline flexible_o_du_pcaps create_o_du_pcaps(const o_du_high_unit_config& config,

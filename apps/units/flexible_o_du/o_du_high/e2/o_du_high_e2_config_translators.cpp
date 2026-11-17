@@ -25,11 +25,3 @@ e2ap_config ocudu::generate_e2_config(const o_du_high_e2_config& config,
 
   return out_cfg;
 }
-
-void ocudu::fill_o_du_high_e2_worker_manager_config(worker_manager_config& config, const o_du_high_e2_config& unit_cfg)
-{
-  auto& pcap_cfg = config.pcap_cfg;
-  if (unit_cfg.pcaps.enabled) {
-    pcap_cfg.is_e2ap_enabled = true;
-  }
-}

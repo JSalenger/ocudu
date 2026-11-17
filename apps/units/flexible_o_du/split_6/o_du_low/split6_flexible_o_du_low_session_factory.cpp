@@ -85,11 +85,12 @@ split6_flexible_o_du_low_session_factory::create_o_du_low_session(const fapi::ce
   }
 
   // Create O-DU low.
-  auto odu_low = create_o_du_low(config,
-                                 {odu->get_upper_ru_dl_rg_adapter(),
-                                  odu->get_upper_ru_ul_request_adapter(),
-                                  workers.get_du_low_executor_mapper(),
-                                  workers.get_cmd_line_executor()});
+  auto odu_low =
+      create_o_du_low(config,
+                      o_du_low_unit_dependencies{.rg_gateway                 = odu->get_upper_ru_dl_rg_adapter(),
+                                                 .rx_symbol_request_notifier = odu->get_upper_ru_ul_request_adapter(),
+                                                 .workers                    = du_low_exec_mapper,
+                                                 .fapi_p5_executor           = workers.get_cmd_line_executor()});
 
   if (!odu_low.o_du_lo) {
     return nullptr;
@@ -308,10 +309,8 @@ split6_flexible_o_du_low_session_factory::create_radio_unit(split6_flexible_o_du
 
   const auto& ru_cfg = unit_config.ru_cfg;
 
-  flexible_o_du_ru_dependencies ru_dependencies{workers,
-                                                odu_low.get_upper_ru_ul_adapter(),
-                                                odu_low.get_upper_ru_timing_adapter(),
-                                                odu_low.get_upper_ru_error_adapter()};
+  flexible_o_du_ru_dependencies ru_dependencies{
+      odu_low.get_upper_ru_ul_adapter(), odu_low.get_upper_ru_timing_adapter(), odu_low.get_upper_ru_error_adapter()};
 
   if (const auto* cfg = std::get_if<ru_ofh_unit_parsed_config>(&ru_cfg)) {
     auto ru_ofh_dependencies = get_ru_ofh_validation_dependencies(config);
@@ -319,8 +318,9 @@ split6_flexible_o_du_low_session_factory::create_radio_unit(split6_flexible_o_du
       return nullptr;
     }
 
+    ocudu_assert(ofh_exec_mapper, "Invalid Open Fronthaul executor mapper");
     return create_ofh_radio_unit(
-        cfg->config, ru_config, ru_dependencies, unit_config.du_low_cfg.hal_config.has_value());
+        cfg->config, ru_config, ru_dependencies, *ofh_exec_mapper, unit_config.du_low_cfg.hal_config.has_value());
   }
 
   if (const auto* cfg = std::get_if<ru_sdr_unit_config>(&ru_cfg)) {
@@ -344,7 +344,8 @@ split6_flexible_o_du_low_session_factory::create_radio_unit(split6_flexible_o_du
       return nullptr;
     }
 
-    return create_sdr_radio_unit(updated_srate_config, ru_config, ru_dependencies);
+    ocudu_assert(sdr_exec_mapper, "Cannot create an SDR radio unit with an invalid SDR executor mapper.");
+    return create_sdr_radio_unit(updated_srate_config, ru_config, ru_dependencies, *sdr_exec_mapper);
   }
 
   report_error("Could not detect a valid Radio Unit configuration");

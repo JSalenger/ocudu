@@ -15,8 +15,20 @@ class App;
 
 namespace ocudu {
 
+class executor_metrics_channel_registry;
+class timer_manager;
+class worker_manager;
 struct worker_manager_config;
-struct os_sched_affinity_bitmask;
+
+/// Dependencies to create the executor mappers of an application unit.
+struct executor_mapper_dependencies {
+  /// Workers on top of which the executor mappers are built.
+  worker_manager& workers;
+  /// Application timers.
+  timer_manager& timers;
+  /// Executor metrics channel registry, or nullptr if the executor metrics are disabled.
+  executor_metrics_channel_registry* exec_metrics_channel_registry = nullptr;
+};
 
 /// \brief Application unit interface.
 ///
@@ -43,8 +55,16 @@ public:
   /// Dumps the application unit configuration into the given YAML node.
   virtual void dump_config(YAML::Node& node) const = 0;
 
-  /// Fills the given worker manager configuration with the application unit parameters.
+  /// \brief Fills the given worker manager configuration with the application unit worker requirements.
+  ///
+  /// The main pool configuration is already filled on entry. Units add to the requirements and never overwrite them,
+  /// since several units share the same configuration.
   virtual void fill_worker_manager_config(worker_manager_config& config) = 0;
+
+  /// \brief Creates the executor mappers of the application unit.
+  ///
+  /// The executors of the worker requirements filled in fill_worker_manager_config() exist on entry.
+  virtual void create_executor_mappers(const executor_mapper_dependencies& dependencies) = 0;
 };
 
 } // namespace ocudu

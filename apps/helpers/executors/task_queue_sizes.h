@@ -5,12 +5,11 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ocudu {
 
-struct gnb_appconfig;
-struct worker_manager_config;
-
-/// Fills the gNB worker manager parameters of the given worker manager configuration.
-void fill_gnb_worker_manager_config(worker_manager_config& config, const gnb_appconfig& unit_cfg);
+/// Default size of the task queues of the application workers and strands, used when no specific size is configured.
+inline constexpr uint32_t default_task_queue_size = 2048;
 
 } // namespace ocudu

@@ -4,10 +4,10 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "ru_sdr_config_translator.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
 #include "apps/services/worker_manager/worker_manager_config.h"
 #include "ru_sdr_config.h"
 #include "ocudu/adt/format.h"
-#include "ocudu/ran/antenna_topology.h"
 #include "ocudu/ran/band_helper.h"
 #include <sstream>
 
@@ -296,23 +296,97 @@ ru_sdr_configuration ocudu::generate_ru_sdr_config(const ru_sdr_unit_config&    
 
 void ocudu::fill_sdr_worker_manager_config(worker_manager_config& config, const ru_sdr_unit_config& ru_cfg)
 {
-  unsigned nof_cells = ru_cfg.expert_execution_cfg.cell_affinities.size();
+  auto& workers = config.requirements.dedicated_worker_requirements;
 
-  // The ZMQ driver requires sequential lower PHY execution to gurantee the order of the slot processing.
-  worker_manager_config::ru_sdr_config::lower_phy_thread_profile thread_profile =
-      (ru_cfg.device_driver != "zmq") ? static_cast<worker_manager_config::ru_sdr_config::lower_phy_thread_profile>(
-                                            ru_cfg.expert_execution_cfg.threads.execution_profile)
-                                      : worker_manager_config::ru_sdr_config::lower_phy_thread_profile::sequential;
-
-  config.ru_sdr_cfg.emplace(
-      worker_manager_config::ru_sdr_config{.profile                 = thread_profile,
-                                           .nof_cells               = nof_cells,
-                                           .executor_tracing_enable = ru_cfg.tracer.executor_tracing_enable});
-
-  ocudu_assert(config.config_affinities.size() == ru_cfg.expert_execution_cfg.cell_affinities.size(),
-               "Invalid number of cell affinities");
-
-  for (unsigned i = 0; i != nof_cells; ++i) {
-    config.config_affinities[i].push_back(ru_cfg.expert_execution_cfg.cell_affinities[i].ru_cpu_cfg);
+  // One affinity manager per cell, built from the cell ru_cpus configuration.
+  std::vector<os_sched_affinity_manager> cell_affinity_mng;
+  cell_affinity_mng.reserve(ru_cfg.expert_execution_cfg.cell_affinities.size());
+  for (const auto& cell_affinity : ru_cfg.expert_execution_cfg.cell_affinities) {
+    cell_affinity_mng.emplace_back(std::vector<os_sched_affinity_config>{cell_affinity.ru_cpu_cfg});
   }
+
+  // Helper that adds a lower PHY worker pinned using the given cell affinity manager.
+  auto add_worker = [&workers](std::string                 name,
+                               std::string                 exec_name,
+                               unsigned                    queue_size,
+                               std::chrono::microseconds   sleep_time,
+                               os_thread_realtime_priority prio,
+                               os_sched_affinity_manager&  affinity_mng) {
+    workers.push_back({.name            = std::move(name),
+                       .queue           = {std::move(exec_name), concurrent_queue_policy::lockfree_mpmc, queue_size},
+                       .wait_sleep_time = sleep_time,
+                       .prio            = prio,
+                       .mask            = affinity_mng.calcute_affinity_mask(sched_affinity_mask_types::ru)});
+  };
+
+  // Radio worker. The radio is unique per application, so it uses the affinity of the first cell.
+  add_worker("radio",
+             sdr_radio_exec_name,
+             default_task_queue_size,
+             std::chrono::microseconds{50},
+             os_thread_realtime_priority::no_realtime(),
+             cell_affinity_mng.front());
+
+  lower_phy_thread_profile profile = get_sdr_lower_phy_profile(ru_cfg);
+
+  constexpr std::chrono::microseconds lower_phy_sleep{10};
+  const auto                          max_prio = os_thread_realtime_priority::max();
+
+  for (unsigned cell_id = 0, e = cell_affinity_mng.size(); cell_id != e; ++cell_id) {
+    auto& mng = cell_affinity_mng[cell_id];
+    switch (profile) {
+      case lower_phy_thread_profile::blocking:
+        break;
+      case lower_phy_thread_profile::single:
+        add_worker(get_sdr_lower_phy_worker_name("", cell_id),
+                   get_sdr_lower_phy_exec_name("", cell_id),
+                   128,
+                   lower_phy_sleep,
+                   max_prio,
+                   mng);
+        break;
+      case lower_phy_thread_profile::dual:
+        add_worker(get_sdr_lower_phy_worker_name("_tx", cell_id),
+                   get_sdr_lower_phy_exec_name("_tx", cell_id),
+                   128,
+                   lower_phy_sleep,
+                   max_prio,
+                   mng);
+        add_worker(get_sdr_lower_phy_worker_name("_rx", cell_id),
+                   get_sdr_lower_phy_exec_name("_rx", cell_id),
+                   2,
+                   lower_phy_sleep,
+                   max_prio - 1,
+                   mng);
+        break;
+      case lower_phy_thread_profile::triple:
+        add_worker(get_sdr_lower_phy_worker_name("_tx", cell_id),
+                   get_sdr_lower_phy_exec_name("_tx", cell_id),
+                   128,
+                   lower_phy_sleep,
+                   max_prio,
+                   mng);
+        add_worker(get_sdr_lower_phy_worker_name("_rx", cell_id),
+                   get_sdr_lower_phy_exec_name("_rx", cell_id),
+                   1,
+                   lower_phy_sleep,
+                   max_prio - 2,
+                   mng);
+        add_worker(get_sdr_lower_phy_worker_name("_ul", cell_id),
+                   get_sdr_lower_phy_exec_name("_ul", cell_id),
+                   128,
+                   lower_phy_sleep,
+                   max_prio - 1,
+                   mng);
+        break;
+    }
+  }
+}
+
+lower_phy_thread_profile ocudu::get_sdr_lower_phy_profile(const ru_sdr_unit_config& ru_cfg)
+{
+  // The ZMQ driver requires sequential lower PHY execution to guarantee the order of the slot processing. In this
+  // mode, the lower PHY runs on the DU low phy_exec worker, so no lower PHY worker is needed.
+  return (ru_cfg.device_driver == "zmq") ? lower_phy_thread_profile::blocking
+                                         : ru_cfg.expert_execution_cfg.threads.execution_profile;
 }

@@ -10,6 +10,9 @@
 #include <memory>
 
 namespace ocudu {
+
+class ru_ofh_executor_mapper;
+class worker_manager;
 struct flexible_o_du_ru_config;
 struct flexible_o_du_ru_dependencies;
 
@@ -17,6 +20,11 @@ struct flexible_o_du_ru_dependencies;
 std::unique_ptr<radio_unit> create_ofh_radio_unit(const ru_ofh_unit_config&            ru_cfg,
                                                   const flexible_o_du_ru_config&       ru_config,
                                                   const flexible_o_du_ru_dependencies& ru_dependencies,
+                                                  ru_ofh_executor_mapper&              exec_mapper,
                                                   bool                                 uses_dpdk);
+
+/// Creates the Open Fronthaul RU executor mapper on top of the workers required by fill_ofh_worker_manager_config().
+std::unique_ptr<ru_ofh_executor_mapper> create_ofh_executor_mapper(const ru_ofh_unit_config& ru_cfg,
+                                                                   worker_manager&           workers);
 
 } // namespace ocudu

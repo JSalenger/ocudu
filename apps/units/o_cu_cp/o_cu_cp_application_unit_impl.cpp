@@ -4,15 +4,17 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "o_cu_cp_application_unit_impl.h"
+#include "apps/services/worker_manager/worker_manager.h"
 #include "cu_cp/cu_cp_config_translators.h"
 #include "cu_cp/cu_cp_logger_registrator.h"
 #include "cu_cp/cu_cp_unit_config_cli11_schema.h"
 #include "cu_cp/cu_cp_unit_config_validator.h"
 #include "cu_cp/cu_cp_unit_config_yaml_writer.h"
 #include "e2/o_cu_cp_e2_config_cli11_schema.h"
-#include "e2/o_cu_cp_e2_config_translators.h"
 #include "e2/o_cu_cp_e2_config_yaml_writer.h"
+#include "pcap_factory.h"
 #include "ocudu/adt/format.h"
+#include "ocudu/cu_cp/cu_cp_executor_mapper.h"
 
 using namespace ocudu;
 
@@ -53,7 +55,20 @@ bool o_cu_cp_application_unit_impl::are_metrics_enabled() const
 
 o_cu_cp_unit o_cu_cp_application_unit_impl::create_o_cu_cp(o_cu_cp_unit_dependencies& dependencies)
 {
-  return build_o_cu_cp(unit_cfg, dependencies);
+  ocudu_assert(exec_mapper, "Executor mappers must be created before the O-CU-CP unit");
+  return build_o_cu_cp(unit_cfg, *exec_mapper, dependencies);
+}
+
+ocucp::cu_cp_executor_mapper& o_cu_cp_application_unit_impl::get_executor_mapper()
+{
+  ocudu_assert(exec_mapper, "Executor mappers must be created before accessing them");
+  return *exec_mapper;
+}
+
+cu_cp_pcap_executor_mapper& o_cu_cp_application_unit_impl::get_pcap_executors()
+{
+  ocudu_assert(pcap_exec_mapper, "Executor mappers must be created before accessing them");
+  return *pcap_exec_mapper;
 }
 
 void o_cu_cp_application_unit_impl::dump_config(YAML::Node& node) const
@@ -64,8 +79,16 @@ void o_cu_cp_application_unit_impl::dump_config(YAML::Node& node) const
 
 void o_cu_cp_application_unit_impl::fill_worker_manager_config(worker_manager_config& config)
 {
-  fill_cu_cp_worker_manager_config(config, unit_cfg.cucp_cfg);
-  fill_o_cu_cp_e2_worker_manager_config(config, unit_cfg.e2_cfg);
+  // The O-CU-CP runs on the main pool only, so it has no worker requirements.
+}
+
+void o_cu_cp_application_unit_impl::create_executor_mappers(const executor_mapper_dependencies& dependencies)
+{
+  exec_mapper = ocucp::make_cu_cp_executor_mapper(ocucp::strand_based_executor_config{
+      .pool_executor                 = dependencies.workers.get_main_pool_executors().non_rt_hi_prio,
+      .exec_metrics_channel_registry = dependencies.exec_metrics_channel_registry});
+
+  pcap_exec_mapper = create_o_cu_cp_pcap_executor_mapper(unit_cfg, dependencies.workers);
 }
 
 std::unique_ptr<o_cu_cp_application_unit> ocudu::create_o_cu_cp_application_unit(std::string_view app_name)

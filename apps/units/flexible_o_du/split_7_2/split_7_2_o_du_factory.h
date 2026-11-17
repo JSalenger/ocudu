@@ -10,18 +10,29 @@
 
 namespace ocudu {
 
+class ru_ofh_executor_mapper;
+
 /// Split 7.2 O-RAN DU factory.
 class split_7_2_o_du_factory : public flexible_o_du_factory
 {
   const split_7_2_o_du_unit_config& unit_config;
+  ru_ofh_executor_mapper&           ofh_exec_mapper;
 
 public:
-  explicit split_7_2_o_du_factory(const split_7_2_o_du_unit_config& config_) :
+  split_7_2_o_du_factory(const split_7_2_o_du_unit_config& config_,
+                         odu::du_high_executor_mapper&     du_high_exec_mapper_,
+                         task_executor&                    fapi_ctrl_exec_,
+                         odu::du_low_executor_mapper&      du_low_exec_mapper_,
+                         ru_ofh_executor_mapper&           ofh_exec_mapper_) :
     flexible_o_du_factory(
         {config_.odu_high_cfg,
          config_.du_low_cfg,
-         {config_.ru_cfg.config.metrics_cfg.metrics_cfg, config_.ru_cfg.config.metrics_cfg.enable_ru_metrics}}),
-    unit_config(config_)
+         {config_.ru_cfg.config.metrics_cfg.metrics_cfg, config_.ru_cfg.config.metrics_cfg.enable_ru_metrics}},
+        du_high_exec_mapper_,
+        fapi_ctrl_exec_,
+        du_low_exec_mapper_),
+    unit_config(config_),
+    ofh_exec_mapper(ofh_exec_mapper_)
   {
   }
 

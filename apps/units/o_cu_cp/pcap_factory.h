@@ -5,8 +5,7 @@
 
 #pragma once
 
-#include "apps/services/worker_manager/pcap_executor_mapper.h"
-#include "apps/units/o_cu_cp/o_cu_cp_unit_config.h"
+#include "apps/helpers/pcap/pcap_executor_mapper.h"
 #include "ocudu/pcap/dlt_pcap.h"
 #include "ocudu/support/signal_observer.h"
 
@@ -61,6 +60,18 @@ struct o_cu_cp_dlt_pcaps {
     e2ap.reset();
   }
 };
+
+/// Creates the PCAP executors of the O-RAN CU-CP on top of the main pool of the given worker manager.
+inline std::unique_ptr<pcap_executor_mapper_impl> create_o_cu_cp_pcap_executor_mapper(const o_cu_cp_unit_config& config,
+                                                                                      const worker_manager& workers)
+{
+  const cu_cp_unit_pcap_config& pcap_cfg = config.cucp_cfg.pcap_cfg;
+  return std::make_unique<pcap_executor_mapper_impl>(
+      pcap_executor_mapper_config{.is_common_enabled = pcap_cfg.ngap.enabled || pcap_cfg.xnap.enabled ||
+                                                       pcap_cfg.f1ap.enabled || pcap_cfg.e1ap.enabled ||
+                                                       config.e2_cfg.pcaps.enabled},
+      workers.get_main_pool_executors().non_rt_medium_prio);
+}
 
 /// Creates the DLT PCAPs of the O-RAN CU-CP.
 inline o_cu_cp_dlt_pcaps create_o_cu_cp_dlt_pcap(const o_cu_cp_unit_config&  config,

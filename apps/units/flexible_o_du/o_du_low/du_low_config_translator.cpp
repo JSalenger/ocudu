@@ -4,18 +4,24 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "du_low_config_translator.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
+#include "apps/services/worker_manager/worker_manager.h"
 #include "apps/services/worker_manager/worker_manager_config.h"
 #include "du_low_config.h"
-#include "ocudu/adt/format.h"
+#include "ocudu/du/du_low/du_low_executor_mapper.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc.h"
 #include "ocudu/phy/upper/upper_phy_factories.h"
 #include "ocudu/ran/duplex_mode.h"
 #include "ocudu/ran/prach/prach_configuration.h"
 #include "ocudu/ran/pusch/pusch_constants.h"
 #include "ocudu/support/cpu_architecture_info.h"
+#include <algorithm>
 #include <cmath>
 
 using namespace ocudu;
+
+/// Queue name of the DU low PHY worker executor, used in blocking mode.
+static constexpr auto du_low_phy_exec_name = "phy_exec";
 
 static odu::du_low_config generate_du_low_config(const du_low_unit_config&                       du_low,
                                                  span<const o_du_low_unit_config::du_low_config> cells)
@@ -229,6 +235,11 @@ static odu::du_low_config generate_du_low_config(const du_low_unit_config&      
   return out_config;
 }
 
+task_executor& ocudu::get_du_low_sequential_executor(worker_manager& workers)
+{
+  return workers.get_executor(du_low_phy_exec_name);
+}
+
 void ocudu::generate_o_du_low_config(odu::o_du_low_config&                           out_config,
                                      const du_low_unit_config&                       du_low_unit_cfg,
                                      span<const o_du_low_unit_config::du_low_config> cells)
@@ -267,21 +278,30 @@ static unsigned derive_pusch_and_srs_concurrency(span<const du_low_cell_config> 
 }
 
 void ocudu::fill_du_low_worker_manager_config(worker_manager_config&         config,
-                                              const du_low_unit_config&      unit_cfg,
-                                              unsigned                       is_blocking_mode_active,
+                                              bool                           is_blocking_mode_active,
                                               span<const du_low_cell_config> cell_params)
 {
-  auto& du_low_cfg = config.du_low_cfg.emplace();
-
-  du_low_cfg.is_sequential_mode_active = is_blocking_mode_active;
-
-  du_low_cfg.cell_nof_dl_antennas.reserve(cell_params.size());
-  du_low_cfg.cell_nof_ul_antennas.reserve(cell_params.size());
-  for (const auto& c : cell_params) {
-    du_low_cfg.cell_nof_dl_antennas.push_back(c.nof_dl_antennas);
-    du_low_cfg.cell_nof_ul_antennas.push_back(c.nof_ul_antennas);
+  // DU low keeps one main pool worker busy per antenna.
+  for (const auto& cell : cell_params) {
+    config.requirements.nof_main_pool_workers_hint += cell.nof_dl_antennas + cell.nof_ul_antennas;
   }
 
+  if (!is_blocking_mode_active) {
+    return;
+  }
+
+  // The PHY worker is not pinned, as it only runs in non realtime mode.
+  config.requirements.dedicated_worker_requirements.push_back(
+      {.name            = "phy_worker",
+       .queue           = {du_low_phy_exec_name, concurrent_queue_policy::locking_mpsc, default_task_queue_size},
+       .wait_sleep_time = std::nullopt,
+       .prio            = os_thread_realtime_priority::no_realtime(),
+       .mask            = {}});
+}
+
+du_low_concurrency_config ocudu::generate_du_low_concurrency_config(const du_low_unit_config&      unit_cfg,
+                                                                    span<const du_low_cell_config> cell_params)
+{
   unsigned max_pdsch_concurrency         = unit_cfg.expert_execution_cfg.threads.max_pdsch_concurrency;
   unsigned max_pusch_and_srs_concurrency = unit_cfg.expert_execution_cfg.threads.max_pusch_and_srs_concurrency;
 
@@ -317,8 +337,45 @@ void ocudu::fill_du_low_worker_manager_config(worker_manager_config&         con
     }
   }
 
-  du_low_cfg.max_pdsch_concurrency         = max_pdsch_concurrency;
-  du_low_cfg.max_pucch_concurrency         = unit_cfg.expert_execution_cfg.threads.max_pucch_concurrency;
-  du_low_cfg.max_pusch_and_srs_concurrency = max_pusch_and_srs_concurrency;
-  du_low_cfg.executor_tracing_enable       = unit_cfg.tracer.executor_tracing_enable;
+  return {.max_pucch_concurrency         = unit_cfg.expert_execution_cfg.threads.max_pucch_concurrency,
+          .max_pusch_and_srs_concurrency = max_pusch_and_srs_concurrency,
+          .max_pdsch_concurrency         = max_pdsch_concurrency};
+}
+
+std::unique_ptr<odu::du_low_executor_mapper>
+ocudu::create_du_low_unit_executor_mapper(const du_low_unit_config&          unit_cfg,
+                                          const du_low_concurrency_config&   concurrency,
+                                          bool                               is_blocking_mode_active,
+                                          worker_manager&                    workers,
+                                          executor_metrics_channel_registry* exec_metrics_channel_registry)
+{
+  const worker_manager::main_pool_executors main_pool = workers.get_main_pool_executors();
+
+  odu::du_low_executor_mapper_config config;
+
+  if (is_blocking_mode_active) {
+    // All the physical layer tasks run sequentially in the dedicated PHY worker.
+    config.executors = odu::du_low_executor_mapper_single_exec_config{
+        .common_executor = {&get_du_low_sequential_executor(workers), main_pool.nof_workers}};
+    return odu::create_du_low_executor_mapper(config);
+  }
+
+  // A concurrency larger than the main pool size is not achievable. Note that a zero value means unlimited concurrency.
+  unsigned max_pusch_and_srs_concurrency = concurrency.max_pusch_and_srs_concurrency;
+  if (max_pusch_and_srs_concurrency != du_low_unit_expert_threads_config::concurrency_unlimited) {
+    max_pusch_and_srs_concurrency = std::min(max_pusch_and_srs_concurrency, main_pool.nof_workers);
+  }
+
+  config.executors = odu::du_low_executor_mapper_flexible_exec_config{
+      .rt_hi_prio_exec               = {&main_pool.rt_hi_prio, main_pool.nof_workers},
+      .non_rt_hi_prio_exec           = {&main_pool.non_rt_hi_prio, main_pool.nof_workers},
+      .non_rt_medium_prio_exec       = {&main_pool.non_rt_medium_prio, main_pool.nof_workers},
+      .non_rt_low_prio_exec          = {&main_pool.non_rt_low_prio, main_pool.nof_workers},
+      .max_pucch_concurrency         = concurrency.max_pucch_concurrency,
+      .max_pusch_and_srs_concurrency = max_pusch_and_srs_concurrency,
+      .max_pdsch_concurrency         = concurrency.max_pdsch_concurrency};
+  config.exec_metrics_channel_registry = exec_metrics_channel_registry;
+  config.executor_tracing_enable       = unit_cfg.tracer.executor_tracing_enable;
+
+  return odu::create_du_low_executor_mapper(config);
 }

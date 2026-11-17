@@ -4,6 +4,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "ru_ofh_config_translator.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
 #include "apps/services/worker_manager/worker_manager_config.h"
 #include "ru_ofh_config.h"
 #include "ocudu/adt/format.h"
@@ -224,29 +225,50 @@ ru_ofh_configuration ocudu::generate_ru_ofh_config(const ru_ofh_unit_config&    
 
 void ocudu::fill_ofh_worker_manager_config(worker_manager_config& config, const ru_ofh_unit_config& ru_cfg)
 {
-  auto& ofh_cfg           = config.ru_ofh_cfg.emplace();
-  ofh_cfg.nof_cells       = ru_cfg.cells.size();
-  ofh_cfg.ru_timing_cpu   = ru_cfg.expert_execution_cfg.ru_timing_cpu;
-  ofh_cfg.txrx_affinities = ru_cfg.expert_execution_cfg.txrx_affinities;
+  const ru_ofh_unit_expert_execution_config& exec_cfg = ru_cfg.expert_execution_cfg;
+  auto&                                      workers  = config.requirements.dedicated_worker_requirements;
 
-  // Provide the downlink eAxC identifiers per cell, used to create one serialization strand per eAxC.
-  ofh_cfg.dl_eaxc_per_sector.reserve(ru_cfg.cells.size());
-  for (const auto& cell : ru_cfg.cells) {
-    ofh_cfg.dl_eaxc_per_sector.push_back(cell.ru_dl_port_id);
+  // Timing worker, shared by all the cells. Uses ru_timing_cpu if specified, otherwise the ru_cpus of the first cell.
+  os_sched_affinity_bitmask timing_mask = exec_cfg.ru_timing_cpu;
+  if (!timing_mask.any()) {
+    os_sched_affinity_manager first_cell_affinity_mng({exec_cfg.cell_affinities.front().ru_cpu_cfg});
+    timing_mask = first_cell_affinity_mng.calcute_affinity_mask(sched_affinity_mask_types::ru);
+  }
+  workers.push_back({.name            = "ru_timing",
+                     .queue           = {ofh_timing_exec_name, concurrent_queue_policy::locking_mpsc, 4},
+                     .wait_sleep_time = std::nullopt,
+                     .prio            = os_thread_realtime_priority::max() - 0,
+                     .mask            = timing_mask});
+
+  // Open Fronthaul transmission and reception workers.
+  std::vector<os_sched_affinity_bitmask> txrx_masks = get_ofh_txrx_affinities(ru_cfg);
+
+  for (unsigned i = 0, e = txrx_masks.size(); i != e; ++i) {
+    workers.push_back(
+        {.name  = "ru_txrx_#" + std::to_string(i),
+         .queue = {get_ofh_txrx_exec_name(i), concurrent_queue_policy::lockfree_mpmc, default_task_queue_size},
+         .wait_sleep_time = std::chrono::microseconds{1},
+         .prio            = os_thread_realtime_priority::max() - 1,
+         .mask            = txrx_masks[i]});
+  }
+}
+
+std::vector<os_sched_affinity_bitmask> ocudu::get_ofh_txrx_affinities(const ru_ofh_unit_config& ru_cfg)
+{
+  const ru_ofh_unit_expert_execution_config& exec_cfg = ru_cfg.expert_execution_cfg;
+
+  // Use the ru_txrx_cpus configuration if specified.
+  if (!exec_cfg.txrx_affinities.empty()) {
+    return exec_cfg.txrx_affinities;
   }
 
-  // If ru_txrx_cpus parameters are not specified, use the affinities of ru_cpus parameters of the cells.
-  if (ofh_cfg.txrx_affinities.empty()) {
-    for (unsigned i = 0, e = ru_cfg.cells.size(); i != e; ++i) {
-      auto affinity_cfg = ru_cfg.expert_execution_cfg.cell_affinities[i].ru_cpu_cfg;
-      ofh_cfg.txrx_affinities.emplace_back(affinity_cfg.mask);
-    }
+  // Otherwise, use one worker per cell with its ru_cpus mask.
+  std::vector<os_sched_affinity_bitmask> masks;
+  masks.reserve(exec_cfg.cell_affinities.size());
+
+  for (const auto& cell_affinity : exec_cfg.cell_affinities) {
+    masks.push_back(cell_affinity.ru_cpu_cfg.mask);
   }
 
-  ocudu_assert(config.config_affinities.size() == ru_cfg.expert_execution_cfg.cell_affinities.size(),
-               "Invalid number of cell affinities");
-
-  for (unsigned i = 0, e = ru_cfg.expert_execution_cfg.cell_affinities.size(); i != e; ++i) {
-    config.config_affinities[i].push_back(ru_cfg.expert_execution_cfg.cell_affinities[i].ru_cpu_cfg);
-  }
+  return masks;
 }

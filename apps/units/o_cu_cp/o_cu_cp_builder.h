@@ -8,9 +8,7 @@
 #include "apps/services/metrics/metrics_channel.h"
 #include "apps/units/application_unit_commands.h"
 #include "o_cu_cp_unit_impl.h"
-#include "ocudu/cu_cp/cu_cp.h"
 #include "ocudu/e2/e2_cu_metrics_connector.h"
-#include "ocudu/xnap/gateways/xnc_connection_gateway.h"
 
 namespace ocudu {
 
@@ -32,7 +30,6 @@ class e2_connection_client;
 
 /// O-RAN CU-CP build dependencies.
 struct o_cu_cp_unit_dependencies {
-  ocucp::cu_cp_executor_mapper&                executor_mapper;
   timer_manager&                               timers;
   dlt_pcap&                                    ngap_pcap;
   io_broker&                                   broker;
@@ -49,6 +46,8 @@ struct o_cu_cp_unit {
 };
 
 /// Builds an O-RAN CU-CP unit with the given configuration and dependencies.
-o_cu_cp_unit build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_cu_cp_unit_dependencies& dependencies);
+o_cu_cp_unit build_o_cu_cp(const o_cu_cp_unit_config&       unit_cfg,
+                           ocucp::cu_cp_executor_mapper&    executor_mapper,
+                           const o_cu_cp_unit_dependencies& dependencies);
 
 } // namespace ocudu

@@ -5,12 +5,14 @@
 
 #pragma once
 
+#include "apps/units/flexible_o_du/o_du_low/du_low_config_translator.h"
+#include <vector>
+
 namespace ocudu {
 
-struct du_low_appconfig;
-struct worker_manager_config;
+struct o_du_high_unit_config;
 
-/// Fills the DU low worker manager parameters of the given worker manager configuration.
-void fill_du_low_worker_manager_config(worker_manager_config& config, const du_low_appconfig& unit_cfg);
+/// Generates the DU low cell parameters from the DU high cells of the given O-DU high configuration.
+std::vector<du_low_cell_config> generate_du_low_cell_params(const o_du_high_unit_config& odu_high_cfg);
 
 } // namespace ocudu

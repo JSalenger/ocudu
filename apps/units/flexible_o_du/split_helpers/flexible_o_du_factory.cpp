@@ -13,7 +13,6 @@
 #include "apps/units/flexible_o_du/o_du_low/o_du_low_unit_factory.h"
 #include "flexible_o_du_impl.h"
 #include "metrics/flexible_o_du_metrics_builder.h"
-#include "ocudu/adt/format.h"
 #include "ocudu/du/du_high/du_high.h"
 #include "ocudu/du/du_high/du_high_clock_controller.h"
 #include "ocudu/du/o_du_factory.h"
@@ -188,7 +187,7 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
   o_du_low_unit_dependencies odu_low_dependencies = {.rg_gateway = du_impl->get_upper_ru_dl_rg_adapter(),
                                                      .rx_symbol_request_notifier =
                                                          du_impl->get_upper_ru_ul_request_adapter(),
-                                                     .workers = dependencies.workers.get_du_low_executor_mapper(),
+                                                     .workers          = du_low_exec_mapper,
                                                      .fapi_p5_executor = dependencies.workers.get_cmd_line_executor()};
   o_du_low_unit_factory      odu_low_factory(du_lo.hal_config);
   auto                       odu_lo_unit = odu_low_factory.create(odu_low_cfg, odu_low_dependencies);
@@ -197,8 +196,7 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
     o_du.metrics.emplace_back(std::move(e));
   });
 
-  o_du_high_unit_dependencies odu_hi_unit_dependencies = {.execution_mapper =
-                                                              dependencies.workers.get_du_high_executor_mapper(),
+  o_du_high_unit_dependencies odu_hi_unit_dependencies = {.execution_mapper       = du_high_exec_mapper,
                                                           .f1c_client_handler     = dependencies.f1c_client_handler,
                                                           .f1u_teid_allocator     = dependencies.f1u_teid_allocator,
                                                           .f1u_gw                 = dependencies.f1u_gw,
@@ -206,7 +204,7 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
                                                           .mac_p                  = dependencies.mac_p,
                                                           .rlc_p                  = dependencies.rlc_p,
                                                           .e2_client_handler      = dependencies.e2_client_handler,
-                                                          .e2_metric_connectors   = *(o_du.e2_metric_connectors),
+                                                          .e2_metric_connectors   = *o_du.e2_metric_connectors,
                                                           .du_logger              = dependencies.du_logger,
                                                           .remote_metrics_gateway = dependencies.remote_metrics_gateway,
                                                           .sectors                = {},
@@ -232,8 +230,8 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
                                     .get_p7_sector_adaptor()
                                     .get_p7_last_request_notifier(),
         .timer_mng          = dependencies.timer_ctrl.get_timer_manager(),
-        .fapi_ctrl_executor = dependencies.workers.get_fapi_ctrl_executor(),
-        .mac_ctrl_executor  = dependencies.workers.get_du_high_executor_mapper().du_control_executor(),
+        .fapi_ctrl_executor = fapi_ctrl_exec,
+        .mac_ctrl_executor  = du_high_exec_mapper.du_control_executor(),
         .fapi_logger        = dependencies.fapi_logger,
     };
 
@@ -282,8 +280,7 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
                                                               du_lo.expert_phy_cfg.max_processing_delay_slots,
                                                               du_hi.cells_cfg.front().cell.prach_cfg.ports.size(),
                                                               du_lo.expert_phy_cfg.dft_processor_type);
-  flexible_o_du_ru_dependencies ru_dependencies{dependencies.workers,
-                                                du_impl->get_upper_ru_ul_adapter(),
+  flexible_o_du_ru_dependencies ru_dependencies{du_impl->get_upper_ru_ul_adapter(),
                                                 du_impl->get_upper_ru_timing_adapter(),
                                                 du_impl->get_upper_ru_error_adapter()};
 

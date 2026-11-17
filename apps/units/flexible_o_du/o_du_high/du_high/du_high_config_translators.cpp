@@ -4,10 +4,13 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "du_high_config_translators.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
+#include "apps/services/worker_manager/worker_manager.h"
 #include "apps/services/worker_manager/worker_manager_config.h"
 #include "du_high_config.h"
 #include "ntn/du_high_ntn_config_translators.h"
 #include "ocudu/adt/format.h"
+#include "ocudu/adt/mpmc_queue.h"
 #include "ocudu/du/du_cell_config_helpers.h"
 #include "ocudu/du/du_cell_config_validation.h"
 #include "ocudu/du/du_high/du_high_configuration.h"
@@ -34,6 +37,7 @@
 #include "ocudu/scheduler/config/scheduler_expert_config_validator.h"
 #include "ocudu/scheduler/config/time_domain_resource_helper.h"
 #include "ocudu/scheduler/sched_consts.h"
+#include "ocudu/support/executors/strand_executor.h"
 #include <algorithm>
 #include <cmath>
 
@@ -1671,30 +1675,51 @@ odu::du_high_configuration ocudu::generate_du_high_config(const du_high_unit_con
       .ntn      = generate_ntn_configuration(du_high_unit_cfg)};
 }
 
-void ocudu::fill_du_high_worker_manager_config(worker_manager_config&     config,
-                                               const du_high_unit_config& unit_cfg,
-                                               bool                       is_blocking_mode_enabled)
+void ocudu::fill_du_high_worker_manager_config(worker_manager_config& config, const du_high_unit_config& unit_cfg)
 {
-  config.config_affinities.resize(unit_cfg.cells_cfg.size());
+  // DU high keeps one main pool worker busy per cell.
+  config.requirements.nof_main_pool_workers_hint += unit_cfg.cells_cfg.size();
+}
 
-  auto& du_hi_cfg = config.du_hi_cfg.emplace();
+std::unique_ptr<odu::du_high_executor_mapper>
+ocudu::create_du_high_unit_executor_mapper(const du_high_unit_config&         unit_cfg,
+                                           bool                               is_rt_mode_enabled,
+                                           worker_manager&                    workers,
+                                           executor_metrics_channel_registry* exec_metrics_channel_registry)
+{
+  const worker_manager::main_pool_executors main_pool = workers.get_main_pool_executors();
 
-  du_hi_cfg.ue_data_tasks_queue_size = unit_cfg.expert_execution_cfg.du_queue_cfg.ue_data_executor_queue_size;
-  du_hi_cfg.is_rt_mode_enabled       = !is_blocking_mode_enabled;
-  du_hi_cfg.nof_cells                = unit_cfg.cells_cfg.size();
-  du_hi_cfg.executor_tracing_enable  = unit_cfg.tracer.executor_tracing_enabled;
+  odu::du_high_executor_config cfg;
 
-  auto& pcap_cfg = config.pcap_cfg;
-  if (unit_cfg.pcaps.f1ap.enabled) {
-    pcap_cfg.is_f1ap_enabled = true;
-  }
-  if (unit_cfg.pcaps.f1u.enabled) {
-    pcap_cfg.is_f1u_enabled = true;
-  }
-  if (unit_cfg.pcaps.mac.enabled) {
-    pcap_cfg.is_mac_enabled = true;
-  }
-  if (unit_cfg.pcaps.rlc.enabled) {
-    pcap_cfg.is_rlc_enabled = true;
-  }
+  // Cell executors: one strand per cell on top of the real-time high priority queue of the main pool.
+  odu::du_high_executor_config::strand_based_worker_pool pool_desc{.nof_cells =
+                                                                       static_cast<unsigned>(unit_cfg.cells_cfg.size()),
+                                                                   .default_task_queue_size = default_task_queue_size,
+                                                                   .pool_executors          = {&main_pool.rt_hi_prio}};
+  cfg.cell_executors = pool_desc;
+
+  // UE executors.
+  cfg.ue_executors.policy              = odu::du_high_executor_config::ue_executor_config::map_policy::per_cell;
+  cfg.ue_executors.max_nof_strands     = 1;
+  cfg.ue_executors.ctrl_queue_size     = default_task_queue_size;
+  cfg.ue_executors.pdu_queue_size      = unit_cfg.expert_execution_cfg.du_queue_cfg.ue_data_executor_queue_size;
+  cfg.ue_executors.pool_executor       = &main_pool.non_rt_medium_prio;
+  cfg.ue_executors.f1u_reader_executor = &main_pool.non_rt_low_prio;
+  cfg.ue_executors.rlc_shared_low_prio_executor = &main_pool.non_rt_low_prio;
+
+  // Control executors.
+  cfg.ctrl_executors.task_queue_size = default_task_queue_size;
+  cfg.ctrl_executors.pool_executor   = &main_pool.non_rt_hi_prio;
+
+  cfg.is_rt_mode_enabled            = is_rt_mode_enabled;
+  cfg.trace_exec_tasks              = unit_cfg.tracer.executor_tracing_enabled;
+  cfg.exec_metrics_channel_registry = exec_metrics_channel_registry;
+
+  return odu::create_du_high_executor_mapper(cfg);
+}
+
+std::unique_ptr<task_executor> ocudu::create_fapi_ctrl_executor(worker_manager& workers)
+{
+  return make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(
+      &workers.get_main_pool_executors().non_rt_medium_prio, default_task_queue_size);
 }

@@ -254,6 +254,15 @@ static bool validate_ru_sdr_appconfig(const ru_sdr_unit_config&                 
     return false;
   }
 
+  // The blocking lower PHY profile runs the lower PHY on the DU low sequential worker, which only exists in blocking
+  // mode, i.e. with the ZMQ driver. The autoderivation sets it for ZMQ, and the CLI does not accept it otherwise.
+  const bool is_blocking_profile =
+      config.expert_execution_cfg.threads.execution_profile == lower_phy_thread_profile::blocking;
+  if (is_blocking_profile != (config.device_driver == "zmq")) {
+    fmt::print("The blocking lower PHY execution profile is only valid with the ZMQ driver, which requires it.\n");
+    return false;
+  }
+
   if (discontinuous_transmission && (config.device_driver == "difi")) {
     fmt::print("Discontinuous transmission modes cannot be used with DIFI.\n");
     return false;

@@ -5,12 +5,14 @@
 
 #include "fapi_dummy_o_du_factory.h"
 #include "apps/helpers/e2/e2_metric_connector_manager.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
 #include "apps/helpers/ntn/ntn_config_update_remote_command.h"
 #include "apps/services/worker_manager/worker_manager.h"
 #include "apps/units/flexible_o_du/flexible_o_du_commands.h"
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_config.h"
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_factory.h"
 #include "fapi_dummy_o_du_impl.h"
+#include "ocudu/adt/mpmc_queue.h"
 #include "ocudu/du/du_high/du_high.h"
 #include "ocudu/e2/e2_du_metrics_connector.h"
 #include "ocudu/fapi_adaptor/phy/p5/phy_fapi_p5_sector_adaptor.h"
@@ -18,15 +20,23 @@
 #include "ocudu/fapi_adaptor/phy_dummy/phy_dummy_fapi_adaptor_factory.h"
 #include "ocudu/mac/mac_clock_controller.h"
 #include "ocudu/ntn/ntn_configuration_manager.h"
+#include "ocudu/support/executors/executor_decoration_factory.h"
+#include "ocudu/support/executors/strand_executor.h"
 
 using namespace ocudu;
 
 o_du_unit ocudu::create_fapi_dummy_o_du(const o_du_high_unit_config&  odu_high_cfg,
                                         const fapi_dummy_unit_config& fapi_dummy_cfg,
+                                        odu::du_high_executor_mapper& du_high_exec_mapper,
+                                        task_executor&                fapi_ctrl_exec,
+                                        const fapi_dummy_executors&   executors,
                                         const o_du_unit_dependencies& dependencies)
 {
   const du_high_unit_config& du_hi     = odu_high_cfg.du_high_cfg.config;
   const unsigned             nof_cells = du_hi.cells_cfg.size();
+
+  ocudu_assert(executors.clock_executor && executors.sector_executors.size() == nof_cells,
+               "Executor mappers must be created before the O-DU unit");
 
   o_du_unit odu_unit;
   odu_unit.e2_metric_connectors = std::make_unique<
@@ -39,11 +49,10 @@ o_du_unit ocudu::create_fapi_dummy_o_du(const o_du_high_unit_config&  odu_high_c
        .ul_indication_delay_slots  = fapi_dummy_cfg.ul_indication_delay_slots,
        .max_processing_delay_slots = fapi_dummy_cfg.max_processing_delay_slots},
       {.logger           = dependencies.fapi_logger,
-       .clock_executor   = dependencies.workers.get_fapi_dummy_clock_executor(),
-       .sector_executors = dependencies.workers.get_fapi_dummy_sector_executors()});
+       .clock_executor   = *executors.clock_executor,
+       .sector_executors = executors.sector_executors});
 
-  o_du_high_unit_dependencies odu_hi_unit_dependencies = {.execution_mapper =
-                                                              dependencies.workers.get_du_high_executor_mapper(),
+  o_du_high_unit_dependencies odu_hi_unit_dependencies = {.execution_mapper       = du_high_exec_mapper,
                                                           .f1c_client_handler     = dependencies.f1c_client_handler,
                                                           .f1u_teid_allocator     = dependencies.f1u_teid_allocator,
                                                           .f1u_gw                 = dependencies.f1u_gw,
@@ -51,7 +60,7 @@ o_du_unit ocudu::create_fapi_dummy_o_du(const o_du_high_unit_config&  odu_high_c
                                                           .mac_p                  = dependencies.mac_p,
                                                           .rlc_p                  = dependencies.rlc_p,
                                                           .e2_client_handler      = dependencies.e2_client_handler,
-                                                          .e2_metric_connectors   = *(odu_unit.e2_metric_connectors),
+                                                          .e2_metric_connectors   = *odu_unit.e2_metric_connectors,
                                                           .du_logger              = dependencies.du_logger,
                                                           .remote_metrics_gateway = dependencies.remote_metrics_gateway,
                                                           .sectors                = {},
@@ -65,8 +74,8 @@ o_du_unit ocudu::create_fapi_dummy_o_du(const o_du_high_unit_config&  odu_high_c
         .p7_gateway           = p7_sector_adaptor.get_p7_requests_gateway(),
         .p7_last_req_notifier = p7_sector_adaptor.get_p7_last_request_notifier(),
         .timer_mng            = dependencies.timer_ctrl.get_timer_manager(),
-        .fapi_ctrl_executor   = dependencies.workers.get_fapi_ctrl_executor(),
-        .mac_ctrl_executor    = dependencies.workers.get_du_high_executor_mapper().du_control_executor(),
+        .fapi_ctrl_executor   = fapi_ctrl_exec,
+        .mac_ctrl_executor    = du_high_exec_mapper.du_control_executor(),
         .fapi_logger          = dependencies.fapi_logger,
     };
     odu_hi_unit_dependencies.sectors.push_back(sector_dependencies);
@@ -89,4 +98,31 @@ o_du_unit ocudu::create_fapi_dummy_o_du(const o_du_high_unit_config&  odu_high_c
   announce_du_high_cells(du_hi);
 
   return odu_unit;
+}
+
+fapi_dummy_executors
+ocudu::create_fapi_dummy_executors(unsigned                           nof_cells,
+                                   worker_manager&                    workers,
+                                   executor_metrics_channel_registry* exec_metrics_channel_registry)
+{
+  fapi_dummy_executors executors;
+  executors.clock_executor = &workers.get_executor(fapi_dummy_exec_name);
+
+  const worker_manager::main_pool_executors main_pool = workers.get_main_pool_executors();
+
+  executors.sector_executors.reserve(nof_cells);
+  executors.sector_storage.reserve(nof_cells);
+  for (unsigned i_cell = 0; i_cell != nof_cells; ++i_cell) {
+    std::unique_ptr<task_executor> sector_exec =
+        make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(&main_pool.rt_hi_prio, default_task_queue_size);
+    if (exec_metrics_channel_registry != nullptr) {
+      execution_decoration_config cfg;
+      cfg.metrics.emplace(fmt::format("fapi_dummy_sector_exec#{}", i_cell), *exec_metrics_channel_registry, false);
+      sector_exec = decorate_executor(std::move(sector_exec), cfg);
+    }
+    executors.sector_executors.push_back(sector_exec.get());
+    executors.sector_storage.push_back(std::move(sector_exec));
+  }
+
+  return executors;
 }

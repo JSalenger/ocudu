@@ -17,7 +17,6 @@ namespace ocudu {
 class ru_error_notifier;
 class ru_timing_notifier;
 class ru_uplink_plane_rx_symbol_notifier;
-struct worker_manager;
 
 namespace odu {
 struct du_cell_config;
@@ -65,7 +64,6 @@ struct flexible_o_du_ru_config {
 
 /// Radio Unit dependencies of the flexible O-RAN DU.
 struct flexible_o_du_ru_dependencies {
-  worker_manager&                     workers;
   ru_uplink_plane_rx_symbol_notifier& symbol_notifier;
   ru_timing_notifier&                 timing_notifier;
   ru_error_notifier&                  error_notifier;

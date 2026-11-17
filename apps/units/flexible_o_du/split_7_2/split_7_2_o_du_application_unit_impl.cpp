@@ -5,33 +5,18 @@
 
 #include "split_7_2_o_du_application_unit_impl.h"
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_config_translators.h"
+#include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_pcap_factory.h"
 #include "apps/units/flexible_o_du/o_du_low/du_low_config_translator.h"
 #include "apps/units/flexible_o_du/split_7_2/helpers/ru_ofh_config_translator.h"
+#include "apps/units/flexible_o_du/split_7_2/helpers/ru_ofh_factories.h"
+#include "apps/units/flexible_o_du/split_helpers/du_low_cell_params.h"
 #include "split_7_2_o_du_factory.h"
 #include "split_7_2_o_du_unit_cli11_schema.h"
 #include "split_7_2_o_du_unit_config_validator.h"
 #include "split_7_2_o_du_unit_config_yaml_writer.h"
 #include "split_7_2_o_du_unit_logger_registrator.h"
-#include "ocudu/ran/bs_channel_bandwidth.h"
 
 using namespace ocudu;
-
-/// Derives the ratio between the number of UL slots and the TDD period. Returns 1 (all slots are UL) for FDD.
-static double derive_ul_ratio(const std::optional<du_high_unit_tdd_ul_dl_config>& tdd_cfg)
-{
-  if (!tdd_cfg.has_value()) {
-    return 1.0;
-  }
-
-  unsigned period_slots = tdd_cfg->pattern1.dl_ul_period_slots;
-  unsigned nof_ul_slots = tdd_cfg->pattern1.nof_ul_slots + ((tdd_cfg->pattern1.nof_ul_symbols != 0) ? 1 : 0);
-  if (tdd_cfg->pattern2.has_value()) {
-    period_slots += tdd_cfg->pattern2->dl_ul_period_slots;
-    nof_ul_slots += tdd_cfg->pattern2->nof_ul_slots + ((tdd_cfg->pattern2->nof_ul_symbols != 0) ? 1 : 0);
-  }
-
-  return static_cast<double>(nof_ul_slots) / static_cast<double>(period_slots);
-}
 
 void split_7_2_o_du_application_unit_impl::on_loggers_registration()
 {
@@ -70,7 +55,22 @@ void split_7_2_o_du_application_unit_impl::on_parsing_configuration_registration
 
 o_du_unit split_7_2_o_du_application_unit_impl::create_flexible_o_du_unit(const o_du_unit_dependencies& dependencies)
 {
-  return split_7_2_o_du_factory(unit_cfg).create_flexible_o_du(dependencies);
+  ocudu_assert(du_high_exec_mapper && fapi_ctrl_exec && du_low_exec_mapper && ofh_exec_mapper,
+               "Executor mappers must be created before the O-DU unit");
+  return split_7_2_o_du_factory(unit_cfg, *du_high_exec_mapper, *fapi_ctrl_exec, *du_low_exec_mapper, *ofh_exec_mapper)
+      .create_flexible_o_du(dependencies);
+}
+
+odu::du_high_executor_mapper& split_7_2_o_du_application_unit_impl::get_du_high_executor_mapper()
+{
+  ocudu_assert(du_high_exec_mapper, "Executor mappers must be created before accessing them");
+  return *du_high_exec_mapper;
+}
+
+du_pcap_executor_mapper& split_7_2_o_du_application_unit_impl::get_pcap_executors()
+{
+  ocudu_assert(pcap_exec_mapper, "Executor mappers must be created before accessing them");
+  return *pcap_exec_mapper;
 }
 
 std::unique_ptr<flexible_o_du_application_unit> ocudu::create_flexible_o_du_application_unit(std::string_view app_name)
@@ -85,23 +85,38 @@ void split_7_2_o_du_application_unit_impl::dump_config(YAML::Node& node) const
 
 void split_7_2_o_du_application_unit_impl::fill_worker_manager_config(worker_manager_config& config)
 {
+  const std::vector<du_low_cell_config> cell_params = generate_du_low_cell_params(unit_cfg.odu_high_cfg);
+
   // OFH always runs in non-blocking mode.
-  bool is_blocking_mode_enable = false;
-  fill_o_du_high_worker_manager_config(config, unit_cfg.odu_high_cfg, is_blocking_mode_enable);
-  std::vector<du_low_cell_config> cell_params;
-  cell_params.reserve(unit_cfg.odu_high_cfg.du_high_cfg.config.cells_cfg.size());
-  for (const auto& cell : unit_cfg.odu_high_cfg.du_high_cfg.config.cells_cfg) {
-    cell_params.push_back(du_low_cell_config{
-        .nof_dl_antennas = cell.cell.nof_antennas_dl,
-        .nof_ul_antennas = cell.cell.nof_antennas_ul,
-        .channel_bw_mhz  = bs_channel_bandwidth_to_MHz(cell.cell.channel_bw_mhz),
-        .pusch_max_nof_layers =
-            cell.cell.pusch_cfg.enable_transform_precoding
-                ? 1U
-                : std::min({cell.cell.nof_antennas_ul, pusch_constants::MAX_NOF_LAYERS, cell.cell.pusch_cfg.max_rank}),
-        .ul_ratio = derive_ul_ratio(cell.cell.tdd_ul_dl_cfg),
-    });
-  }
-  fill_du_low_worker_manager_config(config, unit_cfg.du_low_cfg, is_blocking_mode_enable, cell_params);
+  exec_params.emplace(o_du_execution_params{.is_blocking_mode = false,
+                                            .du_low_concurrency =
+                                                generate_du_low_concurrency_config(unit_cfg.du_low_cfg, cell_params)});
+
+  fill_o_du_high_worker_manager_config(config, unit_cfg.odu_high_cfg);
+  fill_du_low_worker_manager_config(config, exec_params->is_blocking_mode, cell_params);
   fill_ofh_worker_manager_config(config, unit_cfg.ru_cfg.config);
+}
+
+void split_7_2_o_du_application_unit_impl::create_executor_mappers(const executor_mapper_dependencies& dependencies)
+{
+  ocudu_assert(exec_params, "The worker manager configuration must be filled before creating the executor mappers");
+  const bool is_blocking_mode = exec_params->is_blocking_mode;
+
+  du_high_exec_mapper = create_du_high_unit_executor_mapper(unit_cfg.odu_high_cfg.du_high_cfg.config,
+                                                            !is_blocking_mode,
+                                                            dependencies.workers,
+                                                            dependencies.exec_metrics_channel_registry);
+
+  fapi_ctrl_exec = create_fapi_ctrl_executor(dependencies.workers);
+
+  du_low_exec_mapper = create_du_low_unit_executor_mapper(
+      unit_cfg.du_low_cfg,
+      generate_du_low_concurrency_config(unit_cfg.du_low_cfg, generate_du_low_cell_params(unit_cfg.odu_high_cfg)),
+      is_blocking_mode,
+      dependencies.workers,
+      dependencies.exec_metrics_channel_registry);
+
+  ofh_exec_mapper = create_ofh_executor_mapper(unit_cfg.ru_cfg.config, dependencies.workers);
+
+  pcap_exec_mapper = create_o_du_pcap_executor_mapper(unit_cfg.odu_high_cfg, dependencies.workers);
 }

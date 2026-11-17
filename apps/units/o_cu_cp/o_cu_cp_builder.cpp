@@ -18,8 +18,9 @@
 #include "o_cu_cp_unit_config.h"
 #include "o_cu_cp_unit_impl.h"
 #include "ocudu/adt/format.h"
-#include "ocudu/cu_cp/cu_cp_command_handler.h"
+#include "ocudu/cu_cp/cu_cp.h"
 #include "ocudu/cu_cp/cu_cp_executor_mapper.h"
+#include "ocudu/cu_cp/o_cu_cp.h"
 #include "ocudu/cu_cp/o_cu_cp_config.h"
 #include "ocudu/cu_cp/o_cu_cp_factory.h"
 #include "ocudu/ocudulog/ocudulog.h"
@@ -118,7 +119,9 @@ log_i_rnti_node_identifiers(gnb_id_t gnb_id, full_i_rnti_profile full_profile, s
               fmt::join(unavailable, ", "));
 }
 
-o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_cu_cp_unit_dependencies& dependencies)
+o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config&       unit_cfg,
+                                  ocucp::cu_cp_executor_mapper&    executor_mapper,
+                                  const o_cu_cp_unit_dependencies& dependencies)
 {
   ocucp::o_cu_cp_config       o_cu_cp_cfg;
   const cu_cp_unit_config&    cucp_unit_cfg = unit_cfg.cucp_cfg;
@@ -136,12 +139,11 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
   // Create N2 Client Gateways.
   std::vector<std::unique_ptr<ocucp::n2_connection_client>> n2_clients;
 
-  n2_clients.push_back(
-      ocucp::create_n2_connection_client(generate_n2_client_config(cucp_unit_cfg.amf_config.no_core,
-                                                                   cucp_unit_cfg.amf_config.amf,
-                                                                   dependencies.ngap_pcap,
-                                                                   dependencies.broker,
-                                                                   dependencies.executor_mapper.n2_rx_executor())));
+  n2_clients.push_back(ocucp::create_n2_connection_client(generate_n2_client_config(cucp_unit_cfg.amf_config.no_core,
+                                                                                    cucp_unit_cfg.amf_config.amf,
+                                                                                    dependencies.ngap_pcap,
+                                                                                    dependencies.broker,
+                                                                                    executor_mapper.n2_rx_executor())));
 
   for (const auto& amf : cucp_unit_cfg.extra_amfs) {
     n2_clients.push_back(
@@ -149,7 +151,7 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
                                                                      amf,
                                                                      dependencies.ngap_pcap,
                                                                      dependencies.broker,
-                                                                     dependencies.executor_mapper.n2_rx_executor())));
+                                                                     executor_mapper.n2_rx_executor())));
   }
 
   std::vector<ocucp::n2_connection_client*> n2_gws;
@@ -173,12 +175,12 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
     xnc_sctp_cfg.bind_port = XNAP_PORT;
     xnc_sctp_cfg.ppid      = XNAP_PPID;
 
-    xnc_clients.push_back(create_xnc_connection_gateway(
-        xnc_sctp_gateway_config{.sctp           = xnc_sctp_cfg,
-                                .broker         = dependencies.broker,
-                                .io_rx_executor = dependencies.executor_mapper.xnc_rx_executor(),
-                                .ctrl_exec      = dependencies.executor_mapper.ctrl_executor(),
-                                .pcap           = dependencies.xnap_pcap}));
+    xnc_clients.push_back(
+        create_xnc_connection_gateway(xnc_sctp_gateway_config{.sctp           = xnc_sctp_cfg,
+                                                              .broker         = dependencies.broker,
+                                                              .io_rx_executor = executor_mapper.xnc_rx_executor(),
+                                                              .ctrl_exec      = executor_mapper.ctrl_executor(),
+                                                              .pcap           = dependencies.xnap_pcap}));
   }
 
   std::vector<ocucp::xnc_connection_gateway*> xnc_gws;
@@ -189,7 +191,7 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
   ocucp::cu_cp_dependencies cu_cp_deps{.n2_gws            = std::move(n2_gws),
                                        .ng_setup_notifier = nullptr,
                                        .xnc_gws           = xnc_gws,
-                                       .cu_cp_executor    = dependencies.executor_mapper.ctrl_executor(),
+                                       .cu_cp_executor    = executor_mapper.ctrl_executor(),
                                        .timers            = dependencies.timers,
                                        .metrics_notifier =
                                            build_cu_cp_metrics_config(ocucp.metrics,

@@ -5,111 +5,76 @@
 
 #pragma once
 
-#include "pcap_executor_mapper.h"
 #include "worker_manager_config.h"
-#include "ocudu/cu_cp/cu_cp_executor_mapper.h"
-#include "ocudu/cu_up/cu_up_executor_mapper.h"
-#include "ocudu/du/du_high/du_high_executor_mapper.h"
-#include "ocudu/du/du_low/du_low_executor_mapper.h"
-#include "ocudu/ru/dummy/ru_dummy_executor_mapper.h"
-#include "ocudu/ru/ofh/ru_ofh_executor_mapper.h"
-#include "ocudu/ru/sdr/ru_sdr_executor_mapper.h"
-#include "ocudu/support/executors/task_execution_manager.h"
-#include "ocudu/support/executors/task_executor.h"
 
 namespace ocudu {
 
-/// Mapper of PCAP executors for the APP.
-class gnb_pcap_executor_mapper : public du_pcap_executor_mapper,
-                                 public cu_cp_pcap_executor_mapper,
-                                 public cu_up_pcap_executor_mapper
-{
-public:
-  virtual ~gnb_pcap_executor_mapper() = default;
+/// Host CPU resources available to the application.
+struct host_resources {
+  unsigned                  nof_available_cpus;
+  unsigned                  nof_spare_cpus;
+  os_sched_affinity_bitmask main_pool_mask;
 };
 
-/// Manages the workers of the app.
-struct worker_manager {
-  worker_manager(const worker_manager_config& config);
+/// Manages the workers of the application.
+class worker_manager
+{
+public:
+  explicit worker_manager(const worker_manager_config& config);
   ~worker_manager();
 
+  /// Stops the worker manager.
   void stop();
 
-  task_executor* split6_exec      = nullptr;
-  task_executor* split6_crtl_exec = nullptr;
-
-  odu::du_high_executor_mapper& get_du_high_executor_mapper()
-  {
-    ocudu_assert(du_high_exec_mapper, "DU High execution mapper is not available.");
-    return *du_high_exec_mapper;
-  }
-
-  ocucp::cu_cp_executor_mapper& get_cu_cp_executor_mapper()
-  {
-    ocudu_assert(cu_cp_exec_mapper, "CU-CP execution mapper is not available.");
-    return *cu_cp_exec_mapper;
-  }
-
-  ocuup::cu_up_executor_mapper& get_cu_up_executor_mapper()
-  {
-    ocudu_assert(cu_up_exec_mapper, "CU-UP execution mapper is not available.");
-    return *cu_up_exec_mapper;
-  }
-
-  odu::du_low_executor_mapper& get_du_low_executor_mapper()
-  {
-    ocudu_assert(du_low_exec_mapper, "DU Low execution mapper is not available.");
-    return *du_low_exec_mapper;
-  }
-
-  ru_dummy_executor_mapper& get_dummy_ru_executor_mapper()
-  {
-    ocudu_assert(dummy_exec_mapper, "Dummy RU execution mapper is not available.");
-    return *dummy_exec_mapper;
-  }
-
-  ru_sdr_executor_mapper& get_sdr_ru_executor_mapper()
-  {
-    ocudu_assert(sdr_exec_mapper, "SDR RU execution mapper is not available.");
-    return *sdr_exec_mapper;
-  }
-
-  ru_ofh_executor_mapper& get_ofh_ru_executor_mapper()
-  {
-    ocudu_assert(ofh_exec_mapper, "OFH RU execution mapper is not available.");
-    return *ofh_exec_mapper;
-  }
-
-  du_pcap_executor_mapper&    get_du_pcap_executors() { return *pcap_exec_mapper; }
-  cu_cp_pcap_executor_mapper& get_cu_cp_pcap_executors() { return *pcap_exec_mapper; }
-  cu_up_pcap_executor_mapper& get_cu_up_pcap_executors() { return *pcap_exec_mapper; }
-
-  /// Returns the executor that runs the FAPI dummy clock loop.
-  task_executor& get_fapi_dummy_clock_executor() const
-  {
-    ocudu_assert(fapi_dummy_clock_exec != nullptr, "FAPI dummy clock executor is not available.");
-    return *fapi_dummy_clock_exec;
-  }
-
-  /// Returns the sequential executor of each FAPI dummy sector, indexed by sector.
-  const std::vector<task_executor*>& get_fapi_dummy_sector_executors() const { return fapi_dummy_sector_execs; }
-
+  /// Returns the command line executor.
   task_executor& get_cmd_line_executor() const { return *non_rt_medium_prio_exec; }
+
+  /// Returns the timer source executor.
   task_executor& get_timer_source_executor() const { return *timer_source_exec; }
+
+  /// Returns the metrics executor.
   task_executor& get_metrics_executor() const { return *metrics_exec; }
-  task_executor& get_fapi_ctrl_executor() const
-  {
-    ocudu_assert(fapi_ctrl_exec != nullptr, "FAPI control executor is not available.");
-    return *fapi_ctrl_exec;
-  }
+
+  /// Returns the trace executor.
   task_executor& get_trace_executor() const { return *non_rt_low_prio_exec; }
 
-private:
-  ocudulog::basic_logger& app_logger;
+  /// Executors of the main worker pool, by priority.
+  struct main_pool_executors {
+    task_executor& rt_hi_prio;
+    task_executor& non_rt_hi_prio;
+    task_executor& non_rt_medium_prio;
+    task_executor& non_rt_low_prio;
+    /// Number of workers of the main pool.
+    unsigned nof_workers;
+  };
 
-  /// Total number of workers for the general task worker pool. Necessary for providing maximum concurrency level to
-  /// the physical layer.
-  unsigned nof_workers_general_pool = 0;
+  /// Returns the executors of the main worker pool.
+  main_pool_executors get_main_pool_executors() const
+  {
+    return main_pool_executors{.rt_hi_prio         = *rt_hi_prio_exec,
+                               .non_rt_hi_prio     = *non_rt_hi_prio_exec,
+                               .non_rt_medium_prio = *non_rt_medium_prio_exec,
+                               .non_rt_low_prio    = *non_rt_low_prio_exec,
+                               .nof_workers        = nof_workers_general_pool};
+  }
+
+  /// Returns the executor of the dedicated worker with the given queue name.
+  task_executor& get_executor(const std::string& queue_name) const;
+
+private:
+  /// Creates the main worker pool.
+  void create_main_worker_pool(const worker_manager_config& worker_cfg);
+
+  /// Creates the support strands.
+  void create_support_strands();
+
+  /// Creates a dedicated worker for each of the given worker requirements.
+  void create_dedicated_workers(span<const execution_config_helper::single_worker> workers);
+
+  /// Derives the host CPU resources available to the main worker pool.
+  static host_resources discover_host_resources(const os_sched_affinity_config& config);
+
+  ocudulog::basic_logger& app_logger;
 
   /// Instantiated raw executors.
   task_executor* non_rt_low_prio_exec    = nullptr;
@@ -117,106 +82,30 @@ private:
   task_executor* non_rt_hi_prio_exec     = nullptr;
   task_executor* rt_hi_prio_exec         = nullptr;
 
-  std::unique_ptr<odu::du_high_executor_mapper> du_high_exec_mapper;
-  std::unique_ptr<odu::du_low_executor_mapper>  du_low_exec_mapper;
-  std::unique_ptr<ocucp::cu_cp_executor_mapper> cu_cp_exec_mapper;
-  std::unique_ptr<ocuup::cu_up_executor_mapper> cu_up_exec_mapper;
-
   /// Serialized Executor used for metrics.
   task_executor* metrics_exec = nullptr;
 
   /// Serialized Executor used for timer ticking.
   task_executor* timer_source_exec = nullptr;
 
-  /// Serialized executor used for the FAPI control procedures.
-  task_executor* fapi_ctrl_exec = nullptr;
-
-  std::unique_ptr<gnb_pcap_executor_mapper> pcap_exec_mapper;
-
-  /// Dummy RU executor mapper.
-  std::unique_ptr<ru_dummy_executor_mapper> dummy_exec_mapper;
-
-  /// FAPI dummy clock executor.
-  task_executor* fapi_dummy_clock_exec = nullptr;
-
-  /// FAPI dummy sector executors, indexed by sector.
-  std::vector<task_executor*> fapi_dummy_sector_execs;
-
-  /// SDR RU executor mapper.
-  std::unique_ptr<ru_sdr_executor_mapper> sdr_exec_mapper;
-
-  /// Open Fronthaul RU executor mapper.
-  std::unique_ptr<ru_ofh_executor_mapper> ofh_exec_mapper;
-
   /// Manager of execution contexts and respective executors instantiated by the application.
   task_execution_manager exec_mng;
-
-  /// Executor metrics channel registry.
-  executor_metrics_channel_registry* exec_metrics_channel_registry = nullptr;
 
   /// Collection of task executor decorators.
   std::vector<std::unique_ptr<task_executor>> executor_decorators_exec;
 
-  os_sched_affinity_manager              main_pool_affinity_mng;
-  os_sched_affinity_bitmask              ru_timing_mask;
-  std::vector<os_sched_affinity_bitmask> ru_txrx_affinity_masks;
+  /// Host discovered resources.
+  host_resources host_discovered_resources;
 
-  /// CPU affinity bitmask manager per cell.
-  std::vector<os_sched_affinity_manager> affinity_mng;
+  /// Affinity manager of the main pool workers, which applies the main pool pinning policy.
+  os_sched_affinity_manager main_pool_affinity_mng;
+
+  /// Total number of workers for the general task worker pool. Necessary for providing maximum concurrency level to
+  /// the physical layer.
+  unsigned nof_workers_general_pool = 0;
 
   /// State of worker_manager.
   bool running = true;
-
-  void create_main_worker_pool(const worker_manager_config& worker_cfg);
-
-  /// Helper method to create workers with non zero priority.
-  void create_prio_worker(const std::string&                       name,
-                          const std::string&                       exec_name,
-                          unsigned                                 queue_size,
-                          concurrent_queue_policy                  queue_policy,
-                          std::optional<std::chrono::microseconds> sleep_time,
-                          const os_sched_affinity_bitmask&         mask,
-                          os_thread_realtime_priority              prio = os_thread_realtime_priority::no_realtime());
-
-  /// Helper method to create worker pool.
-  void create_worker_pool(const std::string&                    name,
-                          unsigned                              nof_workers,
-                          const std::string&                    exec_name,
-                          unsigned                              queue_size,
-                          os_thread_realtime_priority           prio      = os_thread_realtime_priority::no_realtime(),
-                          span<const os_sched_affinity_bitmask> cpu_masks = {},
-                          concurrent_queue_policy               queue_policy = concurrent_queue_policy::locking_mpmc);
-
-  void create_support_strands(const worker_manager_config& config);
-
-  void add_pcap_strands(const worker_manager_config::pcap_config& config);
-
-  /// Helper method that creates the CU-CP executors.
-  void create_cu_cp_executors(const worker_manager_config::cu_cp_config& config, timer_manager& timers);
-
-  /// Helper method that creates the CU-UP executors.
-  void create_cu_up_executors(const worker_manager_config::cu_up_config& config, timer_manager& timers);
-
-  /// Helper method that creates the DU-high executors.
-  void create_du_high_executors(const worker_manager_config::du_high_config& config);
-
-  /// Helper method that creates the low Distributed Unit executors.
-  void create_du_low_executors(const worker_manager_config::du_low_config& du_low);
-
-  /// Helper method that creates the Radio Unit dummy executors.
-  void create_ru_dummy_executors();
-
-  /// Helper method that creates the FAPI dummy executors.
-  void create_fapi_dummy_executors(const worker_manager_config::fapi_dummy_config& config);
-
-  /// Helper method that creates the lower PHY executors.
-  void create_lower_phy_executors(const worker_manager_config::ru_sdr_config& config);
-
-  /// Helper method that creates the Open Fronthaul executors.
-  void create_ofh_executors(const worker_manager_config::ru_ofh_config& config);
-
-  /// Helper method that creates the split 6 executors.
-  void create_split6_executors();
 };
 
 } // namespace ocudu

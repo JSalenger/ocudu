@@ -7,7 +7,6 @@
 set(SOURCES
         du_low_appconfig_cli11_schema.cpp
         du_low_appconfig_validators.cpp
-        du_low_appconfig_translators.cpp
         du_low_appconfig_yaml_writer.cpp)
 
 

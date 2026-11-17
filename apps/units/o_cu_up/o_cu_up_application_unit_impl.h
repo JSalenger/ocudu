@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "apps/helpers/pcap/pcap_executor_mapper.h"
 #include "apps/units/o_cu_up/o_cu_up_application_unit.h"
 #include "apps/units/o_cu_up/o_cu_up_unit_config.h"
 
@@ -39,13 +40,26 @@ public:
   const o_cu_up_unit_config& get_o_cu_up_unit_config() const override { return unit_cfg; }
 
   // See interface for documentation.
+  ocuup::cu_up_executor_mapper& get_executor_mapper() override;
+
+  // See interface for documentation.
+  cu_up_pcap_executor_mapper& get_pcap_executors() override;
+
+  // See interface for documentation.
   void dump_config(YAML::Node& node) const override;
 
   // See interface for documentation.
   void fill_worker_manager_config(worker_manager_config& config) override;
 
+  // See interface for documentation.
+  void create_executor_mappers(const executor_mapper_dependencies& dependencies) override;
+
 private:
   o_cu_up_unit_config unit_cfg;
+  /// CU-UP executor mapper.
+  std::unique_ptr<ocuup::cu_up_executor_mapper> exec_mapper;
+  /// PCAP executor mapper.
+  std::unique_ptr<pcap_executor_mapper_impl> pcap_exec_mapper;
 };
 
 } // namespace ocudu

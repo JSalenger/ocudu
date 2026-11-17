@@ -14,13 +14,16 @@
 namespace ocudu {
 
 namespace fapi {
-class p5_requests_gateway;
-class p7_last_request_notifier;
-class p7_requests_gateway;
 struct cell_configuration;
 } // namespace fapi
 
-struct worker_manager;
+namespace odu {
+class du_low_executor_mapper;
+} // namespace odu
+
+class ru_ofh_executor_mapper;
+class ru_sdr_executor_mapper;
+class worker_manager;
 
 /// Split 6 flexible O-DU low session factory.
 class split6_flexible_o_du_low_session_factory
@@ -69,7 +72,13 @@ class split6_flexible_o_du_low_session_factory
   timer_manager&                                                    timers;
   split6_flexible_o_du_low_metrics_notifier*                        notifier;
   std::unique_ptr<fapi_adaptor::mac_fapi_p7_sector_adaptor_factory> p7_requests_adaptor_factory;
-  start_time_calculator                                             start_time_calc;
+  /// DU low executor mapper.
+  odu::du_low_executor_mapper& du_low_exec_mapper;
+  /// Open Fronthaul RU executor mapper, or nullptr if the Radio Unit is not Open Fronthaul.
+  ru_ofh_executor_mapper* ofh_exec_mapper;
+  /// SDR RU executor mapper, or nullptr if the Radio Unit is not SDR.
+  ru_sdr_executor_mapper* sdr_exec_mapper;
+  start_time_calculator   start_time_calc;
 
 public:
   split6_flexible_o_du_low_session_factory(
@@ -77,12 +86,18 @@ public:
       worker_manager&                                                   workers_,
       timer_manager&                                                    timers_,
       split6_flexible_o_du_low_metrics_notifier*                        notifier_,
-      std::unique_ptr<fapi_adaptor::mac_fapi_p7_sector_adaptor_factory> p7_requests_adaptor_factory_) :
+      std::unique_ptr<fapi_adaptor::mac_fapi_p7_sector_adaptor_factory> p7_requests_adaptor_factory_,
+      odu::du_low_executor_mapper&                                      du_low_exec_mapper_,
+      ru_ofh_executor_mapper*                                           ofh_exec_mapper_,
+      ru_sdr_executor_mapper*                                           sdr_exec_mapper_) :
     unit_config(std::move(unit_config_)),
     workers(workers_),
     timers(timers_),
     notifier(notifier_),
     p7_requests_adaptor_factory(std::move(p7_requests_adaptor_factory_)),
+    du_low_exec_mapper(du_low_exec_mapper_),
+    ofh_exec_mapper(ofh_exec_mapper_),
+    sdr_exec_mapper(sdr_exec_mapper_),
     start_time_calc(std::chrono::milliseconds{unit_config.start_time_jitter_ms}, ocudulog::fetch_basic_logger("APP"))
   {
     report_error_if_not(p7_requests_adaptor_factory, "Invalid FAPI P7 messages adaptor factory");

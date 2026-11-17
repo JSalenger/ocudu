@@ -7,10 +7,11 @@
 
 namespace ocudu {
 
-struct du_appconfig;
-struct worker_manager_config;
+struct expert_execution_appconfig;
+struct worker_manager_main_pool_config;
 
-/// Fills the DU worker manager parameters of the given worker manager configuration.
-void fill_du_worker_manager_config(worker_manager_config& config, const du_appconfig& unit_cfg);
+/// Fills the given main pool configuration from the expert execution configuration of the application.
+void fill_worker_manager_main_pool_config(worker_manager_main_pool_config&  config,
+                                          const expert_execution_appconfig& exec_cfg);
 
 } // namespace ocudu

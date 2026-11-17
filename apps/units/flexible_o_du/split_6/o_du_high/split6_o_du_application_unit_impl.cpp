@@ -4,10 +4,10 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "split6_o_du_application_unit_impl.h"
-#include "apps/helpers/e2/e2_metric_connector_manager.h"
 #include "apps/units/flexible_o_du/o_du_high/du_high/du_high_config_translators.h"
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_config_translators.h"
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_config_yaml_writer.h"
+#include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_pcap_factory.h"
 #include "apps/units/flexible_o_du/split_6/o_du_high/split6_o_du_low_fapi_adaptor_configuration.h"
 #include "split6_o_du_factory.h"
 #include "split6_o_du_unit_cli11_schema.h"
@@ -84,7 +84,9 @@ o_du_unit split6_o_du_application_unit_impl::create_flexible_o_du_unit(const o_d
   // Create the adaptors.
   auto fapi_ctrl = plugin->create_fapi_adaptor(fapi_cfg, dependencies);
   report_error_if_not(fapi_ctrl, "Could not create PHY-FAPI adaptor");
-  auto du_impl = create_o_du_split6(unit_cfg, dependencies, std::move(fapi_ctrl));
+  ocudu_assert(du_high_exec_mapper && fapi_ctrl_exec, "Executor mappers must be created before the O-DU unit");
+  auto du_impl =
+      create_o_du_split6(unit_cfg, *du_high_exec_mapper, *fapi_ctrl_exec, dependencies, std::move(fapi_ctrl));
   report_error_if_not(du_impl.unit, "Could not create split 6 DU");
 
   return du_impl;
@@ -97,10 +99,31 @@ void split6_o_du_application_unit_impl::dump_config(YAML::Node& node) const
 
 void split6_o_du_application_unit_impl::fill_worker_manager_config(worker_manager_config& config)
 {
-  // Split 6 always runs in non blocking mode.
-  bool is_blocking_mode_enable = false;
-  fill_o_du_high_worker_manager_config(config, unit_cfg.odu_high_cfg, is_blocking_mode_enable);
+  fill_o_du_high_worker_manager_config(config, unit_cfg.odu_high_cfg);
   plugin->fill_worker_manager_config(config);
+}
+
+void split6_o_du_application_unit_impl::create_executor_mappers(const executor_mapper_dependencies& dependencies)
+{
+  // Split 6 always runs in non-blocking mode.
+  du_high_exec_mapper = create_du_high_unit_executor_mapper(
+      unit_cfg.odu_high_cfg.du_high_cfg.config, true, dependencies.workers, dependencies.exec_metrics_channel_registry);
+
+  fapi_ctrl_exec = create_fapi_ctrl_executor(dependencies.workers);
+
+  pcap_exec_mapper = create_o_du_pcap_executor_mapper(unit_cfg.odu_high_cfg, dependencies.workers);
+}
+
+odu::du_high_executor_mapper& split6_o_du_application_unit_impl::get_du_high_executor_mapper()
+{
+  ocudu_assert(du_high_exec_mapper, "Executor mappers must be created before accessing them");
+  return *du_high_exec_mapper;
+}
+
+du_pcap_executor_mapper& split6_o_du_application_unit_impl::get_pcap_executors()
+{
+  ocudu_assert(pcap_exec_mapper, "Executor mappers must be created before accessing them");
+  return *pcap_exec_mapper;
 }
 
 std::unique_ptr<flexible_o_du_application_unit> ocudu::create_flexible_o_du_application_unit(std::string_view app_name)

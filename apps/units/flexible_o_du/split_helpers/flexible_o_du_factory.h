@@ -11,15 +11,36 @@
 
 namespace ocudu {
 
+namespace odu {
+class du_high_executor_mapper;
+class du_low_executor_mapper;
+} // namespace odu
+
 class flexible_o_du_metrics_notifier;
+class task_executor;
 
 /// Flexible O-RAN DU factory interface.
 class flexible_o_du_factory
 {
   const flexible_o_du_unit_config config;
+  /// DU high executor mapper.
+  odu::du_high_executor_mapper& du_high_exec_mapper;
+  /// Executor of the FAPI control procedures.
+  task_executor& fapi_ctrl_exec;
+  /// DU low executor mapper.
+  odu::du_low_executor_mapper& du_low_exec_mapper;
 
 public:
-  explicit flexible_o_du_factory(const flexible_o_du_unit_config& config_) : config(config_) {}
+  flexible_o_du_factory(const flexible_o_du_unit_config& config_,
+                        odu::du_high_executor_mapper&    du_high_exec_mapper_,
+                        task_executor&                   fapi_ctrl_exec_,
+                        odu::du_low_executor_mapper&     du_low_exec_mapper_) :
+    config(config_),
+    du_high_exec_mapper(du_high_exec_mapper_),
+    fapi_ctrl_exec(fapi_ctrl_exec_),
+    du_low_exec_mapper(du_low_exec_mapper_)
+  {
+  }
   virtual ~flexible_o_du_factory() = default;
 
   /// Creates a flexible O-RAN DU using the given dependencies and configuration.

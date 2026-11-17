@@ -16,12 +16,12 @@
 #include "apps/services/worker_manager/worker_manager.h"
 #include "apps/units/application_unit.h"
 #include "apps/units/flexible_o_du/split_6/o_du_low/split6_o_du_low_application_unit_impl.h"
+#include "apps/units/worker_manager_config_builder.h"
+#include "apps/units/worker_manager_executor_mapper_builder.h"
 #include "du_low_appconfig.h"
 #include "du_low_appconfig_cli11_schema.h"
-#include "du_low_appconfig_translators.h"
 #include "du_low_appconfig_validators.h"
 #include "du_low_appconfig_yaml_writer.h"
-#include "ocudu/adt/format.h"
 #include "ocudu/adt/scope_exit.h"
 #include "ocudu/support/backtrace.h"
 #include "ocudu/support/config_parsers.h"
@@ -239,14 +239,17 @@ int main(int argc, char** argv)
   app_services::executor_metrics_service_and_metrics exec_metrics_service =
       build_executor_metrics_service(app_metrics, app_timers, du_low_cfg.metrics_cfg.executors_metrics_cfg, nullptr);
 
-  // Instantiate worker manager.
-  worker_manager_config worker_manager_cfg;
-  fill_du_low_worker_manager_config(worker_manager_cfg, du_low_cfg);
-  o_du_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  worker_manager_cfg.app_timers                    = &app_timers;
-  worker_manager_cfg.exec_metrics_channel_registry = exec_metrics_service.channel_registry;
+  auto units = std::array<std::reference_wrapper<application_unit>, 1>{*o_du_app_unit};
 
-  worker_manager workers{worker_manager_cfg};
+  // Instantiate worker manager.
+  worker_manager workers{build_worker_manager_config(du_low_cfg.expert_execution_cfg, &app_timers, units)};
+
+  // Create the executor mappers of the units on top of the created workers.
+  build_executor_mappers(
+      executor_mapper_dependencies{.workers                       = workers,
+                                   .timers                        = app_timers,
+                                   .exec_metrics_channel_registry = exec_metrics_service.channel_registry},
+      units);
 
   // Create IO broker.
   io_broker_config           io_broker_cfg(os_thread_realtime_priority::min() + 5,

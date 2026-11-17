@@ -38,6 +38,9 @@ public:
   create_fapi_p7_sector_adaptor_factory(task_executor& executor, task_executor& control_executor) override;
 
   // See interface for documentation.
+  bool uses_dedicated_worker() const override { return false; }
+
+  // See interface for documentation.
   void fill_worker_manager_config(worker_manager_config& config) override {}
 };
 

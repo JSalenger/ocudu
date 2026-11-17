@@ -9,28 +9,11 @@
 #include "apps/units/flexible_o_du/o_du_low/du_low_config_translator.h"
 #include "apps/units/flexible_o_du/split_7_2/helpers/ru_ofh_config_translator.h"
 #include "apps/units/flexible_o_du/split_8/helpers/ru_sdr_config_translator.h"
+#include "apps/units/flexible_o_du/split_helpers/du_low_cell_params.h"
+#include "apps/units/flexible_o_du/split_helpers/fapi_dummy/fapi_dummy_o_du_factory.h"
 #include "dynamic_o_du_unit_config.h"
-#include "ocudu/adt/format.h"
-#include "ocudu/ran/bs_channel_bandwidth.h"
 
 using namespace ocudu;
-
-/// Derives the ratio between the number of UL slots and the TDD period. Returns 1 (all slots are UL) for FDD.
-static double derive_ul_ratio(const std::optional<du_high_unit_tdd_ul_dl_config>& tdd_cfg)
-{
-  if (!tdd_cfg.has_value()) {
-    return 1.0;
-  }
-
-  unsigned period_slots = tdd_cfg->pattern1.dl_ul_period_slots;
-  unsigned nof_ul_slots = tdd_cfg->pattern1.nof_ul_slots + ((tdd_cfg->pattern1.nof_ul_symbols != 0) ? 1 : 0);
-  if (tdd_cfg->pattern2.has_value()) {
-    period_slots += tdd_cfg->pattern2->dl_ul_period_slots;
-    nof_ul_slots += tdd_cfg->pattern2->nof_ul_slots + ((tdd_cfg->pattern2->nof_ul_symbols != 0) ? 1 : 0);
-  }
-
-  return static_cast<double>(nof_ul_slots) / static_cast<double>(period_slots);
-}
 
 ru_dummy_configuration ocudu::generate_ru_dummy_config(const ru_dummy_unit_config&                      ru_cfg,
                                                        span<const flexible_o_du_ru_config::cell_config> du_cells,
@@ -53,69 +36,66 @@ ru_dummy_configuration ocudu::generate_ru_dummy_config(const ru_dummy_unit_confi
 
 static void fill_dummy_worker_manager_config(worker_manager_config& config, const ru_dummy_unit_config& ru_cfg)
 {
-  config.ru_dummy_cfg.emplace();
+  // The dummy RU is unique per application, so it uses the affinity of the first cell.
+  os_sched_affinity_manager first_cell_affinity_mng({ru_cfg.cell_affinities.front().ru_cpu_cfg});
 
-  ocudu_assert(config.config_affinities.size() == ru_cfg.cell_affinities.size(), "Invalid number of cell affinities");
-
-  for (unsigned i = 0, e = ru_cfg.cell_affinities.size(); i != e; ++i) {
-    config.config_affinities[i].push_back(ru_cfg.cell_affinities[i].ru_cpu_cfg);
-  }
+  config.requirements.dedicated_worker_requirements.push_back(
+      {.name            = "ru_dummy",
+       .queue           = {ru_dummy_exec_name, concurrent_queue_policy::locking_mpsc, 4},
+       .wait_sleep_time = std::nullopt,
+       .prio            = os_thread_realtime_priority::max(),
+       .mask            = first_cell_affinity_mng.calcute_affinity_mask(sched_affinity_mask_types::ru)});
 }
 
 static void fill_fapi_dummy_worker_manager_config(worker_manager_config&        config,
                                                   const o_du_high_unit_config&  odu_high_cfg,
                                                   const fapi_dummy_unit_config& fapi_dummy_cfg)
 {
-  // The free running clock waits for the MAC to complete each slot, so the MAC slot handling does not need to block the
-  // sector executors, which share the worker pool with the MAC.
-  bool is_blocking_mode_enable = false;
-  fill_o_du_high_worker_manager_config(config, odu_high_cfg, is_blocking_mode_enable);
+  fill_o_du_high_worker_manager_config(config, odu_high_cfg);
 
-  const unsigned nof_cells = odu_high_cfg.du_high_cfg.config.cells_cfg.size();
-  config.fapi_dummy_cfg.emplace(worker_manager_config::fapi_dummy_config{.nof_cells = nof_cells});
+  // The clock loop occupies its worker until the FAPI dummy is destroyed.
+  os_sched_affinity_manager clock_affinity_mng({fapi_dummy_cfg.clock_cpu_cfg});
 
-  ocudu_assert(config.config_affinities.size() == nof_cells, "Invalid number of cell affinities");
-  for (auto& cell_affinities : config.config_affinities) {
-    cell_affinities.push_back(fapi_dummy_cfg.clock_cpu_cfg);
-  }
+  config.requirements.dedicated_worker_requirements.push_back(
+      {.name            = "fapi_dummy",
+       .queue           = {fapi_dummy_exec_name, concurrent_queue_policy::locking_mpsc, 4},
+       .wait_sleep_time = std::nullopt,
+       .prio            = os_thread_realtime_priority::max(),
+       .mask            = clock_affinity_mng.calcute_affinity_mask(sched_affinity_mask_types::ru)});
 }
 
-void ocudu::fill_dynamic_du_worker_manager_config(worker_manager_config&          config,
-                                                  const dynamic_o_du_unit_config& unit_cfg)
+o_du_execution_params ocudu::fill_dynamic_du_worker_manager_config(worker_manager_config&          config,
+                                                                   const dynamic_o_du_unit_config& unit_cfg)
 {
   if (const auto* fapi_dummy_cfg = std::get_if<fapi_dummy_unit_config>(&unit_cfg.odu_low_cfg)) {
     fill_fapi_dummy_worker_manager_config(config, unit_cfg.odu_high_cfg, *fapi_dummy_cfg);
-    return;
+    return o_du_execution_params{.is_blocking_mode = false};
   }
 
   const dynamic_o_du_low& odu_low                 = std::get<dynamic_o_du_low>(unit_cfg.odu_low_cfg);
   bool                    is_blocking_mode_enable = false;
-  if (std::holds_alternative<ru_sdr_unit_config>(odu_low.ru_cfg)) {
-    const auto& driver      = std::get<ru_sdr_unit_config>(odu_low.ru_cfg).device_driver;
-    is_blocking_mode_enable = (driver == "zmq");
-  }
-  fill_o_du_high_worker_manager_config(config, unit_cfg.odu_high_cfg, is_blocking_mode_enable);
-  std::vector<du_low_cell_config> cell_params;
-  cell_params.reserve(unit_cfg.odu_high_cfg.du_high_cfg.config.cells_cfg.size());
-  for (const auto& cell : unit_cfg.odu_high_cfg.du_high_cfg.config.cells_cfg) {
-    cell_params.push_back(du_low_cell_config{
-        .nof_dl_antennas = cell.cell.nof_antennas_dl,
-        .nof_ul_antennas = cell.cell.nof_antennas_ul,
-        .channel_bw_mhz  = bs_channel_bandwidth_to_MHz(cell.cell.channel_bw_mhz),
-        .pusch_max_nof_layers =
-            cell.cell.pusch_cfg.enable_transform_precoding
-                ? 1U
-                : std::min({cell.cell.nof_antennas_ul, pusch_constants::MAX_NOF_LAYERS, cell.cell.pusch_cfg.max_rank}),
-        .ul_ratio = derive_ul_ratio(cell.cell.tdd_ul_dl_cfg),
-    });
-  }
-  fill_du_low_worker_manager_config(config, odu_low.du_low_cfg, is_blocking_mode_enable, cell_params);
-
   if (const auto* ru_sdr = std::get_if<ru_sdr_unit_config>(&odu_low.ru_cfg)) {
+    is_blocking_mode_enable = (ru_sdr->device_driver == "zmq");
+  }
+
+  const auto*                           ru_sdr      = std::get_if<ru_sdr_unit_config>(&odu_low.ru_cfg);
+  const std::vector<du_low_cell_config> cell_params = generate_du_low_cell_params(unit_cfg.odu_high_cfg);
+
+  const o_du_execution_params params{.is_blocking_mode = (ru_sdr != nullptr) && is_blocking_mode_enable,
+                                     .du_low_concurrency =
+                                         generate_du_low_concurrency_config(odu_low.du_low_cfg, cell_params)};
+
+  fill_o_du_high_worker_manager_config(config, unit_cfg.odu_high_cfg);
+  fill_du_low_worker_manager_config(
+      config, params.is_blocking_mode, generate_du_low_cell_params(unit_cfg.odu_high_cfg));
+
+  if (ru_sdr) {
     fill_sdr_worker_manager_config(config, *ru_sdr);
   } else if (const auto* ru_ofh = std::get_if<ru_ofh_unit_parsed_config>(&odu_low.ru_cfg)) {
     fill_ofh_worker_manager_config(config, ru_ofh->config);
   } else if (const auto* ru_dummy = std::get_if<ru_dummy_unit_config>(&odu_low.ru_cfg)) {
     fill_dummy_worker_manager_config(config, *ru_dummy);
   }
+
+  return params;
 }

@@ -7,7 +7,6 @@ set(SOURCES
         adapters/f1c_test_mode_adapter.cpp
         du_appconfig_cli11_schema.cpp
         du_appconfig_validators.cpp
-        du_appconfig_translators.cpp
         du_appconfig_yaml_writer.cpp)
 
 

@@ -10,13 +10,21 @@
 
 namespace ocudu {
 
+class ru_sdr_executor_mapper;
+
 /// Split 8 O-RAN DU factory.
 class split8_du_factory : public flexible_o_du_factory
 {
   const split_8_o_du_unit_config& unit_config;
+  /// SDR RU executor mapper.
+  ru_sdr_executor_mapper& sdr_exec_mapper;
 
 public:
-  explicit split8_du_factory(const split_8_o_du_unit_config& config_);
+  split8_du_factory(const split_8_o_du_unit_config& config_,
+                    odu::du_high_executor_mapper&   du_high_exec_mapper_,
+                    task_executor&                  fapi_ctrl_exec_,
+                    odu::du_low_executor_mapper&    du_low_exec_mapper_,
+                    ru_sdr_executor_mapper&         sdr_exec_mapper_);
 
 private:
   std::unique_ptr<radio_unit> create_radio_unit(const flexible_o_du_ru_config&       ru_config,

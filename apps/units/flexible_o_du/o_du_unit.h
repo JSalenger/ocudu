@@ -32,7 +32,7 @@ class e2_du_metrics_interface;
 class mac_pcap;
 class rlc_pcap;
 class timer_manager;
-struct worker_manager;
+class worker_manager;
 class mac_clock_controller;
 
 /// O-DU unit.

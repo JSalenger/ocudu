@@ -11,10 +11,17 @@
 
 namespace ocudu {
 
+namespace odu {
+class du_high_executor_mapper;
+} // namespace odu
+
+class task_executor;
 struct split6_o_du_unit_config;
 
 /// Helper function to build the O-RAN DU Split 6 with the given arguments.
 o_du_unit create_o_du_split6(const split6_o_du_unit_config&                  du_unit_cfg,
+                             odu::du_high_executor_mapper&                   du_high_exec_mapper,
+                             task_executor&                                  fapi_ctrl_exec,
                              const o_du_unit_dependencies&                   du_dependencies,
                              std::unique_ptr<fapi_adaptor::phy_fapi_adaptor> fapi_adaptor);
 
