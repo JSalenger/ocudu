@@ -860,6 +860,13 @@ static check_outcome check_srs_config(const du_cell_config& cell_cfg)
              srs_cfg.max_nof_symbols,
              max_nof_pucch_symbols);
 
+  // The aperiodic SRS resources only use the UL symbols of the special slot, so a resource that is longer than them
+  // does not fit, and the cell is left without SRS resources.
+  CHECK_TRUE(srs_cfg.srs_type_enabled != srs_type::aperiodic or
+                 not make_cell_srs_rrm_config(cell_cfg.ran).value().res.empty(),
+             "The aperiodic SRS resources of {} symbols do not fit in the UL symbols of the special slot",
+             static_cast<unsigned>(srs_cfg.nof_symbols));
+
   if (not srs_cfg.c_srs.has_value()) {
     return {};
   }
