@@ -43,14 +43,28 @@ TEST(fapi_power_unit_test, dBm_adds_both_conversion_factors)
   EXPECT_FLOAT_EQ(test_power_dB + test_db_to_dbfs + test_dbfs_to_dbm, power.to_dBm());
 }
 
-TEST(fapi_power_unit_test, arithmetic_operators_apply_to_the_normalized_value)
+TEST(fapi_power_unit_test, powers_with_the_same_value_and_factors_are_equal)
 {
-  static constexpr float other_power_dB = -1.75F;
-  fapi_power_unit        power          = make_power(test_power_dB);
-  fapi_power_unit        other          = make_power(other_power_dB);
+  fapi_power_unit power = make_power(test_power_dB);
+  fapi_power_unit other = make_power(test_power_dB);
 
-  EXPECT_FLOAT_EQ(test_power_dB + other_power_dB, (power + other).value());
-  EXPECT_FLOAT_EQ(test_power_dB - other_power_dB, (power - other).value());
-  EXPECT_FLOAT_EQ(test_power_dB * 2, (power * 2).value());
-  EXPECT_FLOAT_EQ(test_power_dB / 2, (power / 2).value());
+  EXPECT_TRUE(power == other);
+  EXPECT_FALSE(power != other);
+}
+
+TEST(fapi_power_unit_test, powers_that_differ_in_the_value_or_a_factor_are_not_equal)
+{
+  static constexpr float other_value = 1.F;
+
+  fapi_power_unit power             = make_power(test_power_dB);
+  fapi_power_unit other_value_dB    = fapi_power_unit(other_value, test_dbfs_to_dbm, test_db_to_dbfs);
+  fapi_power_unit other_dbfs_to_dbm = fapi_power_unit(test_power_dB, other_value, test_db_to_dbfs);
+  fapi_power_unit other_db_to_dbfs  = fapi_power_unit(test_power_dB, test_dbfs_to_dbm, other_value);
+
+  EXPECT_TRUE(power != other_value_dB);
+  EXPECT_TRUE(power != other_dbfs_to_dbm);
+  EXPECT_TRUE(power != other_db_to_dbfs);
+  EXPECT_FALSE(power == other_value_dB);
+  EXPECT_FALSE(power == other_dbfs_to_dbm);
+  EXPECT_FALSE(power == other_db_to_dbfs);
 }

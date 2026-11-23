@@ -22,11 +22,10 @@ struct fapi_power_tag {
 /// \brief FAPI power measurement unit.
 ///
 /// Stores a power value as a floating-point number in normalized dBs allowing to convert it to dBFS and dBm.
-class fapi_power_unit : public strong_type<float,
-                                           detail::fapi_power_tag,
-                                           strong_arithmetic,
-                                           strong_increment_decrement,
-                                           strong_arithmetic_with_underlying_type>
+///
+/// It has no arithmetic operators: the value is an absolute power level, so adding, scaling or incrementing it has no
+/// physical meaning, and the result would lose the conversion factors.
+class fapi_power_unit : public strong_type<float, detail::fapi_power_tag>
 {
 public:
   /// Creates a FAPI power unit with a normalized dB.
@@ -55,6 +54,15 @@ public:
 
   /// Converts the stored normalized dB value to dBm.
   constexpr value_type to_dBm() const { return to_dBFS() + dbfs_to_dbm_conversion_factor; }
+
+  /// Two powers are equal when their normalized values and both conversion factors are equal.
+  friend constexpr bool operator==(const fapi_power_unit& lhs, const fapi_power_unit& rhs)
+  {
+    return lhs.value() == rhs.value() && lhs.dbfs_to_dbm_conversion_factor == rhs.dbfs_to_dbm_conversion_factor &&
+           lhs.db_to_dbfs_conversion_factor == rhs.db_to_dbfs_conversion_factor;
+  }
+
+  friend constexpr bool operator!=(const fapi_power_unit& lhs, const fapi_power_unit& rhs) { return !(lhs == rhs); }
 
 private:
   float dbfs_to_dbm_conversion_factor;
