@@ -163,6 +163,10 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
                 pdu.pusch_uci->beta_offset_csi2);
     }
 
+    if (pdu.rapid.has_value()) {
+      format_to(ctx.out(), " rapid={}", *pdu.rapid);
+    }
+
     if (pdu.repetitions.has_value()) {
       format_to(ctx.out(),
                 " tb_over_ms_num_total_slots={} tb_over_ms_remaining_slots={}",

@@ -179,10 +179,10 @@ public:
 
     if (const auto* uci_pusch = std::get_if<ocudu::fapi::uci_pusch_pdu>(&msg.pdu)) {
       log_uci_pusch_pdu(ctx, *uci_pusch, msg.slot.scs());
-    } else if (const auto* uci_pusch_format_0_1 = std::get_if<ocudu::fapi::uci_pucch_pdu_format_0_1>(&msg.pdu)) {
-      log_uci_pucch_f0_f1_pdu(ctx, *uci_pusch_format_0_1, msg.slot.scs());
-    } else if (const auto* uci_pusch_format_2_3_4 = std::get_if<ocudu::fapi::uci_pucch_pdu_format_2_3_4>(&msg.pdu)) {
-      log_uci_pucch_f234_pdu(ctx, *uci_pusch_format_2_3_4, msg.slot.scs());
+    } else if (const auto* uci_pucch_format_0_1 = std::get_if<ocudu::fapi::uci_pucch_pdu_format_0_1>(&msg.pdu)) {
+      log_uci_pucch_f0_f1_pdu(ctx, *uci_pucch_format_0_1, msg.slot.scs());
+    } else if (const auto* uci_pucch_format_2_3_4 = std::get_if<ocudu::fapi::uci_pucch_pdu_format_2_3_4>(&msg.pdu)) {
+      log_uci_pucch_f234_pdu(ctx, *uci_pucch_format_2_3_4, msg.slot.scs());
     }
 
     return ctx.out();

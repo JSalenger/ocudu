@@ -63,8 +63,7 @@ struct formatter<ocudu::fapi::error_indication> {
       format_to(ctx.out(), " slot={}", *msg.slot);
     }
     format_to(ctx.out(), " error_code={} msg_id={}", underlying(msg.error_code), underlying(msg.message_id));
-
-    if (msg.error_code == ocudu::fapi::error_code_id::out_of_sync && msg.expected_slot) {
+    if (msg.expected_slot) {
       format_to(ctx.out(), " expected_slot={}", *msg.expected_slot);
     }
 

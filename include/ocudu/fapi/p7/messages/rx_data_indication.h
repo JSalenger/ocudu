@@ -43,12 +43,18 @@ struct formatter<ocudu::fapi::rx_data_indication> {
   template <typename FormatContext>
   auto format(const ocudu::fapi::rx_data_indication& msg, FormatContext& ctx) const
   {
-    return format_to(ctx.out(),
-                     "Rx_Data.indication slot={} rnti={} harq_id={} tbs={}",
-                     msg.slot,
-                     msg.pdu.rnti,
-                     msg.pdu.harq_id,
-                     msg.pdu.transport_block.size());
+    format_to(ctx.out(),
+              "Rx_Data.indication slot={} rnti={} harq_id={} tbs={}",
+              msg.slot,
+              msg.pdu.rnti,
+              msg.pdu.harq_id,
+              msg.pdu.transport_block.size());
+
+    if (msg.pdu.rapid.has_value()) {
+      format_to(ctx.out(), " rapid={}", *msg.pdu.rapid);
+    }
+
+    return ctx.out();
   }
 };
 } // namespace fmt
