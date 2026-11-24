@@ -75,11 +75,6 @@ struct dl_pdcch_pdu {
 namespace fmt {
 template <>
 struct formatter<ocudu::fapi::dl_dci_pdu> {
-private:
-  /// Converts the given power offset to dB as per SCF-222 v4.0 section 3.4.8.
-  static float to_power_sss_ul_dci(float power_offset) { return power_offset * 0.001; }
-
-public:
   template <typename ParseContext>
   auto parse(ParseContext& ctx)
   {
@@ -109,8 +104,8 @@ public:
                    std::get_if<ocudu::fapi::dl_dci_pdu::power_profile_sss>(&pdu.power_config)) {
       fmt::format_to(ctx.out(),
                      " Power configuration profile SSS: dmrs_power_offset_db={} data_power_offset_db={}",
-                     to_power_sss_ul_dci(power_profile_sss_in_pdu->dmrs_power_offset_db),
-                     to_power_sss_ul_dci(power_profile_sss_in_pdu->data_power_offset_db));
+                     power_profile_sss_in_pdu->dmrs_power_offset_db,
+                     power_profile_sss_in_pdu->data_power_offset_db);
     }
 
     if (pdu.context.has_value()) {
@@ -133,7 +128,7 @@ struct formatter<ocudu::fapi::dl_pdcch_pdu> {
   auto format(const ocudu::fapi::dl_pdcch_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PDCCH bwp={} scs={} cp{} symb={} freq_domain_resource={} precoder_granularity={} {}",
+              "\n\t- PDCCH bwp={} scs={} cp={} symb={} freq_domain_resource={} precoder_granularity={} {}",
               pdu.coreset_bwp,
               to_string(pdu.scs),
               pdu.cp.to_string(),

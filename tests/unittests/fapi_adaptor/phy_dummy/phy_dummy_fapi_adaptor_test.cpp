@@ -93,10 +93,10 @@ fapi::ul_pusch_pdu build_pusch_pdu(std::optional<units::bytes> tb_size, units::b
 {
   fapi::ul_pusch_pdu pdu = {};
   pdu.rnti               = test_rnti;
-  pdu.harq_id            = to_harq_id(5);
   if (tb_size.has_value()) {
     pdu.pusch_data.emplace();
-    pdu.pusch_data->tb_size = *tb_size;
+    pdu.pusch_data->harq_process_id = to_harq_id(5);
+    pdu.pusch_data->tb_size         = *tb_size;
   }
   if (harq_bits.value() > 0 || csi1_bits.value() > 0) {
     pdu.pusch_uci.emplace();

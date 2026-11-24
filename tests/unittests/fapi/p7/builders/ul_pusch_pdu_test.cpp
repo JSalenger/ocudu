@@ -251,14 +251,3 @@ TEST(ul_pusch_pdu_builder_test, tti_bundling_parameters_are_stored)
   EXPECT_EQ(expected.tb_over_ms_num_total_slots, pdu.repetitions->tb_over_ms_num_total_slots);
   EXPECT_EQ(expected.tb_over_ms_remaining_slots, pdu.repetitions->tb_over_ms_remaining_slots);
 }
-
-TEST(ul_pusch_pdu_builder_test, harq_id_is_stored)
-{
-  harq_id_t            harq_id = to_harq_id(12);
-  ul_pusch_pdu         pdu;
-  ul_pusch_pdu_builder builder(pdu);
-
-  builder.set_harq_id(harq_id);
-
-  EXPECT_EQ(harq_id, pdu.harq_id);
-}

@@ -61,7 +61,7 @@ struct formatter<ocudu::fapi::ul_srs_pdu> {
     return format_to(ctx.out(),
                      "\n\t- SRS rnti={} bwp={} scs={} cp={} nof_ports={} symb={}:{} config_idx={} sequence_id={} "
                      "bandwidth_index={} comb=(size={} offset={} cyclic_shift={}) freq_position={} freq_shift={} "
-                     "freq_hopping={} group_or_sequence_hopping={} type={} srs_peridiocity={} slot_offset={} "
+                     "freq_hopping={} group_or_sequence_hopping={} type={} srs_periodicity={} slot_offset={} "
                      "normalized_channel_iq_matrix_req={} positioning_report_req={}",
                      pdu.rnti,
                      pdu.bwp,

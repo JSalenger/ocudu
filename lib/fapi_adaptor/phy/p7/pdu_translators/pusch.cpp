@@ -11,6 +11,12 @@
 using namespace ocudu;
 using namespace fapi_adaptor;
 
+/// Returns the HARQ process identifier of the given PDU, or \c INVALID_HARQ_ID if the PDU carries no data.
+static harq_id_t get_harq_id(const fapi::ul_pusch_pdu& fapi_pdu)
+{
+  return fapi_pdu.pusch_data.has_value() ? fapi_pdu.pusch_data->harq_process_id : INVALID_HARQ_ID;
+}
+
 /// Fills the optional codeword description parameter of the PUSCH UE grant, if present.
 static void fill_codeword(uplink_pdu_slot_repository::pusch_ue_pdu& pdu, const fapi::ul_pusch_pdu& fapi_pdu)
 {
@@ -148,7 +154,7 @@ error_type<std::string> ocudu::fapi_adaptor::convert_pusch_fapi_to_phy(uplink_pd
   pdu.ues.clear();
   uplink_pdu_slot_repository::pusch_ue_pdu& ue_pdu = pdu.ues.emplace_back();
   pusch_processor::ue_grant&                ue     = ue_pdu.grant;
-  ue.context                    = {.rnti = fapi_pdu.rnti, .harq_id = fapi_pdu.harq_id, .n_rapid = fapi_pdu.rapid};
+  ue.context                    = {.rnti = fapi_pdu.rnti, .harq_id = get_harq_id(fapi_pdu), .n_rapid = fapi_pdu.rapid};
   ue.mcs_descr.modulation       = fapi_pdu.qam_mod_order;
   ue.mcs_descr.target_code_rate = fapi_pdu.target_code_rate;
   ue.n_id                       = fapi_pdu.nid_pusch;

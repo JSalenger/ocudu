@@ -72,13 +72,13 @@ struct formatter<ocudu::fapi::dl_csi_rs_pdu> {
               pdu.symb_L1,
               to_string(pdu.cdm_type),
               to_string(pdu.freq_density),
-              pdu.bwp,
-              pdu.scramb_id);
+              pdu.scramb_id,
+              pdu.bwp);
 
     if (const auto* profile_nr = std::get_if<ocudu::fapi::dl_csi_rs_pdu::power_profile_nr>(&pdu.power_config)) {
       format_to(
           ctx.out(),
-          " Power configuration profile NR: power_control_offset_db={} power_control_offset_ss{}",
+          " Power configuration profile NR: power_control_offset_db={} power_control_offset_ss={}",
           profile_nr->pwr_control_offset_db,
           static_cast<std::underlying_type_t<ocudu::fapi::power_control_offset_ss>>(profile_nr->pwr_control_offset_ss));
     } else if (const auto* profile_sss =

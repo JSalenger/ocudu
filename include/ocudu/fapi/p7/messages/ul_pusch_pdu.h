@@ -89,7 +89,6 @@ struct ul_pusch_pdu {
   std::optional<uci_part1_to_part2_correspondence> uci_correspondence;
   std::optional<uint8_t>                           rapid;
   std::optional<tti_bundling>                      repetitions;
-  harq_id_t                                        harq_id = INVALID_HARQ_ID;
 };
 
 } // namespace fapi
@@ -114,7 +113,7 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
               "Resource Allocation Type 1 vrbs={}",
               pdu.rnti,
               pdu.bwp,
-              underlying(pdu.scs),
+              to_string(pdu.scs),
               pdu.cp,
               pdu.target_code_rate,
               to_string(pdu.qam_mod_order),
@@ -122,11 +121,11 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
               pusch_mcs_table_to_string(pdu.mcs_table),
               pdu.nid_pusch,
               pdu.num_layers,
-              pdu.ul_dmrs_symb_pos.to_uint64(),
+              pdu.ul_dmrs_symb_pos,
               underlying(pdu.dmrs_type),
               pdu.pusch_dmrs_scrambling_id,
               pdu.nscid,
-              pdu.dmrs_ports.to_uint64(),
+              pdu.dmrs_ports,
               pdu.tx_direct_current_location,
               pdu.symbols,
               underlying(pdu.ldpc_base_graph),
@@ -170,8 +169,6 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
                 pdu.repetitions->tb_over_ms_num_total_slots,
                 pdu.repetitions->tb_over_ms_remaining_slots);
     }
-
-    format_to(ctx.out(), " harq_id={}", pdu.harq_id);
 
     return ctx.out();
   }

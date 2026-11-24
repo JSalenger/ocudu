@@ -123,38 +123,41 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
   template <typename FormatContext>
   auto format(const ocudu::fapi::dl_pdsch_pdu& pdu, FormatContext& ctx) const
   {
-    format_to(
-        ctx.out(),
-        "\n\t- PDSCH rnti={} bwp={} scs={} cp={} nid_pdsch={} num_layers={} ref_point={} dl_dmrs_symb_pos={} "
-        "pdsch_dmrs_scrambling_id={} dmrs_type={} nscid={} num_dmrs_cdm_grps_no_data={} dmrs_ports={} "
-        "vrb_to_prb_mapping={} symb={} precoding_and_beamforming.{} precoding_and_beamforming.prg_size={} "
-        "tb_size_lbrm={} ldpc_base_graph={} nof_csi_pdus_for_rm={} CW: mod={} mcs_index={} mcs_table={} rv_idx={} "
-        "tbs={}",
-        pdu.rnti,
-        pdu.bwp,
-        to_string(pdu.scs),
-        pdu.cp.to_string(),
-        pdu.nid_pdsch,
-        pdu.num_layers,
-        underlying(pdu.ref_point),
-        pdu.dl_dmrs_symb_pos,
-        pdu.pdsch_dmrs_scrambling_id,
-        underlying(pdu.dmrs_type),
-        pdu.nscid,
-        pdu.num_dmrs_cdm_grps_no_data,
-        pdu.dmrs_ports,
-        underlying(pdu.vrb_to_prb_mapping),
-        pdu.symbols,
-        pdu.precoding_and_beamforming.prg.precoding,
-        pdu.precoding_and_beamforming.prg_size,
-        pdu.tb_size_lbrm,
-        underlying(pdu.ldpc_base_graph),
-        pdu.nof_csi_pdus_for_rm,
-        to_string(pdu.cws.front().qam_mod_order),
-        pdu.cws.front().mcs_index,
-        underlying(pdu.cws.front().mcs_table),
-        pdu.cws.front().rv_index,
-        pdu.cws.front().tb_size);
+    format_to(ctx.out(),
+              "\n\t- PDSCH rnti={} bwp={} scs={} cp={} nid_pdsch={} num_layers={} ref_point={} dl_dmrs_symb_pos={} "
+              "pdsch_dmrs_scrambling_id={} dmrs_type={} nscid={} num_dmrs_cdm_grps_no_data={} dmrs_ports={} "
+              "vrb_to_prb_mapping={} symb={} precoding_and_beamforming.{} precoding_and_beamforming.prg_size={} "
+              "tb_size_lbrm={} ldpc_base_graph={} nof_csi_pdus_for_rm={}",
+              pdu.rnti,
+              pdu.bwp,
+              to_string(pdu.scs),
+              pdu.cp.to_string(),
+              pdu.nid_pdsch,
+              pdu.num_layers,
+              underlying(pdu.ref_point),
+              pdu.dl_dmrs_symb_pos,
+              pdu.pdsch_dmrs_scrambling_id,
+              underlying(pdu.dmrs_type),
+              pdu.nscid,
+              pdu.num_dmrs_cdm_grps_no_data,
+              pdu.dmrs_ports,
+              underlying(pdu.vrb_to_prb_mapping),
+              pdu.symbols,
+              pdu.precoding_and_beamforming.prg.precoding,
+              pdu.precoding_and_beamforming.prg_size,
+              pdu.tb_size_lbrm,
+              underlying(pdu.ldpc_base_graph),
+              pdu.nof_csi_pdus_for_rm);
+
+    for (const auto& cw : pdu.cws) {
+      format_to(ctx.out(),
+                " CW: mod={} mcs_index={} mcs_table={} rv_idx={} tbs={}",
+                to_string(cw.qam_mod_order),
+                cw.mcs_index,
+                underlying(cw.mcs_table),
+                cw.rv_index,
+                cw.tb_size);
+    }
 
     if (const auto* type0 = std::get_if<ocudu::fapi::resource_allocation_type_0>(&pdu.resource_alloc)) {
       format_to(ctx.out(), " Resource allocation type 0: vrbs={:i}", type0->vrbs);

@@ -177,7 +177,7 @@ struct formatter<ocudu::fapi::ul_pucch_pdu_format_3> {
   {
     return format_to(ctx.out(),
                      "nid_pucch_hopping={} nid_pucch_scrambling={} add_dmrs_flag={} nid0_pucch_dmrs_scrambling={} "
-                     "m0_pucch_dmrs_cyclic_shift={} sr_bit_len={} csi_part1_bit_length={} pi2_bpsk={} harq_bit_len={} ",
+                     "m0_pucch_dmrs_cyclic_shift={} sr_bit_len={} csi_part1_bit_length={} pi2_bpsk={} harq_bit_len={}",
                      pdu.nid_pucch_hopping,
                      pdu.nid_pucch_scrambling,
                      pdu.add_dmrs_flag,

@@ -84,7 +84,6 @@ TEST_F(mac_to_fapi_pusch_fixture, pdu_fields_are_converted)
   EXPECT_EQ(pusch_cfg.rv_index, data.rv_index);
   EXPECT_EQ(pusch_cfg.harq_id, data.harq_process_id);
   EXPECT_EQ(pusch_cfg.new_data, data.new_data);
-  EXPECT_EQ(pusch_cfg.harq_id, fapi_pdu.harq_id);
   EXPECT_EQ(pusch_cfg.tb_size_bytes, data.tb_size);
 
   // UCI. The helper requests HARQ-ACK and CSI Part 1 and 2.

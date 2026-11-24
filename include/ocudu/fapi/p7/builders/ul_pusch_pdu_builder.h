@@ -206,13 +206,6 @@ public:
 
     return *this;
   }
-
-  /// Sets the PUSCH HARQ identifier.
-  ul_pusch_pdu_builder& set_harq_id(harq_id_t harq_id)
-  {
-    pdu.harq_id = harq_id;
-    return *this;
-  }
 };
 
 } // namespace fapi

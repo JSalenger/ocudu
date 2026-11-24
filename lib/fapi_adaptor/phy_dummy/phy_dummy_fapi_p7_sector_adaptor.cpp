@@ -234,7 +234,7 @@ static void save_pusch_context(ul_slot_ind_context& context, const fapi::ul_pusc
 {
   pusch_ind_context& pusch = context.puschs.emplace_back();
   pusch.rnti               = pdu.rnti;
-  pusch.harq_id            = pdu.harq_id;
+  pusch.harq_id            = pdu.pusch_data.has_value() ? pdu.pusch_data->harq_process_id : INVALID_HARQ_ID;
   pusch.rapid              = pdu.rapid;
   pusch.tb_size            = pdu.pusch_data.has_value() ? std::optional(pdu.pusch_data->tb_size) : std::nullopt;
   pusch.has_uci            = pdu.pusch_uci.has_value();
