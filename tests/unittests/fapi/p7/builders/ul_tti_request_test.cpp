@@ -54,8 +54,7 @@ TEST(ul_tti_request_builder_test, pdu_builders_write_into_the_message_pdus)
 
   builder.add_prach_pdu().set_time_domain_parameters(prach_start_symbol);
   builder.add_pusch_pdu().set_ue_specific_parameters(test_rnti);
-  builder.add_pucch_pdu(pucch_format::FORMAT_1)
-      .set_bwp_parameters(bwp, subcarrier_spacing::kHz30, cyclic_prefix::NORMAL);
+  builder.add_pucch_pdu().set_bwp_parameters(bwp, subcarrier_spacing::kHz30, cyclic_prefix::NORMAL);
   builder.add_srs_pdu().set_ue_specific_parameters(test_rnti);
 
   ASSERT_EQ((std::array<size_t, nof_pdu_lists>{1, 1, 1, 1}), get_nof_pdus(msg));
@@ -113,10 +112,9 @@ INSTANTIATE_TEST_SUITE_P(
         ul_tti_pdu_type_param{.name       = "pusch",
                               .list_index = 1,
                               .add_pdu    = [](ul_tti_request_builder& builder) { builder.add_pusch_pdu(); }},
-        ul_tti_pdu_type_param{
-            .name       = "pucch",
-            .list_index = 2,
-            .add_pdu    = [](ul_tti_request_builder& builder) { builder.add_pucch_pdu(pucch_format::FORMAT_0); }},
+        ul_tti_pdu_type_param{.name       = "pucch",
+                              .list_index = 2,
+                              .add_pdu    = [](ul_tti_request_builder& builder) { builder.add_pucch_pdu(); }},
         ul_tti_pdu_type_param{.name       = "srs",
                               .list_index = 3,
                               .add_pdu    = [](ul_tti_request_builder& builder) { builder.add_srs_pdu(); }}),
@@ -124,45 +122,15 @@ INSTANTIATE_TEST_SUITE_P(
       return std::string(param_info.param.name);
     });
 
-namespace {
-
-/// PUCCH format with the index of its alternative in \c ul_pucch_pdu::ul_pucch_pdu_format.
-struct pucch_format_param {
-  pucch_format format;
-  unsigned     variant_index;
-};
-
-/// Formatter for test params (the default raw byte dump would read the uninitialized padding bytes).
-void PrintTo(const pucch_format_param& param, std::ostream* os)
-{
-  *os << fmt::format("format {} variant_index={}", fmt::underlying(param.format), param.variant_index);
-}
-
-class ul_tti_request_builder_pucch_format_fixture : public ::testing::TestWithParam<pucch_format_param>
-{};
-
-} // namespace
-
-TEST_P(ul_tti_request_builder_pucch_format_fixture, add_pucch_pdu_selects_the_format_and_stores_the_rnti)
+TEST(ul_tti_request_builder_test, add_pucch_pdu_with_rnti_stores_the_rnti_and_no_format)
 {
   ul_tti_request         msg;
   ul_tti_request_builder builder(msg);
 
-  builder.add_pucch_pdu(test_rnti, GetParam().format);
+  builder.add_pucch_pdu(test_rnti);
 
   ASSERT_EQ(1, msg.pucch_pdus.size());
   const ul_pucch_pdu& pdu = msg.pucch_pdus.front();
   EXPECT_EQ(test_rnti, pdu.rnti);
-  EXPECT_EQ(GetParam().variant_index, pdu.format.index());
+  EXPECT_TRUE(std::holds_alternative<std::monostate>(pdu.format));
 }
-
-INSTANTIATE_TEST_SUITE_P(pucch_formats,
-                         ul_tti_request_builder_pucch_format_fixture,
-                         ::testing::Values(pucch_format_param{.format = pucch_format::FORMAT_0, .variant_index = 1},
-                                           pucch_format_param{.format = pucch_format::FORMAT_1, .variant_index = 2},
-                                           pucch_format_param{.format = pucch_format::FORMAT_2, .variant_index = 3},
-                                           pucch_format_param{.format = pucch_format::FORMAT_3, .variant_index = 4},
-                                           pucch_format_param{.format = pucch_format::FORMAT_4, .variant_index = 5}),
-                         [](const ::testing::TestParamInfo<pucch_format_param>& param_info) {
-                           return fmt::format("format_{}", fmt::underlying(param_info.param.format));
-                         });

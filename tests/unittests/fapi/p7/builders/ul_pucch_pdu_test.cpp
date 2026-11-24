@@ -100,14 +100,14 @@ TEST(ul_pucch_pdu_builder_test, multi_slot_tx_indicator_is_stored)
   EXPECT_EQ(indicator, pdu.multi_slot_tx_indicator);
 }
 
-TEST(ul_pucch_pdu_builder_test, format_is_unset_until_a_format_builder_is_requested)
+TEST(ul_pucch_pdu_builder_test, format_is_unset_until_a_format_is_selected)
 {
   ul_pucch_pdu pdu;
 
   EXPECT_TRUE(std::holds_alternative<std::monostate>(pdu.format));
 }
 
-TEST(ul_pucch_pdu_builder_test, format_0_builder_stores_the_format_0_parameters)
+TEST(ul_pucch_pdu_builder_test, select_format_0_stores_the_format_0_parameters)
 {
   OCUDU_TEST_REQUIREMENTS("DU-PHY-1");
 
@@ -116,7 +116,7 @@ TEST(ul_pucch_pdu_builder_test, format_0_builder_stores_the_format_0_parameters)
   ul_pucch_pdu         pdu;
   ul_pucch_pdu_builder builder(pdu);
 
-  builder.get_pucch_format_0_builder()
+  builder.select_format_0()
       .set_hopping_parameters(expected.nid_pucch_hopping)
       .set_cyclic_shift_parameters(expected.initial_cyclic_shift)
       .set_payload_parameters(expected.sr_present, expected.bit_len_harq);
@@ -129,7 +129,7 @@ TEST(ul_pucch_pdu_builder_test, format_0_builder_stores_the_format_0_parameters)
   EXPECT_EQ(expected.bit_len_harq, format->bit_len_harq);
 }
 
-TEST(ul_pucch_pdu_builder_test, format_1_builder_stores_the_format_1_parameters)
+TEST(ul_pucch_pdu_builder_test, select_format_1_stores_the_format_1_parameters)
 {
   OCUDU_TEST_REQUIREMENTS("DU-PHY-1");
 
@@ -141,7 +141,7 @@ TEST(ul_pucch_pdu_builder_test, format_1_builder_stores_the_format_1_parameters)
   ul_pucch_pdu          pdu;
   ul_pucch_pdu_builder  builder(pdu);
 
-  builder.get_pucch_format_1_builder()
+  builder.select_format_1()
       .set_hopping_parameters(expected.nid_pucch_hopping)
       .set_cyclic_shift_parameters(expected.initial_cyclic_shift)
       .set_time_domain_parameters(expected.time_domain_occ_index)
@@ -156,7 +156,7 @@ TEST(ul_pucch_pdu_builder_test, format_1_builder_stores_the_format_1_parameters)
   EXPECT_EQ(expected.bit_len_harq, format->bit_len_harq);
 }
 
-TEST(ul_pucch_pdu_builder_test, format_2_builder_stores_the_format_2_parameters)
+TEST(ul_pucch_pdu_builder_test, select_format_2_stores_the_format_2_parameters)
 {
   OCUDU_TEST_REQUIREMENTS("DU-PHY-1");
 
@@ -168,7 +168,7 @@ TEST(ul_pucch_pdu_builder_test, format_2_builder_stores_the_format_2_parameters)
   ul_pucch_pdu          pdu;
   ul_pucch_pdu_builder  builder(pdu);
 
-  builder.get_pucch_format_2_builder()
+  builder.select_format_2()
       .set_scrambling_parameters(expected.nid_pucch_scrambling, expected.nid0_pucch_dmrs_scrambling)
       .set_payload_parameters(expected.sr_bit_len, expected.csi_part1_bit_length, expected.bit_len_harq);
 
@@ -181,7 +181,7 @@ TEST(ul_pucch_pdu_builder_test, format_2_builder_stores_the_format_2_parameters)
   EXPECT_EQ(expected.bit_len_harq, format->bit_len_harq);
 }
 
-TEST(ul_pucch_pdu_builder_test, format_3_builder_stores_the_format_3_parameters)
+TEST(ul_pucch_pdu_builder_test, select_format_3_stores_the_format_3_parameters)
 {
   OCUDU_TEST_REQUIREMENTS("DU-PHY-1");
 
@@ -197,7 +197,7 @@ TEST(ul_pucch_pdu_builder_test, format_3_builder_stores_the_format_3_parameters)
   ul_pucch_pdu          pdu;
   ul_pucch_pdu_builder  builder(pdu);
 
-  builder.get_pucch_format_3_builder()
+  builder.select_format_3()
       .set_modulation_parameters(expected.pi2_bpsk)
       .set_hopping_parameters(expected.nid_pucch_hopping)
       .set_scrambling_parameters(expected.nid_pucch_scrambling)
@@ -218,7 +218,7 @@ TEST(ul_pucch_pdu_builder_test, format_3_builder_stores_the_format_3_parameters)
   EXPECT_EQ(expected.bit_len_harq, format->bit_len_harq);
 }
 
-TEST(ul_pucch_pdu_builder_test, format_4_builder_stores_the_format_4_parameters)
+TEST(ul_pucch_pdu_builder_test, select_format_4_stores_the_format_4_parameters)
 {
   OCUDU_TEST_REQUIREMENTS("DU-PHY-1");
 
@@ -236,7 +236,7 @@ TEST(ul_pucch_pdu_builder_test, format_4_builder_stores_the_format_4_parameters)
   ul_pucch_pdu          pdu;
   ul_pucch_pdu_builder  builder(pdu);
 
-  builder.get_pucch_format_4_builder()
+  builder.select_format_4()
       .set_modulation_parameters(expected.pi2_bpsk)
       .set_hopping_parameters(expected.nid_pucch_hopping)
       .set_occ_parameters(expected.pre_dft_occ_idx, expected.pre_dft_occ_len)
@@ -258,19 +258,4 @@ TEST(ul_pucch_pdu_builder_test, format_4_builder_stores_the_format_4_parameters)
   EXPECT_EQ(expected.sr_bit_len, format->sr_bit_len);
   EXPECT_EQ(expected.csi_part1_bit_length, format->csi_part1_bit_length);
   EXPECT_EQ(expected.bit_len_harq, format->bit_len_harq);
-}
-
-TEST(ul_pucch_pdu_builder_test, requesting_the_same_format_builder_again_is_allowed)
-{
-  static constexpr unsigned nid_pucch_hopping = 200;
-
-  ul_pucch_pdu         pdu;
-  ul_pucch_pdu_builder builder(pdu);
-
-  builder.get_pucch_format_1_builder().set_hopping_parameters(100);
-  builder.get_pucch_format_1_builder().set_hopping_parameters(nid_pucch_hopping);
-
-  const auto* format = std::get_if<ul_pucch_pdu_format_1>(&pdu.format);
-  ASSERT_NE(format, nullptr);
-  EXPECT_EQ(nid_pucch_hopping, format->nid_pucch_hopping);
 }

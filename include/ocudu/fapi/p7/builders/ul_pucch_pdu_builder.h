@@ -32,58 +32,64 @@ public:
     return *this;
   }
 
-  /// \brief Gets the builder helper instance to build a PUCCH format 0 PDU.
-  ul_pucch_format_0_pdu_builder get_pucch_format_0_builder()
+  /// \brief Selects PUCCH format 0 for the PDU and returns the builder helper instance to fill its parameters.
+  ///
+  /// \remark An assertion is triggered if a PUCCH format was already selected for this PDU.
+  ul_pucch_format_0_pdu_builder select_format_0()
   {
-    ocudu_assert(pdu.format.index() == 0 || std::holds_alternative<ul_pucch_pdu_format_0>(pdu.format),
-                 "Builder of format 0 already called with a different format: {}",
+    ocudu_assert(std::holds_alternative<std::monostate>(pdu.format),
+                 "PUCCH format already selected for this PDU, variant index {}",
                  pdu.format.index());
 
-    auto& format = pdu.format.emplace<ul_pucch_pdu_format_0>();
-    return ul_pucch_format_0_pdu_builder(format);
+    return ul_pucch_format_0_pdu_builder(pdu.format.emplace<ul_pucch_pdu_format_0>());
   }
 
-  /// \brief Gets the builder helper instance to build a PUCCH format 1 PDU.
-  ul_pucch_format_1_pdu_builder get_pucch_format_1_builder()
+  /// \brief Selects PUCCH format 1 for the PDU and returns the builder helper instance to fill its parameters.
+  ///
+  /// \remark An assertion is triggered if a PUCCH format was already selected for this PDU.
+  ul_pucch_format_1_pdu_builder select_format_1()
   {
-    ocudu_assert(pdu.format.index() == 0 || std::holds_alternative<ul_pucch_pdu_format_1>(pdu.format),
-                 "Builder of format 1 already called with a different format: {}",
+    ocudu_assert(std::holds_alternative<std::monostate>(pdu.format),
+                 "PUCCH format already selected for this PDU, variant index {}",
                  pdu.format.index());
-    auto& format = pdu.format.emplace<ul_pucch_pdu_format_1>();
-    return ul_pucch_format_1_pdu_builder(format);
+
+    return ul_pucch_format_1_pdu_builder(pdu.format.emplace<ul_pucch_pdu_format_1>());
   }
 
-  /// \brief Gets the builder helper instance to build a PUCCH format 2 PDU.
-  ul_pucch_format_2_pdu_builder get_pucch_format_2_builder()
+  /// \brief Selects PUCCH format 2 for the PDU and returns the builder helper instance to fill its parameters.
+  ///
+  /// \remark An assertion is triggered if a PUCCH format was already selected for this PDU.
+  ul_pucch_format_2_pdu_builder select_format_2()
   {
-    ocudu_assert(pdu.format.index() == 0 || std::holds_alternative<ul_pucch_pdu_format_2>(pdu.format),
-                 "Builder of format 2 already called with a different format: {}",
+    ocudu_assert(std::holds_alternative<std::monostate>(pdu.format),
+                 "PUCCH format already selected for this PDU, variant index {}",
                  pdu.format.index());
 
-    auto& format = pdu.format.emplace<ul_pucch_pdu_format_2>();
-    return ul_pucch_format_2_pdu_builder(format);
+    return ul_pucch_format_2_pdu_builder(pdu.format.emplace<ul_pucch_pdu_format_2>());
   }
 
-  /// \brief Gets the builder helper instance to build a PUCCH format 3 PDU.
-  ul_pucch_format_3_pdu_builder get_pucch_format_3_builder()
+  /// \brief Selects PUCCH format 3 for the PDU and returns the builder helper instance to fill its parameters.
+  ///
+  /// \remark An assertion is triggered if a PUCCH format was already selected for this PDU.
+  ul_pucch_format_3_pdu_builder select_format_3()
   {
-    ocudu_assert(pdu.format.index() == 0 || std::holds_alternative<ul_pucch_pdu_format_3>(pdu.format),
-                 "Builder of format 3 already called with a different format: {}",
+    ocudu_assert(std::holds_alternative<std::monostate>(pdu.format),
+                 "PUCCH format already selected for this PDU, variant index {}",
                  pdu.format.index());
 
-    auto& format = pdu.format.emplace<ul_pucch_pdu_format_3>();
-    return ul_pucch_format_3_pdu_builder(format);
+    return ul_pucch_format_3_pdu_builder(pdu.format.emplace<ul_pucch_pdu_format_3>());
   }
 
-  /// \brief Gets the builder helper instance to build a PUCCH format 4 PDU.
-  ul_pucch_format_4_pdu_builder get_pucch_format_4_builder()
+  /// \brief Selects PUCCH format 4 for the PDU and returns the builder helper instance to fill its parameters.
+  ///
+  /// \remark An assertion is triggered if a PUCCH format was already selected for this PDU.
+  ul_pucch_format_4_pdu_builder select_format_4()
   {
-    ocudu_assert(pdu.format.index() == 0 || std::holds_alternative<ul_pucch_pdu_format_4>(pdu.format),
-                 "Builder of format 4 already called with a different format: {}",
+    ocudu_assert(std::holds_alternative<std::monostate>(pdu.format),
+                 "PUCCH format already selected for this PDU, variant index {}",
                  pdu.format.index());
 
-    auto& format = pdu.format.emplace<ul_pucch_pdu_format_4>();
-    return ul_pucch_format_4_pdu_builder(format);
+    return ul_pucch_format_4_pdu_builder(pdu.format.emplace<ul_pucch_pdu_format_4>());
   }
 
   /// \brief Sets the PUCCH PDU BWP parameters and returns a reference to the builder.

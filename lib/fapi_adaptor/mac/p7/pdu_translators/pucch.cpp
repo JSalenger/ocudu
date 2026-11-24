@@ -119,27 +119,27 @@ static void fill_format_parameters(fapi::ul_pucch_pdu_builder& builder, const pu
 {
   switch (mac_pdu.format()) {
     case pucch_format::FORMAT_0: {
-      fapi::ul_pucch_format_0_pdu_builder format_0_builder = builder.get_pucch_format_0_builder();
+      fapi::ul_pucch_format_0_pdu_builder format_0_builder = builder.select_format_0();
       fill_format0_parameters(format_0_builder, mac_pdu);
       break;
     }
     case pucch_format::FORMAT_1: {
-      fapi::ul_pucch_format_1_pdu_builder format_1_builder = builder.get_pucch_format_1_builder();
+      fapi::ul_pucch_format_1_pdu_builder format_1_builder = builder.select_format_1();
       fill_format1_parameters(format_1_builder, mac_pdu);
       break;
     }
     case pucch_format::FORMAT_2: {
-      fapi::ul_pucch_format_2_pdu_builder format_2_builder = builder.get_pucch_format_2_builder();
+      fapi::ul_pucch_format_2_pdu_builder format_2_builder = builder.select_format_2();
       fill_format2_parameters(format_2_builder, mac_pdu);
       break;
     }
     case pucch_format::FORMAT_3: {
-      fapi::ul_pucch_format_3_pdu_builder format_3_builder = builder.get_pucch_format_3_builder();
+      fapi::ul_pucch_format_3_pdu_builder format_3_builder = builder.select_format_3();
       fill_format3_parameters(format_3_builder, mac_pdu);
       break;
     }
     case pucch_format::FORMAT_4: {
-      fapi::ul_pucch_format_4_pdu_builder format_4_builder = builder.get_pucch_format_4_builder();
+      fapi::ul_pucch_format_4_pdu_builder format_4_builder = builder.select_format_4();
       fill_format4_parameters(format_4_builder, mac_pdu);
       break;
     }

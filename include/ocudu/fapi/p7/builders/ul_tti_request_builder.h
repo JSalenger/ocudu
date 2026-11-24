@@ -37,44 +37,19 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.1 in table PRACH PDU.
   ul_prach_pdu_builder add_prach_pdu() { return ul_prach_pdu_builder(msg.prach_pdus.emplace_back()); }
 
-  /// Adds a PUCCH PDU to the message with the given format type and returns a builder that helps to fill the
-  /// parameters.
-  ul_pucch_pdu_builder add_pucch_pdu(pucch_format format_type)
-  {
-    auto& emplaced_pdu = msg.pucch_pdus.emplace_back();
-
-    ul_pucch_pdu_builder builder(emplaced_pdu);
-
-    switch (format_type) {
-      case pucch_format::FORMAT_0:
-        emplaced_pdu.format.emplace<ul_pucch_pdu_format_0>();
-        break;
-      case pucch_format::FORMAT_1:
-        emplaced_pdu.format.emplace<ul_pucch_pdu_format_1>();
-        break;
-      case pucch_format::FORMAT_2:
-        emplaced_pdu.format.emplace<ul_pucch_pdu_format_2>();
-        break;
-      case pucch_format::FORMAT_3:
-        emplaced_pdu.format.emplace<ul_pucch_pdu_format_3>();
-        break;
-      case pucch_format::FORMAT_4:
-        emplaced_pdu.format.emplace<ul_pucch_pdu_format_4>();
-        break;
-      case pucch_format::NOF_FORMATS:
-      default:
-        break;
-    }
-
-    return builder;
-  }
+  /// \brief Adds a PUCCH PDU to the message and returns a builder that helps to fill the parameters.
+  ///
+  /// The PUCCH format is selected afterwards, with one of the \c select_format_N methods of the returned builder.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  ul_pucch_pdu_builder add_pucch_pdu() { return ul_pucch_pdu_builder(msg.pucch_pdus.emplace_back()); }
 
   /// \brief Adds a PUCCH PDU to the message and returns a builder that helps to fill the parameters.
   ///
+  /// The PUCCH format is selected afterwards, with one of the \c select_format_N methods of the returned builder.
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
-  ul_pucch_pdu_builder add_pucch_pdu(rnti_t rnti, pucch_format format_type)
+  ul_pucch_pdu_builder add_pucch_pdu(rnti_t rnti)
   {
-    ul_pucch_pdu_builder builder = add_pucch_pdu(format_type);
+    ul_pucch_pdu_builder builder = add_pucch_pdu();
     builder.set_ue_specific_parameters(rnti);
 
     return builder;
