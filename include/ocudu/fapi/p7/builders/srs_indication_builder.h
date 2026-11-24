@@ -83,14 +83,8 @@ public:
     return *this;
   }
 
-  /// Sets a SRS PDU to the \e SRS.indication message and returns a SRS PDU builder.
-  srs_indication_pdu_builder set_pdu(rnti_t rnti)
-  {
-    srs_indication_pdu_builder builder(msg.pdu);
-    builder.set_ue_specific_parameters(rnti);
-
-    return builder;
-  }
+  /// Returns a builder of the PDU of the \e SRS.indication message.
+  srs_indication_pdu_builder get_pdu_builder() { return srs_indication_pdu_builder(msg.pdu); }
 };
 
 } // namespace fapi

@@ -23,12 +23,12 @@ TEST(srs_indication_builder_test, set_slot_stores_the_slot)
   EXPECT_EQ(slot, msg.slot);
 }
 
-TEST(srs_indication_builder_test, set_pdu_stores_the_rnti_and_no_report)
+TEST(srs_indication_builder_test, ue_specific_parameters_store_the_rnti_and_no_report)
 {
   srs_indication         msg;
   srs_indication_builder builder(msg);
 
-  builder.set_pdu(test_rnti);
+  builder.get_pdu_builder().set_ue_specific_parameters(test_rnti);
 
   EXPECT_EQ(test_rnti, msg.pdu.rnti);
   EXPECT_FALSE(msg.pdu.timing_advance_offset.has_value());
@@ -42,7 +42,7 @@ TEST(srs_indication_builder_test, set_metrics_parameters_stores_the_timing_advan
   srs_indication         msg;
   srs_indication_builder builder(msg);
 
-  builder.set_pdu(test_rnti).set_metrics_parameters(timing_advance_offset);
+  builder.get_pdu_builder().set_ue_specific_parameters(test_rnti).set_metrics_parameters(timing_advance_offset);
 
   EXPECT_EQ(timing_advance_offset, msg.pdu.timing_advance_offset);
 }
@@ -56,7 +56,7 @@ TEST(srs_indication_builder_test, codebook_report_copies_every_matrix_coefficien
   srs_indication         msg;
   srs_indication_builder builder(msg);
 
-  builder.set_pdu(test_rnti).set_codebook_report_matrix(matrix);
+  builder.get_pdu_builder().set_ue_specific_parameters(test_rnti).set_codebook_report_matrix(matrix);
 
   EXPECT_FALSE(msg.pdu.positioning.has_value());
   ASSERT_TRUE(msg.pdu.matrix.has_value());
@@ -80,7 +80,7 @@ TEST(srs_indication_builder_test, positioning_report_stores_every_measurement)
   srs_indication         msg;
   srs_indication_builder builder(msg);
 
-  builder.set_pdu(test_rnti).set_positioning_report_parameters(
+  builder.get_pdu_builder().set_ue_specific_parameters(test_rnti).set_positioning_report_parameters(
       report.ul_relative_toa, report.rsrp, report.azimuth_aoa_deg, report.zenith_aoa_deg);
 
   EXPECT_FALSE(msg.pdu.matrix.has_value());
@@ -96,7 +96,8 @@ TEST(srs_indication_builder_test, positioning_report_without_measurements_is_pre
   srs_indication         msg;
   srs_indication_builder builder(msg);
 
-  builder.set_pdu(test_rnti).set_positioning_report_parameters(std::nullopt, std::nullopt, std::nullopt, std::nullopt);
+  builder.get_pdu_builder().set_ue_specific_parameters(test_rnti).set_positioning_report_parameters(
+      std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
   ASSERT_TRUE(msg.pdu.positioning.has_value());
   EXPECT_FALSE(msg.pdu.positioning->ul_relative_toa.has_value());

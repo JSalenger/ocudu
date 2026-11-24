@@ -85,13 +85,16 @@ void phy_to_fapi_results_event_fastpath_translator::on_new_prach_results(const u
   // The PDU reports the first symbol of the result's occasion, l0 + n * N_dur (TS 38.211 Section 5.3.2). PRACH
   // multiplexed in frequency domain is not supported.
   static constexpr unsigned         fd_ra_index = 0U;
-  fapi::rach_indication_pdu_builder builder_pdu = builder.set_pdu(
-      result.context.start_symbol + result.context.td_occasion * get_preamble_duration(result.context.format),
-      ra_helper::get_prach_occasion_slot_index(
-          dl_to_ue_ul_slot(slot, ntn_k_mac_slots), result.context.format, msg1_scs),
-      fd_ra_index,
-      fapi::fapi_power_unit(result.result.rssi_dB, dbfs_to_dbm_conversion_factor, db_to_dbfs_conversion_factor),
-      std::nullopt);
+  fapi::rach_indication_pdu_builder builder_pdu = builder.get_pdu_builder();
+  builder_pdu
+      .set_time_domain_parameters(
+          result.context.start_symbol + result.context.td_occasion * get_preamble_duration(result.context.format),
+          ra_helper::get_prach_occasion_slot_index(
+              dl_to_ue_ul_slot(slot, ntn_k_mac_slots), result.context.format, msg1_scs))
+      .set_frequency_domain_parameters(fd_ra_index)
+      .set_power_parameters(
+          fapi::fapi_power_unit(result.result.rssi_dB, dbfs_to_dbm_conversion_factor, db_to_dbfs_conversion_factor),
+          std::nullopt);
 
   for (const auto& preamble : result.result.preambles) {
     // Ignore preambles with a negative TA value.
@@ -539,14 +542,16 @@ void phy_to_fapi_results_event_fastpath_translator::on_new_srs_results(const ul_
   builder.set_slot(context.slot);
 
   if (context.is_normalized_channel_iq_matrix_report_requested) {
-    fapi::srs_indication_pdu_builder srs_pdu_builder = builder.set_pdu(context.rnti);
+    fapi::srs_indication_pdu_builder srs_pdu_builder = builder.get_pdu_builder();
+    srs_pdu_builder.set_ue_specific_parameters(context.rnti);
     srs_pdu_builder.set_metrics_parameters(
         phy_time_unit::from_seconds(result.processor_result.time_alignment.time_alignment));
     srs_pdu_builder.set_codebook_report_matrix(result.processor_result.channel_matrix);
   }
 
   if (context.is_positioning_report_requested) {
-    fapi::srs_indication_pdu_builder srs_pdu_builder = builder.set_pdu(context.rnti);
+    fapi::srs_indication_pdu_builder srs_pdu_builder = builder.get_pdu_builder();
+    srs_pdu_builder.set_ue_specific_parameters(context.rnti);
     srs_pdu_builder.set_metrics_parameters(
         phy_time_unit::from_seconds(result.processor_result.time_alignment.time_alignment));
 

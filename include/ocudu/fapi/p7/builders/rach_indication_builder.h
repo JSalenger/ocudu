@@ -93,23 +93,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets a PDU to the \e RACH.indication message and returns a reference to the builder.
+  /// \brief Returns a builder of the PDU of the \e RACH.indication message.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
-  rach_indication_pdu_builder set_pdu(uint8_t                        symbol_index,
-                                      uint8_t                        slot_index,
-                                      uint8_t                        ra_index,
-                                      std::optional<fapi_power_unit> avg_rssi,
-                                      std::optional<float>           avg_snr_dB)
-  {
-    rach_indication_pdu_builder builder(msg.pdu);
-
-    builder.set_time_domain_parameters(symbol_index, slot_index)
-        .set_frequency_domain_parameters(ra_index)
-        .set_power_parameters(avg_rssi, avg_snr_dB);
-
-    return builder;
-  }
+  rach_indication_pdu_builder get_pdu_builder() { return rach_indication_pdu_builder(msg.pdu); }
 };
 
 } // namespace fapi

@@ -474,8 +474,8 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_srs_indication(slot_point slot, co
   fapi::srs_indication_builder builder(msg);
   builder.set_slot(slot);
 
-  fapi::srs_indication_pdu_builder builder_pdu = builder.set_pdu(srs.rnti);
-  builder_pdu.set_metrics_parameters(time_advance);
+  fapi::srs_indication_pdu_builder builder_pdu = builder.get_pdu_builder();
+  builder_pdu.set_ue_specific_parameters(srs.rnti).set_metrics_parameters(time_advance);
 
   if (srs.iq_matrix_report) {
     unsigned nof_tx_ports =

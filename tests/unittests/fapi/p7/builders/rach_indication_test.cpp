@@ -27,14 +27,17 @@ TEST(rach_indication_builder_test, set_slot_stores_the_slot)
   EXPECT_EQ(slot, msg.slot);
 }
 
-TEST(rach_indication_builder_test, set_pdu_stores_the_occasion_parameters_without_preambles)
+TEST(rach_indication_builder_test, pdu_builder_stores_the_occasion_parameters_without_preambles)
 {
   std::optional<fapi_power_unit> avg_rssi   = fapi_power_unit(-70.F, 0.F, 0.F);
   std::optional<float>           avg_snr_dB = 10.5F;
   rach_indication                msg;
   rach_indication_builder        builder(msg);
 
-  builder.set_pdu(test_symbol_index, test_slot_index, test_ra_index, avg_rssi, avg_snr_dB);
+  builder.get_pdu_builder()
+      .set_time_domain_parameters(test_symbol_index, test_slot_index)
+      .set_frequency_domain_parameters(test_ra_index)
+      .set_power_parameters(avg_rssi, avg_snr_dB);
 
   const rach_indication_pdu& pdu = msg.pdu;
   EXPECT_EQ(test_symbol_index, pdu.symbol_index);
@@ -45,12 +48,12 @@ TEST(rach_indication_builder_test, set_pdu_stores_the_occasion_parameters_withou
   EXPECT_TRUE(pdu.preambles.empty());
 }
 
-TEST(rach_indication_builder_test, set_pdu_without_power_metrics_leaves_them_empty)
+TEST(rach_indication_builder_test, power_parameters_without_metrics_leave_them_empty)
 {
   rach_indication         msg;
   rach_indication_builder builder(msg);
 
-  builder.set_pdu(test_symbol_index, test_slot_index, test_ra_index, std::nullopt, std::nullopt);
+  builder.get_pdu_builder().set_power_parameters(std::nullopt, std::nullopt);
 
   EXPECT_FALSE(msg.pdu.avg_rssi.has_value());
   EXPECT_FALSE(msg.pdu.avg_snr_dB.has_value());
@@ -58,18 +61,18 @@ TEST(rach_indication_builder_test, set_pdu_without_power_metrics_leaves_them_emp
 
 TEST(rach_indication_builder_test, add_preamble_appends_preambles_in_order)
 {
-  rach_indication             msg;
-  rach_indication_builder     builder(msg);
-  rach_indication_pdu_builder pdu_builder = builder.set_pdu(test_symbol_index, test_slot_index, test_ra_index, {}, {});
-  std::array<rach_indication_pdu_preamble, 2> preambles = {
+  rach_indication                             msg;
+  rach_indication_builder                     builder(msg);
+  rach_indication_pdu_builder                 pdu_builder = builder.get_pdu_builder();
+  std::array<rach_indication_pdu_preamble, 2> preambles   = {
       rach_indication_pdu_preamble{.preamble_index        = 7,
-                                   .timing_advance_offset = phy_time_unit::from_seconds(2e-6),
-                                   .preamble_pwr          = fapi_power_unit(-80.F, 0.F, 0.F),
-                                   .preamble_snr_dB       = 12.F},
+                                     .timing_advance_offset = phy_time_unit::from_seconds(2e-6),
+                                     .preamble_pwr          = fapi_power_unit(-80.F, 0.F, 0.F),
+                                     .preamble_snr_dB       = 12.F},
       rach_indication_pdu_preamble{.preamble_index        = 63,
-                                   .timing_advance_offset = std::nullopt,
-                                   .preamble_pwr          = std::nullopt,
-                                   .preamble_snr_dB       = std::nullopt}};
+                                     .timing_advance_offset = std::nullopt,
+                                     .preamble_pwr          = std::nullopt,
+                                     .preamble_snr_dB       = std::nullopt}};
 
   for (const auto& preamble : preambles) {
     pdu_builder.add_preamble(
