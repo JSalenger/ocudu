@@ -9,6 +9,7 @@
 #include "ocudu/fapi/p7/messages/uci_pdu_definitions.h"
 #include "ocudu/ran/phy_time_unit.h"
 #include "ocudu/ran/rnti.h"
+#include <optional>
 
 namespace ocudu {
 namespace fapi {

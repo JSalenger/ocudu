@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "ocudu/adt/format.h"
 #include "ocudu/fapi/p7/messages/power_control_offset_ss.h"
 #include "ocudu/ran/csi_rs/csi_rs_types.h"
 #include "ocudu/ran/csi_rs/frequency_allocation_type.h"

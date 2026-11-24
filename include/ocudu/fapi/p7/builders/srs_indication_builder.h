@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "ocudu/adt/format.h"
 #include "ocudu/fapi/p7/messages/srs_indication.h"
 
 namespace ocudu {

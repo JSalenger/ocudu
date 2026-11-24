@@ -4,8 +4,8 @@
 
 #pragma once
 
-#include "formatter/formatter_helpers.h"
 #include "ocudu/fapi/fapi_power_unit.h"
+#include "ocudu/fapi/p7/messages/formatter/formatter_helpers.h"
 #include "ocudu/ran/rnti.h"
 #include "ocudu/ran/slot_point.h"
 #include "ocudu/ran/srs/srs_channel_matrix.h"

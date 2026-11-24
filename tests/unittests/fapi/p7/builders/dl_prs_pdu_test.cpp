@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "ocudu_test_requirements.h"
-#include "ocudu/adt/format.h"
 #include "ocudu/fapi/p7/builders/dl_prs_pdu_builder.h"
 #include <gtest/gtest.h>
 

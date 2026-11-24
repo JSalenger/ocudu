@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "ocudu/ran/uci/uci_mapping.h"
 #include "ocudu/ran/uci/uci_payload_type.h"
 #include "ocudu/support/units.h"
 
