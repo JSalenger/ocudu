@@ -204,16 +204,19 @@ TEST(dl_pdsch_pdu_builder_test, ldpc_base_graph_is_stored)
   }
 }
 
-TEST(dl_pdsch_pdu_builder_test, non_interleaved_common_ss_mapping_starts_at_crb_zero)
+TEST(dl_pdsch_pdu_builder_test, non_interleaved_common_ss_mapping_stores_the_coreset_start)
 {
+  static constexpr unsigned N_start_coreset = 12;
+
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.set_vrb_to_prb_interleaved_other_parameters().set_vrb_to_prb_non_interleaved_common_ss_parameters();
+  builder.set_vrb_to_prb_interleaved_other_parameters().set_vrb_to_prb_non_interleaved_common_ss_parameters(
+      N_start_coreset);
 
   const auto* mapping = std::get_if<dl_pdsch_pdu::non_interleaved_common_ss>(&pdu.mapping);
   ASSERT_NE(mapping, nullptr);
-  EXPECT_EQ(0, mapping->N_start_coreset);
+  EXPECT_EQ(N_start_coreset, mapping->N_start_coreset);
 }
 
 TEST(dl_pdsch_pdu_builder_test, non_interleaved_other_mapping_is_selected)

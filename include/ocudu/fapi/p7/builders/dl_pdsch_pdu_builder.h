@@ -184,10 +184,12 @@ public:
   /// \brief Sets the VRB to PRB mapping for non interleaved common search space for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
-  dl_pdsch_pdu_builder& set_vrb_to_prb_non_interleaved_common_ss_parameters()
+  /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
+  ///                            Section 7.3.1.6.
+  dl_pdsch_pdu_builder& set_vrb_to_prb_non_interleaved_common_ss_parameters(unsigned N_start_coreset)
   {
     auto& pdu_vrb_to_prb_mapping           = pdu.mapping.emplace<dl_pdsch_pdu::non_interleaved_common_ss>();
-    pdu_vrb_to_prb_mapping.N_start_coreset = 0U;
+    pdu_vrb_to_prb_mapping.N_start_coreset = N_start_coreset;
 
     return *this;
   }

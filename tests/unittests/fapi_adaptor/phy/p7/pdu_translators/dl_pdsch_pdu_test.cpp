@@ -59,7 +59,7 @@ static rb_allocation make_freq_allocation(fapi::dl_pdsch_pdu::vrb_to_prb_mapping
   vrb_to_prb::configuration vrb_to_prb_configuration;
 
   if (std::holds_alternative<fapi::dl_pdsch_pdu::non_interleaved_common_ss>(pdu_mapping)) {
-    vrb_to_prb_configuration = vrb_to_prb::create_non_interleaved_common_ss(0U);
+    vrb_to_prb_configuration = vrb_to_prb::create_non_interleaved_common_ss(coreset_start);
   } else if (std::holds_alternative<fapi::dl_pdsch_pdu::non_interleaved_other>(pdu_mapping)) {
     vrb_to_prb_configuration = vrb_to_prb::create_non_interleaved_other();
   } else if (std::holds_alternative<fapi::dl_pdsch_pdu::interleaved_common_type0_coreset0>(pdu_mapping)) {
@@ -85,7 +85,7 @@ static void set_vrb_to_prb_mapping_into_fapi_pdu(fapi::dl_pdsch_pdu_builder& bui
   // Non-interleaved cases.
   if (vrb_prb_mapping == vrb_to_prb::mapping_type::non_interleaved) {
     if (dci_format == dci_dl_format::f1_0 && is_common_search_space(ss)) {
-      builder.set_vrb_to_prb_non_interleaved_common_ss_parameters();
+      builder.set_vrb_to_prb_non_interleaved_common_ss_parameters(coreset_start);
       return;
     }
 

@@ -299,6 +299,9 @@ TEST_P(mac_fapi_pdsch_vrb_mapping_fixture, vrb_to_prb_mapping_is_selected_from_t
   EXPECT_EQ(GetParam().mapping, fapi_pdu.vrb_to_prb_mapping);
   ASSERT_EQ(GetParam().expected, get_vrb_mapping_kind(fapi_pdu));
   // The BWP of a PDSCH in CORESET 0 starts at the CORESET, so the CORESET starts at the first RB of the BWP.
+  if (const auto* common_ss = std::get_if<fapi::dl_pdsch_pdu::non_interleaved_common_ss>(&fapi_pdu.mapping)) {
+    EXPECT_EQ(0U, common_ss->N_start_coreset);
+  }
   if (const auto* type0 = std::get_if<fapi::dl_pdsch_pdu::interleaved_common_type0_coreset0>(&fapi_pdu.mapping)) {
     EXPECT_EQ(0U, type0->N_start_coreset);
     EXPECT_EQ(pdu_test.coreset_cfg->coreset0_crbs().length(), type0->N_bwp_init_size);
@@ -362,6 +365,44 @@ INSTANTIATE_TEST_SUITE_P(mappings,
                                               static_cast<unsigned>(param_info.param.search_space),
                                               param_info.param.in_coreset0);
                          });
+
+/// Returns a non-interleaved CORESET other than CORESET 0 whose first RB group is the given one.
+static coreset_configuration build_non_coreset0_configuration_from_rb_group(unsigned first_rb_group)
+{
+  static constexpr unsigned nof_freq_resources       = 4;
+  static constexpr unsigned duration                 = 1;
+  static constexpr unsigned pdcch_dmrs_scrambling_id = 10;
+
+  freq_resource_bitmap freq_resources(pdcch_constants::MAX_NOF_FREQ_RESOURCES);
+  freq_resources.fill(first_rb_group, first_rb_group + nof_freq_resources);
+
+  return coreset_configuration{to_coreset_id(1),
+                               freq_resources,
+                               duration,
+                               std::nullopt,
+                               coreset_configuration::precoder_granularity_type::same_as_reg_bundle,
+                               pdcch_dmrs_scrambling_id};
+}
+
+TEST(mac_fapi_pdsch_pdu_conversor_test, non_interleaved_common_ss_mapping_starts_at_the_coreset)
+{
+  static constexpr unsigned nof_rbs_per_rb_group = 6;
+  // The test BWP starts at CRB 10, so a CORESET starting at RB group 2 (CRB 12) starts 2 RBs after the BWP start.
+  static constexpr unsigned first_rb_group = 2;
+
+  dl_msg_allocation_test_helper pdu_test = build_valid_dl_msg_alloc_pdu();
+  *pdu_test.coreset_cfg                  = build_non_coreset0_configuration_from_rb_group(first_rb_group);
+  pdsch_information& pdsch               = pdu_test.pdu.pdsch_cfg;
+  pdsch.vrb_prb_mapping                  = vrb_to_prb::mapping_type::non_interleaved;
+  pdsch.dci_fmt                          = dci_dl_format::f1_0;
+  pdsch.ss_set_type                      = search_space_set_type::type3;
+
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
+
+  const auto* mapping = std::get_if<fapi::dl_pdsch_pdu::non_interleaved_common_ss>(&fapi_pdu.mapping);
+  ASSERT_NE(mapping, nullptr);
+  EXPECT_EQ(first_rb_group * nof_rbs_per_rb_group - pdu_test.bwp_cfg->crbs.start(), mapping->N_start_coreset);
+}
 
 TEST(mac_fapi_pdsch_pdu_conversor_test, pdsch_in_a_non_coreset0_uses_the_bwp_as_its_bandwidth)
 {
