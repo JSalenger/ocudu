@@ -130,6 +130,12 @@ async_task<bool> ocudu_scheduler_adapter::handle_ue_reconfiguration_request(cons
       cg_dtx->set_cs_rnti(msg.ue_index, msg.assigned_cs_rnti.value());
     }
 
+    // The grants of a RACH-less handover precede the arrival of the UE, so the RLF detection waits for its first PUSCH.
+    // It is armed before the scheduler issues the first grant.
+    if (msg.sched_cfg.rach_less_ho.has_value()) {
+      rlf_handler.handle_rach_less_ho_start(msg.ue_index);
+    }
+
     // Reconfigure UE in the scheduler.
     sched_impl->handle_ue_reconfiguration_request(make_scheduler_ue_reconfiguration_request(msg));
 

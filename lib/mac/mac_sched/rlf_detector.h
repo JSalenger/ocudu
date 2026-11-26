@@ -52,6 +52,8 @@ public:
     ues[ue_index].ko_counters[0].store(0, std::memory_order_relaxed);
     ues[ue_index].ko_counters[1].store(0, std::memory_order_relaxed);
     ues[ue_index].ko_counters[2].store(0, std::memory_order_relaxed);
+    ues[ue_index].awaiting_first_pusch.store(false, std::memory_order_relaxed);
+    ues[ue_index].rach_less_ho_started.store(false, std::memory_order_relaxed);
 
     // Save notifier that is going to be used to report RLFs.
     ues[ue_index].notifier = &notifier;
@@ -66,6 +68,8 @@ public:
     ues[ue_index].ko_counters[0].store(cell.max_consecutive_dl_kos + 1, std::memory_order_relaxed);
     ues[ue_index].ko_counters[1].store(cell.max_consecutive_ul_kos + 1, std::memory_order_relaxed);
     ues[ue_index].ko_counters[2].store(cell.max_consecutive_csi_dtx + 1, std::memory_order_relaxed);
+    ues[ue_index].awaiting_first_pusch.store(false, std::memory_order_relaxed);
+    ues[ue_index].rach_less_ho_started.store(false, std::memory_order_relaxed);
 
     // Remove notifier.
     ues[ue_index].notifier = nullptr;
@@ -76,13 +80,41 @@ public:
     handle_event(cell_index, ue_index, mac_rlf_cause::max_consecutive_harq_kos, ack);
   }
 
+  /// Ignores the CRC KOs of a UE in RACH-less handover until its first CRC OK, which counts as its access to the cell.
+  void handle_rach_less_ho_start(du_ue_index_t ue_index)
+  {
+    ocudu_assert(ue_index < MAX_NOF_DU_UES, "Invalid ue_index={}", ue_index);
+    // A UE accesses its cell without random access once, so later reconfigurations carrying the same configuration do
+    // not arm the detection again.
+    if (ues[ue_index].rach_less_ho_started.exchange(true, std::memory_order_relaxed)) {
+      return;
+    }
+    ues[ue_index].awaiting_first_pusch.store(true, std::memory_order_relaxed);
+  }
+
   void handle_crc(du_ue_index_t ue_index, du_cell_index_t cell_index, bool crc)
   {
+    ocudu_assert(ue_index < MAX_NOF_DU_UES, "Invalid ue_index={}", ue_index);
+    if (ues[ue_index].awaiting_first_pusch.load(std::memory_order_relaxed)) {
+      // The UE is granted its first PUSCH before it reaches the cell, so a CRC KO says nothing about the radio link.
+      if (not crc) {
+        return;
+      }
+      // The first PUSCH of a RACH-less handover is the access of the UE to the cell, like the C-RNTI CE of a random
+      // access.
+      ues[ue_index].awaiting_first_pusch.store(false, std::memory_order_relaxed);
+      handle_crnti_ce(ue_index);
+      return;
+    }
     handle_event(cell_index, ue_index, mac_rlf_cause::max_consecutive_crc_kos, crc);
   }
 
   void handle_csi(du_ue_index_t ue_index, du_cell_index_t cell_index, bool csi_decoded)
   {
+    // A UE in RACH-less handover can miss its CSI before its first PUSCH, as its grants precede its arrival.
+    if (not csi_decoded and ues[ue_index].awaiting_first_pusch.load(std::memory_order_relaxed)) {
+      return;
+    }
     handle_event(cell_index, ue_index, mac_rlf_cause::max_consecutive_csi_dtx, csi_decoded);
   }
 
@@ -93,6 +125,7 @@ public:
     ues[ue_index].ko_counters[0].store(0, std::memory_order_relaxed);
     ues[ue_index].ko_counters[1].store(0, std::memory_order_relaxed);
     ues[ue_index].ko_counters[2].store(0, std::memory_order_relaxed);
+    ues[ue_index].awaiting_first_pusch.store(false, std::memory_order_relaxed);
     if (not ctrl_exec.defer([this, ue_index]() {
           auto* notifier = ues[ue_index].notifier;
           if (notifier != nullptr) {
@@ -163,7 +196,11 @@ private:
   struct ue_context {
     // DL for index 0, UL for index 1, CSI for index 2.
     std::array<std::atomic<unsigned>, 3> ko_counters{};
-    mac_ue_radio_link_notifier*          notifier = nullptr;
+    /// Whether the UE is in RACH-less handover and has not had a PUSCH decoded yet.
+    std::atomic<bool> awaiting_first_pusch{false};
+    /// Whether the detection was armed for a RACH-less handover of the UE.
+    std::atomic<bool>           rach_less_ho_started{false};
+    mac_ue_radio_link_notifier* notifier = nullptr;
   };
 
   std::array<ue_context, MAX_NOF_DU_UES> ues;
