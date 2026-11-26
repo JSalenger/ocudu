@@ -7,6 +7,7 @@
 
 #include "apps/helpers/ntn/ntn_satellite_config.h"
 #include "ocudu/ran/ntn.h"
+#include "ocudu/ran/ntn_cell_params.h"
 #include <chrono>
 #include <optional>
 #include <vector>
@@ -121,6 +122,18 @@ struct du_high_unit_ntn_serving_cell_config {
   bool ue_specific_koffset_enabled = false;
   /// Margin added to the reported T_TA. At least \c ta_report_offset_threshold.
   std::chrono::milliseconds ue_specific_koffset_margin{2};
+  /// \brief Whether handovers into this cell skip random access (\c rach-LessHO-r18, TS 38.331).
+  ///
+  /// Applies to UEs indicating rach-LessHandoverDG-r18 for the band of the cell. Other UEs use random access. The DU
+  /// does not know the source carrier, so it assumes intra-frequency handovers and does not check
+  /// rach-LessHandoverInterFreq-r18.
+  bool rach_less_ho_enabled = false;
+  /// N_TA the UE applies in this cell after a RACH-less handover (\c targetNTA-r18).
+  rach_less_ho_nta rach_less_ho_target_nta = rach_less_ho_nta::zero;
+  /// Minimum time between two grants for the first PUSCH of a RACH-less handover.
+  std::chrono::milliseconds rach_less_ho_min_grant_period{5};
+  /// Target size, in bytes, of each grant for the first PUSCH of a RACH-less handover.
+  unsigned rach_less_ho_grant_size = 32;
   /// Moving reference location for NTN Earth-moving cell (R18).
   std::optional<geodetic_coordinates_t> moving_ref_location;
   /// Satellite switch with resynchronization parameters (R18).

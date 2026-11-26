@@ -242,6 +242,43 @@ static void configure_cli11_ntn_args(CLI::App&                             app,
       ->range(0U, 63U)
       ->capture_default_str();
 
+  // RACH-less handover into this cell.
+  add_option(
+      app,
+      "--rach_less_ho_enabled",
+      serv_cell_ntn_config.rach_less_ho_enabled,
+      "Whether handovers into this cell skip random access, for UEs supporting rach-LessHandoverDG-r18. Enable it "
+      "only if the handovers into this cell come from cells on the same carrier: the DU does not know the source "
+      "carrier, so it does not check rach-LessHandoverInterFreq-r18")
+      ->capture_default_str();
+  add_option(app,
+             "--rach_less_ho_target_nta",
+             serv_cell_ntn_config.rach_less_ho_target_nta,
+             "N_TA the UE applies in this cell after a RACH-less handover. Use zero between satellites; source suits "
+             "only a source cell with the same uplink timing (TS 38.331 configures it for a mobile IAB source cell)")
+      ->default_str("zero")
+      ->transform(CLI::CheckedTransformer(std::map<std::string, rach_less_ho_nta>{{"zero", rach_less_ho_nta::zero},
+                                                                                  {"source", rach_less_ho_nta::source}},
+                                          CLI::ignore_case));
+  add_option(
+      app,
+      "--rach_less_ho_min_grant_period",
+      serv_cell_ntn_config.rach_less_ho_min_grant_period,
+      "Minimum time, in milliseconds, between two dynamic PUSCH grants (not configured grants) that the DU gives "
+      "a UE for its first uplink transmission of a RACH-less handover. The grants repeat until that "
+      "transmission is received. A shorter period cuts the handover interruption at the cost of unused PUSCH "
+      "resources")
+      ->capture_default_str()
+      ->check(CLI::Range(1, 80));
+  add_option(
+      app,
+      "--rach_less_ho_grant_size",
+      serv_cell_ntn_config.rach_less_ho_grant_size,
+      "Target size, in bytes, of each grant for the first PUSCH of a RACH-less handover, capped by the free PRBs "
+      "at the Msg3 MCS. It must fit the RRCReconfigurationComplete with its PDCP, RLC and MAC headers")
+      ->capture_default_str()
+      ->check(CLI::Range(16, 512));
+
   // Broadcast Ephemeris Info type in SIB19.
   add_option(app,
              "--use_state_vector",

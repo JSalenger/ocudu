@@ -81,6 +81,7 @@ add_executable(du_ran_resource_manager_test
         du_drx_resource_manager_test.cpp
         du_tar_config_test.cpp
         du_ue_koffset_config_test.cpp
+        du_rach_less_ho_config_test.cpp
         du_csi_codebook_config_test.cpp
         du_pdsch_mimo_layers_config_test.cpp
         du_pusch_mimo_config_test.cpp

@@ -3630,8 +3630,26 @@ void ocudu::odu::calculate_reconfig_with_sync_diff(asn1::rrc_nr::recfg_with_sync
 
   asn1::number_to_enum(out.t304, du_cell_cfg.si.ue_timers_and_constants.t304.count());
 
+  // In case of RACH-less handover, as per TS 38.321, Section 5.33. The UE skips random access, so the CFRA preamble
+  // is left out even if reserved.
+  if (dest.rach_less_ho.has_value()) {
+    out.rach_less_ho_r18.set_present();
+    rach_less_ho_r18_s& rach_less_ho = *out.rach_less_ho_r18;
+    // The network always configures targetNTA-r18, as per TS 38.331.
+    rach_less_ho.target_nta_r18_present = true;
+    rach_less_ho.target_nta_r18.value   = dest.rach_less_ho->target_nta == rach_less_ho_nta::zero
+                                              ? rach_less_ho_r18_s::target_nta_r18_opts::zero
+                                              : rach_less_ho_r18_s::target_nta_r18_opts::source;
+    // In an NTN cell without configured grant, the beam is indicated by ssb-Index. The DU only enables RACH-less
+    // handover into cells with a single SSB.
+    const auto ssb_indexes = du_cell_cfg.ran.ssb_cfg.ssb_beams.transmitted_indexes();
+    ocudu_assert(ssb_indexes.size() == 1, "RACH-less handover requires a cell with a single SSB");
+    rach_less_ho.beam_ind_r18_present           = true;
+    rach_less_ho.beam_ind_r18.set_ssb_idx_r18() = ssb_indexes.front();
+  }
+
   // In case of CFRA.
-  out.rach_cfg_ded_present = dest.cfra.has_value();
+  out.rach_cfg_ded_present = dest.cfra.has_value() and not dest.rach_less_ho.has_value();
   if (out.rach_cfg_ded_present) {
     const auto&     rach_common = *du_cell_cfg.ran.ul_cfg_common.init_ul_bwp.rach_cfg_common;
     rach_cfg_ded_s& rach_ded    = out.rach_cfg_ded.set_ul();

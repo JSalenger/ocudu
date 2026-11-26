@@ -56,6 +56,11 @@ struct ntn_cell_params {
   /// UE-specific Koffset derivation. Absent when every UE keeps the cell-specific Koffset.
   std::optional<ue_koffset_config> ue_koffset_cfg;
 
+  /// \brief RACH-less handover into this cell, for UEs indicating rach-LessHandoverDG-r18 for its band.
+  ///
+  /// Absent when every handover into this cell uses random access.
+  std::optional<rach_less_ho_config> rach_less_ho;
+
   /// \brief Uplink timing advance T_TA of a UE at the cell reference location (TS 38.211, Section 4.3.1).
   ///
   /// Estimated from the ephemeris and the cell reference location - referenceLocation, or

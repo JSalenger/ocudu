@@ -14,6 +14,7 @@
 #include "ocudu/mac/mac_lc_config.h"
 #include "ocudu/ran/logical_channel/lcid.h"
 #include "ocudu/ran/meas_gap_config.h"
+#include "ocudu/ran/ntn_cell_params.h"
 #include "ocudu/ran/physical_cell_group.h"
 #include "ocudu/ran/qos/qos_parameters.h"
 #include "ocudu/ran/rb_id.h"
@@ -79,6 +80,8 @@ struct du_ue_resource_config {
   static_vector<meas_gap_config, MAX_NOF_PRS_FREQ_LAYERS> prs_meas_gaps;
   /// Resources allocated for contention-free random access (CFRA).
   std::optional<cfra_config> cfra;
+  /// RACH-less handover into the PCell, present while the UE is handed over without random access.
+  std::optional<rach_less_ho_config> rach_less_ho;
   /// Whether the UE accepts a Differential Koffset MAC CE, as per TS 38.321, Section 5.18.24.
   bool ue_specific_koffset_supported = false;
 };

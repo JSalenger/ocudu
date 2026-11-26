@@ -529,6 +529,12 @@ static ntn_cell_params make_ntn_cell_params(const du_high_unit_ntn_serving_cell_
     ntn.ue_koffset_cfg = ue_koffset_config{cfg.ue_specific_koffset_margin};
   }
 
+  if (cfg.rach_less_ho_enabled) {
+    ntn.rach_less_ho = rach_less_ho_config{.target_nta       = cfg.rach_less_ho_target_nta,
+                                           .min_grant_period = cfg.rach_less_ho_min_grant_period,
+                                           .grant_size       = cfg.rach_less_ho_grant_size};
+  }
+
   // Derived from PUSCH config.
   ntn.ul_harq_mode_b = ul_harq_mode_b;
 

@@ -203,6 +203,61 @@ static void update_tar_config(cell_group_config&           cell_grp_cfg,
   cell_grp_cfg.mcg_cfg.tar_cfg.emplace(tar);
 }
 
+namespace {
+
+/// [Implementation-defined] Outcome of the check of whether a UE handed over into a cell may skip random access.
+enum class rach_less_ho_eligibility : uint8_t {
+  eligible,
+  disabled_in_cell,
+  multiple_ssbs_in_cell,
+  no_ue_capabilities,
+  not_supported_by_ue
+};
+
+} // namespace
+
+static const char* get_rach_less_ho_eligibility_cause(rach_less_ho_eligibility eligibility)
+{
+  switch (eligibility) {
+    case rach_less_ho_eligibility::eligible:
+      return "eligible";
+    case rach_less_ho_eligibility::disabled_in_cell:
+      return "RACH-less handover is disabled in the cell";
+    case rach_less_ho_eligibility::multiple_ssbs_in_cell:
+      return "the cell transmits more than one SSB";
+    case rach_less_ho_eligibility::no_ue_capabilities:
+      return "UE capabilities unknown";
+    case rach_less_ho_eligibility::not_supported_by_ue:
+      return "UE does not support rach-LessHandoverDG-r18 in the band of the cell";
+  }
+  return "invalid";
+}
+
+/// \brief Checks whether a UE handed over into a cell may skip random access, as per TS 38.321, Section 5.33.
+///
+/// The UE monitors the PDCCH of its first uplink grant on the SSB given by the handover command. The DU does not know
+/// which SSB the UE sees best, so only a cell with a single SSB qualifies. The source carrier is not known to the DU
+/// either, so \c rach-LessHandoverInterFreq-r18 is not checked: the cell option assumes intra-frequency handovers.
+static rach_less_ho_eligibility check_rach_less_ho_eligibility(const du_cell_config&        cell_cfg,
+                                                               const ue_capability_summary* ue_caps)
+{
+  const auto& ntn_params = cell_cfg.ran.ntn_params;
+  if (not ntn_params.has_value() or not ntn_params->is_enabled() or not ntn_params->rach_less_ho.has_value()) {
+    return rach_less_ho_eligibility::disabled_in_cell;
+  }
+  if (cell_cfg.ran.ssb_cfg.ssb_beams.nof_transmitted() != 1) {
+    return rach_less_ho_eligibility::multiple_ssbs_in_cell;
+  }
+  if (ue_caps == nullptr) {
+    return rach_less_ho_eligibility::no_ue_capabilities;
+  }
+  const auto band_it = ue_caps->bands.find(cell_cfg.ran.dl_carrier.band);
+  if (band_it == ue_caps->bands.end() or not band_it->second.rach_less_ho_dg_supported) {
+    return rach_less_ho_eligibility::not_supported_by_ue;
+  }
+  return rach_less_ho_eligibility::eligible;
+}
+
 unsigned du_ran_resource_manager_impl::get_max_nof_established_ue_contexts(du_cell_index_t cell_index) const
 {
   return cell_ue_ctxts[cell_index].max_nof_established;
@@ -452,6 +507,25 @@ du_ran_resource_manager_impl::update_context(du_ue_index_t                      
     update_tar_config(ue_mcg.cell_group, cell_cfg_list, *u.ue_cap_manager.summary(), ue_index, logger);
     ue_mcg.ue_specific_koffset_supported =
         supports_ue_specific_koffset(ue_mcg.cell_group, cell_cfg_list, *u.ue_cap_manager.summary());
+  }
+
+  // > Choose how a UE handed over into the PCell accesses it: without random access if eligible, otherwise with random
+  // access. A reconfiguration without handover preparation information keeps the previous choice, so that the grants
+  // of a UE that has not arrived yet keep their configured period and size.
+  if (not upd_req.ho_prep_info.empty() and ue_mcg.cell_group.cells.contains(SERVING_PCELL_IDX)) {
+    ue_mcg.rach_less_ho.reset();
+    const du_cell_config&          pcell_cfg   = cell_cfg_list[pcell_idx];
+    const rach_less_ho_eligibility eligibility = check_rach_less_ho_eligibility(pcell_cfg, ue_caps_summary);
+    if (eligibility == rach_less_ho_eligibility::eligible) {
+      ue_mcg.rach_less_ho = pcell_cfg.ran.ntn_params->rach_less_ho;
+      logger.info("cell={} ue={}: Handover without random access", pcell_idx, ue_index);
+    } else if (eligibility != rach_less_ho_eligibility::disabled_in_cell) {
+      // A cell without RACH-less handover is the default, so only the cells that enable it log their decision.
+      logger.info("cell={} ue={}: Handover with random access. Cause: {}",
+                  pcell_idx,
+                  ue_index,
+                  get_rach_less_ho_eligibility_cause(eligibility));
+    }
   }
 
   // > Update UE SRBs and DRBs.

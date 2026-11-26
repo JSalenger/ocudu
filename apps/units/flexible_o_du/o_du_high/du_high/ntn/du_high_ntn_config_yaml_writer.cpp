@@ -53,6 +53,14 @@ void ocudu::fill_ntn_config_in_yaml_schema(YAML::Node& node, const du_high_unit_
       ntn_node["ue_specific_koffset_margin"] = static_cast<unsigned>(serving.ue_specific_koffset_margin.count());
     }
 
+    ntn_node["rach_less_ho_enabled"] = serving.rach_less_ho_enabled;
+    if (serving.rach_less_ho_enabled) {
+      ntn_node["rach_less_ho_target_nta"] =
+          serving.rach_less_ho_target_nta == rach_less_ho_nta::zero ? "zero" : "source";
+      ntn_node["rach_less_ho_min_grant_period"] = static_cast<unsigned>(serving.rach_less_ho_min_grant_period.count());
+      ntn_node["rach_less_ho_grant_size"]       = serving.rach_less_ho_grant_size;
+    }
+
     if (serving.reference_location) {
       ntn_node["reference_location"] = build_geodetic_yaml_node(*serving.reference_location, false);
     }
