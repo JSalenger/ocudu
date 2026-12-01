@@ -226,11 +226,6 @@ pusch_processor_validator_impl::is_valid(const pusch_processor::common_parameter
     if (dmrs_config.dmrs != dmrs_config_type::type1) {
       return make_unexpected("Only DM-RS Type 1 is currently supported.");
     }
-
-    // Only two CDM groups without data is supported.
-    if (dmrs_config.nof_cdm_groups_without_data != 2) {
-      return make_unexpected("Only two CDM groups without data are currently supported.");
-    }
   } else {
     // Frequency allocation must be contiguous.
     if (!common.freq_alloc.is_contiguous()) {

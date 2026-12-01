@@ -220,12 +220,6 @@ const std::vector<test_case_t> pusch_processor_validator_test_data = {
     {[] {
        test_pdu pdu                                                                               = base_pdu;
        std::get<pusch_processor::dmrs_configuration>(pdu.common.dmrs).nof_cdm_groups_without_data = 1;
-       return pdu;
-     },
-     R"(Only two CDM groups without data are currently supported\.)"},
-    {[] {
-       test_pdu pdu                                                                               = base_pdu;
-       std::get<pusch_processor::dmrs_configuration>(pdu.common.dmrs).nof_cdm_groups_without_data = 1;
        pdu.ues.front().dmrs_ports                                                                 = make_dmrs_ports(3);
        return pdu;
      },
@@ -432,6 +426,18 @@ TEST_F(PuschProcessorFixture, PuschProcessorValidatorSuccessPath)
 
   // The base PDU is fully valid and should exercise the success return path.
   error_type<std::string> validator_out = validate(*pdu_validator, base_pdu);
+  ASSERT_TRUE(validator_out.has_value()) << "Validation should succeed.";
+}
+
+TEST_F(PuschProcessorFixture, PuschProcessorValidatorDataMultiplexedWithDmrs)
+{
+  ASSERT_NE(pdu_validator, nullptr);
+
+  // A single CDM group without data multiplexes UL-SCH with the DM-RS of port 0 in the DM-RS OFDM symbols.
+  test_pdu pdu                                                                               = base_pdu;
+  std::get<pusch_processor::dmrs_configuration>(pdu.common.dmrs).nof_cdm_groups_without_data = 1;
+
+  error_type<std::string> validator_out = validate(*pdu_validator, pdu);
   ASSERT_TRUE(validator_out.has_value()) << "Validation should succeed.";
 }
 
