@@ -37,9 +37,6 @@ void f1ap_du_ue_context_modification_procedure::operator()(coro_context<async_ta
   }
   CORO_AWAIT_VALUE(du_response, ue.du_handler.request_ue_context_update(du_request));
 
-  // Set that the UE has a pending RRC configuration.
-  ue.context.rrc_state = f1ap_ue_context::ue_rrc_state::config_pending;
-
   // "If the UE CONTEXT MODIFICATION REQUEST message contains the RRC-Container IE, the gNB-DU shall send the
   // corresponding RRC message to the UE."
   if (du_response.result and req->rrc_container_present) {
@@ -51,6 +48,11 @@ void f1ap_du_ue_context_modification_procedure::operator()(coro_context<async_ta
           "{}: Ignoring RRC Delivery status request. Cause: Lower layers have not confirmed RRC container delivery",
           f1ap_log_prefix{ue.context, name()});
     }
+    // Delay config_pending until the RRC message has been transmitted: an in-flight UL SRB message (e.g.
+    // a concurrent NAS request) arriving before transmission would otherwise trigger on_ue_config_applied
+    // prematurely, causing the scheduler to exit fallback and use the DRB-associated PDCCH search space
+    // for the remaining RRC Reconfiguration segments before the UE has applied the new configuration.
+    ue.context.rrc_state = f1ap_ue_context::ue_rrc_state::config_pending;
   }
 
   if (req->tx_action_ind_present) {
