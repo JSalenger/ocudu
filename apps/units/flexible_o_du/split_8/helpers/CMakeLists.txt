@@ -9,7 +9,8 @@ set(SOURCES
         ru_sdr_config_translator.cpp
         ru_sdr_config_validator.cpp
         ru_sdr_config_yaml_writer.cpp
-        ru_sdr_factories.cpp)
+        ru_sdr_factories.cpp
+        ru_sdr_lower_phy_cli11_schema.cpp)
 
 add_library(ocudu_split_8_app_unit_helpers STATIC ${SOURCES})
 target_link_libraries(ocudu_split_8_app_unit_helpers ocudu_ru_sdr ocudu_lower_phy ocudu_app_helpers)
