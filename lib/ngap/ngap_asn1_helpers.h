@@ -334,9 +334,9 @@ inline bool fill_ngap_pdu_session_resource_setup_request(
       if (!setup_item.pdu_session_nas_pdu.resize(asn1_session_item.pdu_session_nas_pdu.size())) {
         return false;
       }
-      std::copy(asn1_session_item.pdu_session_nas_pdu.begin(),
-                asn1_session_item.pdu_session_nas_pdu.end(),
-                setup_item.pdu_session_nas_pdu.begin());
+      copy(asn1_session_item.pdu_session_nas_pdu.begin(),
+           asn1_session_item.pdu_session_nas_pdu.end(),
+           setup_item.pdu_session_nas_pdu.begin());
     }
 
     cu_cp_pdu_session_resource_setup_msg.pdu_session_res_setup_items.emplace(setup_item.pdu_session_id,
@@ -368,8 +368,7 @@ inline bool fill_ngap_pdu_session_resource_setup_request(
       if (!setup_item.pdu_session_nas_pdu.resize(asn1_session_item.nas_pdu.size())) {
         return false;
       }
-      std::copy(
-          asn1_session_item.nas_pdu.begin(), asn1_session_item.nas_pdu.end(), setup_item.pdu_session_nas_pdu.begin());
+      copy(asn1_session_item.nas_pdu.begin(), asn1_session_item.nas_pdu.end(), setup_item.pdu_session_nas_pdu.begin());
     }
 
     cu_cp_pdu_session_resource_setup_msg.pdu_session_res_setup_items.emplace(setup_item.pdu_session_id,
@@ -609,7 +608,7 @@ inline bool fill_ngap_pdu_session_resource_modify_item_base(
     if (!modify_item.nas_pdu.resize(asn1_session_item.nas_pdu.size())) {
       return false;
     }
-    std::copy(asn1_session_item.nas_pdu.begin(), asn1_session_item.nas_pdu.end(), modify_item.nas_pdu.begin());
+    copy(asn1_session_item.nas_pdu.begin(), asn1_session_item.nas_pdu.end(), modify_item.nas_pdu.begin());
   }
 
   return true;
