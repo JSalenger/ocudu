@@ -95,4 +95,10 @@ std::shared_ptr<lower_phy_factory> ocudu::create_ru_sdr_lower_phy_factory(const 
   return create_lower_phy_factory_sw(downlink_proc_factory, uplink_proc_factory);
 }
 
+std::unique_ptr<radio_factory> ocudu::decorate_ru_sdr_radio_factory(std::unique_ptr<radio_factory> base)
+{
+  // The OCUDU lower PHY uses the radio as it is.
+  return base;
+}
+
 #endif // OCUDU_HAS_LOWER_PHY_PLUGIN
