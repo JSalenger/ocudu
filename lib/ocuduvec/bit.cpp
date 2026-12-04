@@ -6,8 +6,10 @@
 #include "ocudu/ocuduvec/copy.h"
 #include "ocudu/ocuduvec/zero.h"
 #include "ocudu/support/math/bit_ops.h"
+#include "ocudu/support/math/endianess_convert.h"
 #include "ocudu/support/math/math_utils.h"
 #include "ocudu/support/ocudu_assert.h"
+#include <cstring>
 
 #ifdef __x86_64__
 #include <immintrin.h>
@@ -359,42 +361,98 @@ void ocudu::ocuduvec::copy_offset(ocudu::bit_buffer&       output,
                in_offset,
                nof_bits);
 
-  ocudu_assert(input.size() - in_offset >= nof_bits,
+  ocudu_assert(output.size() - out_offset >= nof_bits,
                "Output buffer size (i.e., {}) and writing offset (i.e., {}) cannot accomodate copy size of {} bits.",
                output.size(),
                out_offset,
                nof_bits);
 
-  // 8 bit per word.
   static constexpr unsigned bits_per_word = 8U;
+  static constexpr unsigned bytes_per_u64 = sizeof(uint64_t);
+  static constexpr unsigned bits_per_u64  = bits_per_word * bytes_per_u64;
 
-  unsigned in_start_word = in_offset / bits_per_word;
-  unsigned in_start_mod  = in_offset % bits_per_word;
-
-  unsigned out_start_word = out_offset / bits_per_word;
-  unsigned out_start_mod  = out_offset % bits_per_word;
+  unsigned out_start_mod = out_offset % bits_per_word;
 
   unsigned remaining_bits = nof_bits;
 
   unsigned i_bit = 0;
-  if ((in_start_mod == 0) && (out_start_mod == 0)) {
-    // Determine the number of bit words to copy.
-    unsigned nof_words = nof_bits / bits_per_word;
 
-    // Get the buffer views.
-    span<uint8_t>       out_buffer = output.get_buffer().subspan(out_start_word, nof_words);
-    span<const uint8_t> in_buffer  = input.get_buffer().subspan(in_start_word, nof_words);
-
-    // Copy data.
-    ocuduvec::copy(out_buffer, in_buffer);
-
-    // Compute the remaining bits to copy.
-    remaining_bits -= nof_words * bits_per_word;
-
-    // Increment input offset.
-    i_bit += nof_words * bits_per_word;
+  // Insert the head bits up to the next output byte boundary, so that the rest of the copy writes whole output bytes.
+  if ((remaining_bits != 0) && (out_start_mod != 0)) {
+    unsigned nof_head_bits = std::min(remaining_bits, bits_per_word - out_start_mod);
+    output.insert(input.extract<uint8_t>(in_offset, nof_head_bits), out_offset, nof_head_bits);
+    remaining_bits -= nof_head_bits;
+    i_bit += nof_head_bits;
   }
 
+  // Each output byte takes its 8 bits from two consecutive input bytes: the last (8 - shift) bits of the first one and
+  // the first shift bits of the second one. The shift is the same for every remaining output byte.
+  unsigned pos   = in_offset + i_bit;
+  unsigned shift = pos % bits_per_word;
+
+  // Views that start at the input byte holding the next bit to copy and at the next output byte to write.
+  span<const uint8_t> in_bytes  = input.get_buffer();
+  span<uint8_t>       out_bytes = output.get_buffer();
+  in_bytes                      = in_bytes.last(in_bytes.size() - pos / bits_per_word);
+  out_bytes                     = out_bytes.last(out_bytes.size() - (out_offset + i_bit) / bits_per_word);
+
+  // Handle byte-aligned input and output.
+  if (shift == 0) {
+    // Copy the whole bytes.
+    unsigned nof_bytes = remaining_bits / bits_per_word;
+    ocuduvec::copy(out_bytes.first(nof_bytes), in_bytes.first(nof_bytes));
+
+    remaining_bits -= nof_bytes * bits_per_word;
+    i_bit += nof_bytes * bits_per_word;
+  }
+
+  // Handle byte-unaligned input and byte-aligned output.
+  if ((remaining_bits != 0) && (shift != 0)) {
+    // Copy 64 bits per iteration. Each iteration reads 9 input bytes, the 9th one provides the last shift bits. The
+    // number of iterations is limited by the remaining bits and by the input bytes available to read.
+    unsigned nof_u64 = 0;
+    if (in_bytes.size() >= bytes_per_u64 + 1) {
+      nof_u64 = std::min(remaining_bits / bits_per_u64,
+                         static_cast<unsigned>((in_bytes.size() - bytes_per_u64 - 1) / bytes_per_u64 + 1));
+    }
+    for (unsigned end = pos + nof_u64 * bits_per_u64; pos != end; pos += bits_per_u64) {
+      // Load 8 input bytes in big-endian order. The first input bit becomes the most significant bit of the word, so a
+      // left shift moves bits across byte boundaries in the bit buffer order.
+      uint64_t word = read_u64_be(in_bytes.first(bytes_per_u64));
+
+      // Discard the shift bits that precede the copy and fill the least significant bits from the 9th input byte.
+      word = (word << shift) | (in_bytes[bytes_per_u64] >> (bits_per_word - shift));
+
+      // Store 8 output bytes in the bit buffer order.
+      write_u64_be(out_bytes.first(bytes_per_u64), word);
+
+      // Advance data views.
+      in_bytes  = in_bytes.last(in_bytes.size() - bytes_per_u64);
+      out_bytes = out_bytes.last(out_bytes.size() - bytes_per_u64);
+    }
+    remaining_bits -= nof_u64 * bits_per_u64;
+    i_bit += nof_u64 * bits_per_u64;
+
+    // Copy the remaining whole bytes one at a time. Each iteration reads 2 input bytes.
+    unsigned nof_bytes = 0;
+    if (in_bytes.size() >= 2) {
+      nof_bytes = std::min(remaining_bits / bits_per_word, static_cast<unsigned>(in_bytes.size()) - 1);
+    }
+    for (unsigned end = pos + nof_bytes * bits_per_word; pos != end; pos += bits_per_word) {
+      // Join the two input bytes into a 16-bit window and keep the 8 bits that start at the shift position.
+      unsigned window   = (static_cast<unsigned>(in_bytes[0]) << bits_per_word) | static_cast<unsigned>(in_bytes[1]);
+      out_bytes.front() = static_cast<uint8_t>(window >> (bits_per_word - shift));
+
+      // Advance data views.
+      in_bytes  = in_bytes.last(in_bytes.size() - 1);
+      out_bytes = out_bytes.last(out_bytes.size() - 1);
+    }
+    remaining_bits -= nof_bytes * bits_per_word;
+    i_bit += nof_bytes * bits_per_word;
+  }
+
+  // Copy the bits left by the previous cases, which are fewer than a byte unless the end of the input buffer prevents
+  // the faster copies.
   for (; remaining_bits != 0;) {
     // Extract at most one byte from the input.
     unsigned bits_to_extract = std::min(remaining_bits, 8U);
