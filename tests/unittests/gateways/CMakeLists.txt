@@ -23,11 +23,7 @@ set(SCTP_CERT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/certs")
 target_compile_definitions(sctp_network_gateway_test PRIVATE
     TEST_CERT_DIR="${SCTP_CERT_DIR}"
 )
-if (OPENSSL_HAS_DTLS_SCTP)
-        target_compile_definitions(sctp_network_gateway_test PRIVATE
-            OCUDU_HAVE_OPENSSL_DTLS=1
-        )
-
+if (OpenSSL_FOUND)
         set(SCTP_CERTS
             "${SCTP_CERT_DIR}/ca.key"
             "${SCTP_CERT_DIR}/ca.crt"
@@ -53,6 +49,19 @@ if (OPENSSL_HAS_DTLS_SCTP)
             VERBATIM
         )
         add_custom_target(sctp_dtls_certs DEPENDS ${SCTP_CERTS})
+
+        # The TLS profile runs DTLS over an in-memory datagram pair, so it needs no SCTP support in OpenSSL.
+        add_executable(dtls_profile_test dtls_profile_test.cpp)
+        target_link_libraries(dtls_profile_test ocudu_dtls_profile gtest gtest_main)
+        target_include_directories(dtls_profile_test PRIVATE ${CMAKE_SOURCE_DIR})
+        target_compile_definitions(dtls_profile_test PRIVATE TEST_CERT_DIR="${SCTP_CERT_DIR}")
+        add_dependencies(dtls_profile_test sctp_dtls_certs)
+        gtest_discover_tests(dtls_profile_test NO_PRETTY_VALUES)
+endif()
+if (OPENSSL_HAS_DTLS_SCTP)
+        target_compile_definitions(sctp_network_gateway_test PRIVATE
+            OCUDU_HAVE_OPENSSL_DTLS=1
+        )
         add_dependencies(sctp_network_gateway_test sctp_dtls_certs)
 endif()
 

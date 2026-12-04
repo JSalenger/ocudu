@@ -9,6 +9,8 @@
 # - ca_cert_filename: filename of the certificate provided by the CA
 # - cert_filename: our own certificate
 # - key_filename: our own key
+# - peer_ids: identities, DNS names or IP addresses, of which the peer certificate must carry one in its
+#   subjectAltName
 
 cu_cp:
   xnap:
@@ -24,3 +26,4 @@ cu_cp:
           cert_filename: "/tmp/client-cert.pem"
           key_filename: "/tmp/client-key.pem"
           ca_cert_filename: "/tmp/ca-cert.pem"
+          peer_ids: ["cu-cp-b.example.com"]

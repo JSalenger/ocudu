@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 #include "sctp_dtls.h"
+#include "dtls_profile.h"
 #include "openssl_error.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/support/error_handling.h"
+#include "fmt/ranges.h"
 #include <string>
 #include <utility>
 
@@ -25,11 +27,13 @@ openssl_dtls_context::openssl_dtls_context(dtls_context_config cfg_) :
   report_error_if_not(cfg.key_filename != "", "Invalid DTLS key filename");
   report_error_if_not(cfg.cert_filename != "", "Invalid DTLS cert filename");
   report_error_if_not(cfg.ca_cert_filename != "", "Invalid DTLS CA cert filename");
-  logger.info("Initializing DTLS context. mode={} cert={} key={} ca_cert={}",
+  report_error_if_not(!cfg.peer_ids.empty(), "DTLS needs at least one expected peer identity");
+  logger.info("Initializing DTLS context. mode={} cert={} key={} ca_cert={} peer_ids={}",
               format_as(cfg.mode),
               cfg.cert_filename,
               cfg.key_filename,
-              cfg.ca_cert_filename);
+              cfg.ca_cert_filename,
+              fmt::join(cfg.peer_ids, ","));
 }
 
 openssl_dtls_context::~openssl_dtls_context()
@@ -95,8 +99,13 @@ bool openssl_dtls_context::init(int socket)
     return false;
   }
 
-  // Set verify callback.
-  SSL_CTX_set_verify(ssl_ctx, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, nullptr);
+  // Restrict versions and cipher suites, and require a peer certificate with an expected identity.
+  if (!apply_dtls_profile(ssl_ctx, cfg.peer_ids)) {
+    logger.error("Could not initialize DTLS context. Cause: failure to apply the TLS profile. session={} err={}",
+                 cfg.session_id,
+                 openssl_error{ERR_get_error()});
+    return false;
+  }
 
   // Create BIO to set all necessary socket options required for DTLS, e.g. SCTP-AUTH.
   // This BIO will not be used.

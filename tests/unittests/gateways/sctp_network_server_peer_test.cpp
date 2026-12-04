@@ -50,7 +50,8 @@ protected:
                                                                std::string(TEST_CERT_DIR) + "/link12.crt",
                                                                std::string(TEST_CERT_DIR) + "/link12.key",
                                                                std::string(TEST_CERT_DIR) + "/ca.crt",
-                                                               mode_map};
+                                                               mode_map,
+                                                               {"localhost"}};
     }
 
     server_cfg2.sctp.if_name        = "SERVER2";
@@ -66,7 +67,8 @@ protected:
                                                                std::string(TEST_CERT_DIR) + "/link21.crt",
                                                                std::string(TEST_CERT_DIR) + "/link21.key",
                                                                std::string(TEST_CERT_DIR) + "/ca.crt",
-                                                               mode_map};
+                                                               mode_map,
+                                                               {"localhost"}};
     }
 
     server_cfg3.sctp.if_name        = "SERVER3";
@@ -84,7 +86,8 @@ protected:
                                    std::string(TEST_CERT_DIR) + "/link31.crt",
                                    std::string(TEST_CERT_DIR) + "/link31.key",
                                    std::string(TEST_CERT_DIR) + "/ca.crt",
-                                   mode_map};
+                                   mode_map,
+                                   {"localhost"}};
     }
   }
 

@@ -8,6 +8,7 @@
 #include "ocudu/support/io/transport_layer_address.h"
 #include <map>
 #include <string>
+#include <vector>
 
 namespace ocudu {
 
@@ -21,6 +22,8 @@ struct dtls_context_config {
   // Mode for specific connections. Useful for peer to peer connections,
   // where the server client model between nodes is not clearly defined.
   std::map<transport_layer_address, dtls_mode> mode_map;
+  /// Identities, DNS names or IP addresses, of which the peer certificate carries one in its subjectAltName.
+  std::vector<std::string> peer_ids;
 };
 
 } // namespace ocudu

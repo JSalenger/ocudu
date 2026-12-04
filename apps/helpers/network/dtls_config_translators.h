@@ -19,6 +19,7 @@ inline void fill_dtls_network_gateway_config_params(dtls_context_config& dtls_cf
   dtls_cfg.cert_filename    = app_cfg.cert_filename;
   dtls_cfg.key_filename     = app_cfg.key_filename;
   dtls_cfg.ca_cert_filename = app_cfg.ca_cert_filename;
+  dtls_cfg.peer_ids         = app_cfg.peer_ids;
 }
 
 } // namespace ocudu

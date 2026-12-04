@@ -14,6 +14,12 @@ static void configure_cli11_dtls_args_helper(CLI::App& app, ocudu::dtls_appconfi
   add_option(app, "--cert_filename", config.cert_filename, "DTLS certificate filename (PEM format)");
   add_option(app, "--key_filename", config.key_filename, "DTLS key filename (PEM format)");
   add_option(app, "--ca_cert_filename", config.ca_cert_filename, "DTLS CA certificate filename (PEM format)");
+  add_option(
+      app,
+      "--peer_ids",
+      config.peer_ids,
+      "Identities, DNS names or IP addresses, of which the peer certificate must carry one in its subjectAltName")
+      ->required();
   app.callback([&config]() { config.enabled = true; });
 }
 

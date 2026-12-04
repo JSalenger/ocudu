@@ -7,6 +7,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 namespace ocudu {
 
 enum class dtls_appconfig_mode { client, server };
@@ -22,6 +23,8 @@ struct dtls_appconfig {
   // Mode for specific connections. Useful for peer to peer connections,
   // where the server client model between nodes is not clearly defined.
   std::map<std::string, dtls_appconfig_mode> mode_map;
+  /// Identities, DNS names or IP addresses, of which the peer certificate carries one in its subjectAltName.
+  std::vector<std::string> peer_ids;
 };
 
 } // namespace ocudu

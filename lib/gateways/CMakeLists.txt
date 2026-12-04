@@ -28,9 +28,15 @@ add_library(ocudu_gateway
         udp_network_gateway_factory.cpp
 )
 
+# The TLS profile needs no SCTP support in OpenSSL, so its unit test also runs where DTLS over SCTP is unavailable.
+if (OpenSSL_FOUND)
+	add_library(ocudu_dtls_profile dtls_profile.cpp)
+	target_link_libraries(ocudu_dtls_profile OpenSSL::SSL OpenSSL::Crypto)
+endif ()
+
 if (OPENSSL_HAS_DTLS_SCTP)
 	target_compile_definitions(ocudu_gateway PRIVATE OCUDU_HAVE_OPENSSL_DTLS=1)
-	target_link_libraries(ocudu_gateway ocudu_support ocudulog OpenSSL::SSL OpenSSL::Crypto ${SCTP_LIBRARIES})
+	target_link_libraries(ocudu_gateway ocudu_support ocudulog ocudu_dtls_profile OpenSSL::SSL OpenSSL::Crypto ${SCTP_LIBRARIES})
 else ()
 	target_link_libraries(ocudu_gateway ocudu_support ocudu_instrumentation ocudulog ${SCTP_LIBRARIES})
 endif()

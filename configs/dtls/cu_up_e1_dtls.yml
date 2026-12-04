@@ -14,3 +14,4 @@ cu_up:
           cert_filename: "/tmp/client-cert.pem"
           key_filename: "/tmp/client-key.pem"
           ca_cert_filename: "/tmp/ca-cert.pem"
+          peer_ids: ["cu-cp.example.com"]

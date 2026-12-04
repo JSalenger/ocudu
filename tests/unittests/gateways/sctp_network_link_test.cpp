@@ -54,7 +54,8 @@ public:
                                                                  std::string(TEST_CERT_DIR) + "/link12.crt",
                                                                  std::string(TEST_CERT_DIR) + "/link12.key",
                                                                  std::string(TEST_CERT_DIR) + "/ca.crt",
-                                                                 mode_map};
+                                                                 mode_map,
+                                                                 {"localhost"}};
       }
 
       return cfg;
@@ -88,7 +89,8 @@ public:
                                                                  std::string(TEST_CERT_DIR) + "/link21.crt",
                                                                  std::string(TEST_CERT_DIR) + "/link21.key",
                                                                  std::string(TEST_CERT_DIR) + "/ca.crt",
-                                                                 mode_map};
+                                                                 mode_map,
+                                                                 {"localhost"}};
         report_error_if_not(i == 0, "Only one client supported in unit tests for now");
       }
       ret.first->second->client = create_sctp_network_client(client_cfg);
