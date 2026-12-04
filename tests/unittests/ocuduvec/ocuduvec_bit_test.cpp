@@ -350,3 +350,34 @@ TEST_P(OcuduvecBitFixture, OcuduBitTestReverseByte)
 INSTANTIATE_TEST_SUITE_P(OcuduvecBitTest, OcuduvecBitFixture, ::testing::Values(1, 5, 7, 19, 23, 32, 65, 127));
 
 } // namespace
+
+TEST(OcuduvecBitCopyOffset, PreservesSurroundingBits)
+{
+  std::mt19937 gen(5);
+  for (unsigned nof_bits = 0; nof_bits != 300; ++nof_bits) {
+    for (unsigned in_offset = 0; in_offset != 17; ++in_offset) {
+      for (unsigned out_offset = 0; out_offset != 17; ++out_offset) {
+        // Tight input buffer, so that the copy reaches its last byte.
+        dynamic_bit_buffer input(in_offset + nof_bits);
+        dynamic_bit_buffer output(out_offset + nof_bits + 11);
+        for (uint8_t& byte : input.get_buffer()) {
+          byte = gen() & 0xff;
+        }
+        for (uint8_t& byte : output.get_buffer()) {
+          byte = gen() & 0xff;
+        }
+        dynamic_bit_buffer expected(output.size());
+        for (unsigned i = 0, i_end = output.size(); i != i_end; ++i) {
+          bool    is_copied = (i >= out_offset) && (i < out_offset + nof_bits);
+          uint8_t bit       = is_copied ? input.extract(in_offset + i - out_offset, 1) : output.extract(i, 1);
+          expected.insert(bit, i, 1);
+        }
+
+        ocuduvec::copy_offset(output, out_offset, input, in_offset, nof_bits);
+
+        ASSERT_EQ(output, expected) << fmt::format(
+            "nof_bits={} in_offset={} out_offset={}", nof_bits, in_offset, out_offset);
+      }
+    }
+  }
+}

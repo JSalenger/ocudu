@@ -32,4 +32,12 @@ inline uint64_t read_u64_be(span<const uint8_t> bytes)
   return be64toh(value);
 }
 
+/// Writes \c value as a big-endian 64-bit unsigned integer into the eight bytes in \c bytes.
+inline void write_u64_be(span<uint8_t> bytes, uint64_t value)
+{
+  ocudu_assert(bytes.size() == sizeof(uint64_t), "Unexpected output size {}.", bytes.size());
+  value = htobe64(value);
+  std::memcpy(bytes.data(), &value, sizeof(value));
+}
+
 } // namespace ocudu
