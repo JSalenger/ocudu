@@ -463,7 +463,7 @@ clang-tidy incremental:
     - |
       git diff --name-only "$FORK_POINT" "$SOURCE_SHA" >/tmp/changed_files
       mv $CI_PROJECT_DIR/build/compile_commands.json /tmp/compile_commands_full.json
-      python3 ${CI_PROJECT_DIR}/.gitlab/ci/builders/codechecker/filter_compile_commands.py \
+      python3 ${CI_PROJECT_DIR}/.gitlab/ci/codechecker/filter_compile_commands.py \
         /tmp/compile_commands_full.json $CI_PROJECT_DIR/build/compile_commands.json \
         --root $CI_PROJECT_DIR --changed /tmp/changed_files --base /tmp/compile_commands_base.json --jobs ${CPU_JOBS}
       # The filter rejects an empty full database, so an empty reduced one only means the MR affects no analysed unit.
