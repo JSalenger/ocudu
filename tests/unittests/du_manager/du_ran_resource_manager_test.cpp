@@ -1160,6 +1160,31 @@ TEST(du_ran_resource_manager_cg_type_test, cells_agreeing_on_the_cg_type_are_acc
   }
 }
 
+// ---- SRS type consistency across cells ----
+
+/// The DU builds one SRS resource manager for all its cells, so SRS-enabled cells that disagree on the SRS type must be
+/// refused.
+TEST(du_ran_resource_manager_srs_type_test, cells_disagreeing_on_the_srs_type_are_rejected)
+{
+  std::vector<du_cell_config> cells(2, config_helpers::make_default_du_cell_config());
+  cells[1].ran.pci                                         = static_cast<pci_t>(cells[0].ran.pci + 1);
+  cells[0].ran.init_bwp.srs_cfg.emplace().srs_type_enabled = srs_type::periodic;
+  cells[1].ran.init_bwp.srs_cfg.emplace().srs_type_enabled = srs_type::aperiodic;
+
+  EXPECT_DEATH({ auto res_mng = make_res_mng(cells); }, "must use the same SRS type");
+}
+
+/// A first cell without SRS must not decide the SRS type of the DU.
+TEST(du_ran_resource_manager_srs_type_test, first_cell_without_srs_does_not_decide_the_srs_type)
+{
+  std::vector<du_cell_config> cells(2, config_helpers::make_default_du_cell_config());
+  cells[1].ran.pci = static_cast<pci_t>(cells[0].ran.pci + 1);
+  cells[0].ran.init_bwp.srs_cfg.reset();
+  cells[1].ran.init_bwp.srs_cfg.emplace().srs_type_enabled = srs_type::aperiodic;
+
+  EXPECT_NE(make_res_mng(cells), nullptr);
+}
+
 namespace {
 
 /// Builds a request to set up a DRB that uses a GBR 5QI, with the given DRB ID.

@@ -64,6 +64,15 @@ static void reset_ue_cell_cfg(ue_cell_config& ue_cell_cfg)
   ue_cell_cfg.rrm.cg.reset();
 }
 
+/// Returns the cell that determines the type of the SRS resource manager: the first cell with SRS, or the first cell
+/// if none has SRS.
+static const ran_cell_config& get_srs_reference_cell(span<const du_cell_config> cells)
+{
+  auto it = std::find_if(
+      cells.begin(), cells.end(), [](const du_cell_config& c) { return c.ran.init_bwp.srs_cfg.has_value(); });
+  return (it != cells.end() ? *it : cells.front()).ran;
+}
+
 du_ran_resource_manager_impl::du_ran_resource_manager_impl(span<const du_cell_config>                cell_cfg_list_,
                                                            const scheduler_expert_config&            scheduler_cfg,
                                                            const std::map<srb_id_t, du_srb_config>&  srbs,
@@ -78,7 +87,8 @@ du_ran_resource_manager_impl::du_ran_resource_manager_impl(span<const du_cell_co
   csi_res_mng(test_cfg.test_ue.has_value() and test_cfg.test_ue->rnti != rnti_t::INVALID_RNTI),
   bearer_res_mng(srbs, qos, logger),
   // Extract Type of CG (i.e., Type1 or 2) from the first cell; all cell share the same type.
-  srs_res_mng(create_srs_resource_manager(cell_cfg_list_[0].ran)),
+  // The SRS manager type (periodic or aperiodic) is taken from the first cell with SRS; all SRS cells share it.
+  srs_res_mng(create_srs_resource_manager(get_srs_reference_cell(cell_cfg_list_))),
   cg_res_mng(create_configured_grant_rrm(cell_cfg_list_[0].ran)),
   meas_cfg_mng(cell_cfg_list),
   drx_res_mng(cell_cfg_list),
@@ -101,6 +111,21 @@ du_ran_resource_manager_impl::du_ran_resource_manager_impl(span<const du_cell_co
                    cell_idx_uint,
                    cg_cfg->is_type2() ? 2 : 1,
                    du_cg_is_type2 ? 2 : 1);
+    }
+  }
+
+  // The SRS resource manager is also built once for the whole DU. A cell with the other SRS type would be served by the
+  // wrong implementation, so refuse the configuration outright.
+  const ran_cell_config& srs_ref_cell = get_srs_reference_cell(cell_cfg_list);
+  for (unsigned cell_idx_uint = 0; cell_idx_uint != cell_cfg_list.size(); ++cell_idx_uint) {
+    const auto& srs_cfg = cell_cfg_list[cell_idx_uint].ran.init_bwp.srs_cfg;
+    if (srs_cfg.has_value() and srs_cfg->srs_type_enabled != srs_ref_cell.init_bwp.srs_cfg->srs_type_enabled) {
+      report_error(
+          "ERROR: Invalid DU Cell Configuration. Cause: cell={} configures {} SRS, while other cells of the DU "
+          "configure {} SRS. All SRS-enabled cells of a DU must use the same SRS type.\n",
+          cell_idx_uint,
+          srs_cfg->srs_type_enabled == srs_type::aperiodic ? "aperiodic" : "periodic",
+          srs_ref_cell.init_bwp.srs_cfg->srs_type_enabled == srs_type::aperiodic ? "aperiodic" : "periodic");
     }
   }
 
