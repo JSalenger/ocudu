@@ -74,6 +74,55 @@ cell_cfg:
   EXPECT_TRUE(du_check.has_value()) << (du_check.has_value() ? std::string{} : du_check.error());
 }
 
+namespace {
+
+/// Payload of the PUCCH F3 resources, in bits. The number of PRBs that carry it depends on the number of symbols.
+constexpr unsigned f3_max_payload_bits = 20;
+
+/// Returns the maximum number of PRBs of the PUCCH F3 resources of a cell with the given SRS configuration.
+unsigned generate_f3_max_nof_rbs(const std::string& srs_type_enabled)
+{
+  const du_high_unit_config cfg = parse_config(fmt::format(R"(
+cell_cfg:
+  dl_arfcn: 650000
+  band: 78
+  channel_bandwidth_MHz: 50
+  common_scs: 30
+  pci: 1
+  pucch:
+    formats: f1_and_f3
+    f3_max_payload: {}
+    f3_max_code_rate: dot15
+  srs:
+    type_enabled: {}
+    max_nof_sym_per_slot: {}
+)",
+                                                           f3_max_payload_bits,
+                                                           srs_type_enabled,
+                                                           6));
+
+  const std::vector<odu::du_cell_config> cells = generate_du_cell_config(cfg);
+  return std::get<pucch_f3_params>(cells.front().ran.init_bwp.pucch.resources.f2_or_f3_or_f4_params)
+      .max_nof_rbs.value();
+}
+
+} // namespace
+
+/// The PUCCH F3 resources do not use the last symbols of the slot when the cell has SRS, periodic or aperiodic.
+TEST(du_high_pucch_f3_srs_symbols_test, when_srs_is_enabled_then_f3_resources_leave_the_srs_symbols_free)
+{
+  // The payload needs 2 PRBs in 8 symbols and 1 PRB in 14 symbols.
+  for (const char* srs_type : {"periodic", "aperiodic"}) {
+    EXPECT_EQ(generate_f3_max_nof_rbs(srs_type), 2U) << srs_type;
+  }
+}
+
+/// The PUCCH F3 resources use all the symbols of the slot when the cell has no SRS.
+TEST(du_high_pucch_f3_srs_symbols_test, when_srs_is_disabled_then_f3_resources_use_all_symbols)
+{
+  EXPECT_EQ(generate_f3_max_nof_rbs("disabled"), 1U);
+}
+
 INSTANTIATE_TEST_SUITE_P(narrow_and_wide_bandwidths,
                          du_high_pucch_prach_config_test,
                          ::testing::Values(carrier_params{78, 650000, 30, 10},
