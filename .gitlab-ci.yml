@@ -448,40 +448,32 @@ clang-tidy incremental:
   extends: clang-tidy
   rules:
     - if: $ON_MR
-  variables:
-    CCACHE_MAXSIZE: 3G
-    CACHE_COMPRESSION_LEVEL: slowest
-    CACHE_REQUEST_TIMEOUT: 5 # minutes - 10 by default
   script:
     - !reference [.fetch mr refs, script]
     - |
-      clean_arg="-r"
-      for rev in $FORK_POINT $SOURCE_SHA; do
-        echo "##################################################"
-        echo "#### $rev ####"
-        echo "##################################################"
-        git checkout $rev
-        CodeChecker log -o ${CI_PROJECT_DIR}/build/compile_commands.json --build "builder.sh -m -j${CPU_JOBS} -c clang ${clean_arg} -DMARCH=x86-64-v3 -DENABLE_ARMPL=False -DENABLE_MKL=False -DENABLE_FFTW=True -DASSERT_LEVEL=PARANOID -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=False $CI_PROJECT_DIR"
-        # 2nd run without cleaning the build and cache, because ccache can hide files to the analysis
-        clean_arg=""
-        export CCACHE_DISABLE=1
-      done
+      # Configure both revisions without compiling anything. The base database only detects compile flag changes.
+      cmake_args="-DMARCH=x86-64-v3 -DENABLE_ARMPL=False -DENABLE_MKL=False -DENABLE_FFTW=True -DASSERT_LEVEL=PARANOID -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=False -DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+      git checkout $FORK_POINT
+      cmake -S $CI_PROJECT_DIR -B $CI_PROJECT_DIR/build $cmake_args
+      cp $CI_PROJECT_DIR/build/compile_commands.json /tmp/compile_commands_base.json
+      git checkout $SOURCE_SHA
+      cmake -S $CI_PROJECT_DIR -B $CI_PROJECT_DIR/build $cmake_args
+      # Generated headers must exist for the dependency scan and the analysis.
+      make -C $CI_PROJECT_DIR/build ocudu_versioning
     - |
-      # The incremental database only holds what the MR head rebuilt, so an MR touching no C/C++ leaves it empty. That
-      # is a valid outcome here, unlike an empty database on a full run, which means the analysis covered nothing.
-      # Keyed on the diff rather than on emptiness itself, so a logger that silently records nothing still fails.
-      if git diff --name-only "$FORK_POINT" "$SOURCE_SHA" | grep -qE '\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$'; then
-        EXTRA_ANALYZER_ARGS=""
-      else
-        echo "MR changes no C/C++ sources: an empty incremental analysis is expected."
+      git diff --name-only "$FORK_POINT" "$SOURCE_SHA" >/tmp/changed_files
+      mv $CI_PROJECT_DIR/build/compile_commands.json /tmp/compile_commands_full.json
+      python3 ${CI_PROJECT_DIR}/.gitlab/ci/builders/codechecker/filter_compile_commands.py \
+        /tmp/compile_commands_full.json $CI_PROJECT_DIR/build/compile_commands.json \
+        --root $CI_PROJECT_DIR --changed /tmp/changed_files --base /tmp/compile_commands_base.json --jobs ${CPU_JOBS}
+      # The filter rejects an empty full database, so an empty reduced one only means the MR affects no analysed unit.
+      if [ "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' $CI_PROJECT_DIR/build/compile_commands.json)" -eq 0 ]; then
+        echo "MR affects no translation unit: an empty incremental analysis is expected."
         EXTRA_ANALYZER_ARGS="--allow-no-actions"
+      else
+        EXTRA_ANALYZER_ARGS=""
       fi
     - *codechecker_script
-  cache:
-    - key: codechecker-clang-tidy
-      paths: [ccache]
-      policy: pull-push
-      when: always
 
 cppcheck:
   extends: .codechecker
