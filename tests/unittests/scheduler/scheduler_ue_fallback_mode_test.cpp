@@ -1006,7 +1006,7 @@ public:
     return test_helper::create_rach_indication(cell_cfg(), next_slot_rx(), {preamble});
   }
 
-  void send_cfra_crc(bool success)
+  void send_cfra_crc(bool success, std::optional<float> ul_sinr_dB = std::nullopt)
   {
     ul_crc_indication crc_ind;
     crc_ind.cell_index = to_du_cell_index(0);
@@ -1016,6 +1016,7 @@ public:
     pdu.ue_index       = cfra_ue_index;
     pdu.harq_id        = to_harq_id(0);
     pdu.tb_crc_success = success;
+    pdu.ul_sinr_dB     = ul_sinr_dB;
     sched->handle_crc_indication(crc_ind);
   }
 
@@ -1114,6 +1115,27 @@ TEST_F(cfra_scheduler_test, sr_during_the_rar_ul_grant_retxs_is_not_served)
     return send_sr_if_sr_occasion();
   })) << "No SR occasion for the UE";
   ASSERT_TRUE(run_slot_until([this]() { return has_cfra_ue_pusch(); })) << "No UL grant for the SR of the UE";
+}
+
+/// A RAR UL grant PUSCH CRC KO measured as DTX is no proof that the UE received the RAR, so the SRs are not served.
+TEST_F(cfra_scheduler_test, sr_is_not_served_after_a_dtx_rar_ul_grant_pusch)
+{
+  sched->handle_rach_indication(create_cfra_rach_indication());
+
+  const float    dtx_sinr     = sched_cfg.ra.msg3_dtx_sinr_threshold_dB - 10;
+  const unsigned nof_msg3_txs = sched_cfg.ra.max_nof_msg3_harq_retxs + 1;
+  for (unsigned i = 0; i != nof_msg3_txs; ++i) {
+    ASSERT_TRUE(run_slot_until([this]() { return has_cfra_ue_pusch(); })) << "Msg3 transmission " << i << " missing";
+    send_cfra_crc(false, dtx_sinr);
+  }
+
+  bool sr_sent = false;
+  for (unsigned i = 0; i != 100; ++i) {
+    run_slot();
+    ASSERT_FALSE(has_cfra_ue_pusch()) << "UL grant for a UE that did not complete the CFRA";
+    sr_sent |= send_sr_if_sr_occasion();
+  }
+  ASSERT_TRUE(sr_sent) << "No SR occasion for the UE";
 }
 
 /// An SR detected before the UE attempted the CFRA is not a proof that the UE is in the cell (e.g. a CHO target that

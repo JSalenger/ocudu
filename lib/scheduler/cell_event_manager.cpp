@@ -486,7 +486,11 @@ void cell_event_manager::handle_ue_crc(slot_point sl_rx, const ul_crc_pdu_indica
     }
     // The Msg3 HARQ of a contention-free access is owned by the RA scheduler. Completing the contention resolution
     // needs the state shared by the UEs of the cell group, so hand it over to the UE scheduler.
-    if (was_pending_cfra) {
+    // A CRC KO measured as DTX suggests that the UE missed the RAR, so it is not counted as evidence of the RAR
+    // reception.
+    const bool dtx = not crc.tb_crc_success and crc.ul_sinr_dB.has_value() and
+                     *crc.ul_sinr_dB < cell_cfg.expert_cfg.ra.msg3_dtx_sinr_threshold_dB;
+    if (was_pending_cfra and not dtx) {
       ue_ev_handler.handle_cfra_msg3_crc(crc.ue_index, crc.tb_crc_success);
     }
     return;
