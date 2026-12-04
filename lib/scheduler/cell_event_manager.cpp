@@ -486,8 +486,8 @@ void cell_event_manager::handle_ue_crc(slot_point sl_rx, const ul_crc_pdu_indica
     }
     // The Msg3 HARQ of a contention-free access is owned by the RA scheduler. Completing the contention resolution
     // needs the state shared by the UEs of the cell group, so hand it over to the UE scheduler.
-    if (was_pending_cfra and crc.tb_crc_success) {
-      ue_ev_handler.handle_cfra_msg3_acked(crc.ue_index);
+    if (was_pending_cfra) {
+      ue_ev_handler.handle_cfra_msg3_crc(crc.ue_index, crc.tb_crc_success);
     }
     return;
   }

@@ -74,8 +74,11 @@ public:
   /// \brief Called when C-RNTI CE is received.
   bool crnti_ce_received(du_ue_index_t ue_index);
 
-  /// \brief Called when CFRA Msg3 is successfully ACKed.
-  bool cfra_msg3_acked(du_ue_index_t ue_index);
+  /// \brief Called when the CRC of the CFRA Msg3 is received.
+  bool handle_cfra_msg3_outcome(du_ue_index_t ue_index, bool success);
+
+  /// \brief Called when an SR is received while CFRA is pending and the RAR UL grant HARQ process is released.
+  bool cfra_sr_detected(du_ue_index_t ue_index);
 
   /// \brief Called when C-RNTI CE is received.
   bool handle_conres_ce_outcome(du_ue_index_t ue_index, bool success);

@@ -71,8 +71,8 @@ public:
   /// Apply a downlink buffer occupancy update of a bearer of a UE of the cell group.
   virtual bool handle_dl_buffer_state_indication(const dl_buffer_state_indication_message& dl_bo) = 0;
 
-  /// Complete the contention resolution of a UE of the cell group whose contention-free Msg3 was ACKed.
-  virtual void handle_cfra_msg3_acked(du_ue_index_t ue_index) = 0;
+  /// Apply the CRC of the contention-free Msg3 of a UE of the cell group.
+  virtual void handle_cfra_msg3_crc(du_ue_index_t ue_index, bool tb_crc_success) = 0;
 
   /// Complete the contention resolution of a UE of the cell group whose contention resolution CE was ACKed.
   virtual void handle_conres_ce_acked(du_ue_index_t ue_index) = 0;

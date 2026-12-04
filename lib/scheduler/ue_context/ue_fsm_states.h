@@ -94,6 +94,10 @@ enum class ue_fsm_config_event : uint8_t {
   crnti_ce_received,
   /// ACK received for the RAR UL grant in a CFRA procedure.
   cfra_msg3_acked,
+  /// NACK received for the RAR UL grant in a CFRA procedure.
+  cfra_msg3_nacked,
+  /// SR received while a CFRA procedure is pending and the RA scheduler no longer uses the RAR UL grant HARQ process.
+  cfra_sr_detected,
   /// An RRC Reconfiguration following an RRC Reestablishment has been initiated.
   reest_reconf_initiated,
   /// A UE Context Setup Request from the CU has been received (may trigger a reconfiguration or be a no-op).
@@ -113,6 +117,10 @@ inline const char* to_string(ue_fsm_config_event ev)
       return "crnti_ce_received";
     case ue_fsm_config_event::cfra_msg3_acked:
       return "cfra_msg3_acked";
+    case ue_fsm_config_event::cfra_msg3_nacked:
+      return "cfra_msg3_nacked";
+    case ue_fsm_config_event::cfra_sr_detected:
+      return "cfra_sr_detected";
     case ue_fsm_config_event::reest_reconf_initiated:
       return "reest_reconf_initiated";
     case ue_fsm_config_event::ue_ctx_setup_received:
