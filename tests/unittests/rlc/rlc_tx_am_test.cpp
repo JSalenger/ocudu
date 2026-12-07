@@ -180,15 +180,9 @@ protected:
     for (uint32_t i = 0; i < n_pdus; i++) {
       sdu_bufs[i] = test_helpers::create_pdcp_pdu(config.pdcp_sn_len, /* is_srb = */ false, i, sdu_size, i);
 
-      bool prev_bsr_condition = tester->bsr.pending_bytes <= MAX_DL_PDU_LENGTH;
-
       // write SDU into upper end
       rlc->handle_sdu(sdu_bufs[i].deep_copy().value(), false); // keep local copy for later comparison
-
-      bool cur_bsr_condition = tester->bsr.pending_bytes <= MAX_DL_PDU_LENGTH;
-      if (prev_bsr_condition || cur_bsr_condition) {
-        n_bsr++;
-      }
+      n_bsr++;
     }
     auto t_end = std::chrono::steady_clock::now();
     pcell_worker.run_pending_tasks();
@@ -1378,26 +1372,26 @@ TEST_P(rlc_tx_am_test, tx_huge_bursts_report_buffer_state_correctly)
   const uint32_t num_sdus        = 2 * (MAX_DL_PDU_LENGTH / sdu_size);
   const uint32_t num_pdus        = num_sdus;
 
-  // Push many SDUs into RLC above MAX_DL_PDU_LENGTH to limit excessive buffer state reports
+  // Push many SDUs into RLC above MAX_DL_PDU_LENGTH
   tx_full_pdus(num_pdus, sdu_size);
 
   // Queried buffer state should be up to date
   rlc_buffer_state bs1 = rlc->get_buffer_state();
   EXPECT_EQ(bs1.pending_bytes, 0);
   // Notified buffer state should reflect the filled RLC before pulling any PDUs
-  uint32_t expected_bsr_count = (MAX_DL_PDU_LENGTH / sdu_size) + 1;
-  uint32_t expected_bsr       = expected_bsr_count * (sdu_size + header_min_size);
+  uint32_t expected_bsr_count = num_sdus;
+  uint32_t expected_bsr       = num_sdus * (sdu_size + header_min_size);
   EXPECT_EQ(tester->bsr.pending_bytes, expected_bsr);
   EXPECT_EQ(tester->bsr_count, expected_bsr_count);
 
-  // Push again many SDUs into RLC1 above MAX_DL_PDU_LENGTH; expect one new buffer status report
+  // Push again many SDUs into RLC1 above MAX_DL_PDU_LENGTH; expect new buffer status reports
   tx_full_pdus(num_pdus, sdu_size);
 
   // Queried buffer state should be up to date
   bs1 = rlc->get_buffer_state();
   EXPECT_EQ(bs1.pending_bytes, 0);
   // Notified buffer state should reflect the re-filled RLC before pulling any PDUs
-  expected_bsr_count = 2 * ((MAX_DL_PDU_LENGTH / sdu_size) + 1);
+  expected_bsr_count = 2 * num_sdus;
   EXPECT_EQ(tester->bsr.pending_bytes, expected_bsr);
   EXPECT_EQ(tester->bsr_count, expected_bsr_count);
 }

@@ -161,13 +161,6 @@ private:
 
   pcap_rlc_pdu_context pcap_context;
 
-  // Storage for previous buffer state
-  rlc_buffer_state prev_buffer_state = {};
-
-  /// This flag is used to temporarily disable barring of huge buffer state notifications after seeing a small buffer
-  /// state (<= MAX_DL_PDU_LENGTH) until sending at least one notification towards lower layer.
-  bool suspend_bs_notif_barring = true;
-
   /// Flag that indicates whether the upper part of the RLC entity is stopped. Access from ue_executor.
   bool stopped_upper = false;
   /// Flag that indicates whether the upper part of the RLC entity is stopped. Access from pcell_executor.
@@ -382,8 +375,7 @@ private:
   /// accounts for the amount of extracted data itself.
   ///
   /// Safe execution from: ue_executor
-  /// \param force_notify forces a notification of the lower layer regardless of the current/previous buffer state.
-  void update_mac_buffer_state(bool force_notify) noexcept;
+  void update_mac_buffer_state() noexcept;
 
   /// Updates tx_bs.retx_queue from the current retx_queue state. Only writes hol_toa when a valid front SN exists.
   ///

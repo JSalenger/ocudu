@@ -7,7 +7,6 @@
 #include "ocudu/adt/scope_exit.h"
 #include "ocudu/instrumentation/traces/du_traces.h"
 #include "ocudu/ran/pdcp/pdcp_sn_util.h"
-#include "ocudu/ran/pdsch/pdsch_constants.h"
 #include "ocudu/support/ocudu_assert.h"
 #include "ocudu/support/rtsan.h"
 #include "ocudu/support/tracing/event_tracing.h"
@@ -106,7 +105,7 @@ void rlc_tx_am_entity::handle_sdu(byte_buffer sdu_buf, bool is_retx)
                     sdu.is_retx,
                     sdu_queue.get_state());
     metrics_high.metrics_add_sdus(1, sdu_length);
-    update_mac_buffer_state(/* force_notify */ false);
+    update_mac_buffer_state();
   } else {
     logger.log_warning("Dropped SDU. sdu_len={} pdcp_sn={} is_retx={} {}",
                        sdu_length,
@@ -150,7 +149,7 @@ void rlc_tx_am_entity::discard_sdu(uint32_t pdcp_sn_start, uint32_t block_size)
   metrics_high.metrics_add_discard(nof_ok);
   metrics_high.metrics_add_discard_failure(nof_fail);
   if (nof_ok > 0) {
-    update_mac_buffer_state(/* force_notify */ false);
+    update_mac_buffer_state();
   }
 }
 
@@ -881,7 +880,7 @@ void rlc_tx_am_entity::handle_status_pdu(rlc_am_status_pdu status) noexcept OCUD
   l2_tracer << trace_event{"handle_status", status_tp};
 
   update_tx_bs_retx_queue();
-  if (not ue_executor.defer([this]() { update_mac_buffer_state(/* force_notify */ true); })) {
+  if (not ue_executor.defer([this]() { update_mac_buffer_state(); })) {
     logger.log_error("Failed to defer buffer state update to UE executor");
   }
 
@@ -892,7 +891,7 @@ void rlc_tx_am_entity::handle_status_pdu(rlc_am_status_pdu status) noexcept OCUD
 void rlc_tx_am_entity::on_status_report_changed(uint32_t status_pdu_len)
 {
   tx_bs.status_rep.num_bytes.store(status_pdu_len, std::memory_order_release);
-  update_mac_buffer_state(/* force_notify */ false);
+  update_mac_buffer_state();
 }
 
 bool rlc_tx_am_entity::handle_nack(rlc_am_status_nack nack)
@@ -1028,21 +1027,11 @@ void rlc_tx_am_entity::check_sn_reached_max_retx(uint32_t sn)
   }
 }
 
-void rlc_tx_am_entity::update_mac_buffer_state(bool force_notify) noexcept OCUDU_RTSAN_NONBLOCKING
+void rlc_tx_am_entity::update_mac_buffer_state() noexcept OCUDU_RTSAN_NONBLOCKING
 {
   rlc_buffer_state bs = get_buffer_state();
-  if (force_notify || bs.pending_bytes <= MAX_DL_PDU_LENGTH || prev_buffer_state.pending_bytes <= MAX_DL_PDU_LENGTH ||
-      suspend_bs_notif_barring || bs.hol_toa < prev_buffer_state.hol_toa) {
-    logger.log_debug("Sending buffer state update to lower layer. bs={}", bs);
-    suspend_bs_notif_barring = false;
-    lower_dn.on_buffer_state_update(bs);
-  } else {
-    logger.log_debug(
-        "Buffer state very large. Avoiding sending buffer state to lower layer. bs={} prev_buffer_state={}",
-        bs,
-        prev_buffer_state);
-  }
-  prev_buffer_state = bs;
+  logger.log_debug("Sending buffer state update to lower layer. bs={}", bs);
+  lower_dn.on_buffer_state_update(bs);
 }
 
 void rlc_tx_am_entity::update_tx_bs_retx_queue()
@@ -1085,9 +1074,6 @@ rlc_buffer_state rlc_tx_am_entity::get_buffer_state()
   uint32_t status_bytes = tx_bs.status_rep.num_bytes.load(std::memory_order_acquire);
 
   bs.pending_bytes = queue_bytes + segment_bytes + retx_bytes + status_bytes;
-  if (bs.pending_bytes <= MAX_DL_PDU_LENGTH) {
-    suspend_bs_notif_barring = true;
-  }
   return bs;
 }
 
@@ -1224,7 +1210,7 @@ void rlc_tx_am_entity::on_expired_poll_retransmit_timer() noexcept OCUDU_RTSAN_N
     }
 
     update_tx_bs_retx_queue();
-    if (not ue_executor.defer([this]() { update_mac_buffer_state(/* force_notify */ true); })) {
+    if (not ue_executor.defer([this]() { update_mac_buffer_state(); })) {
       logger.log_error("Failed to defer buffer state update to UE executor");
     }
   }
