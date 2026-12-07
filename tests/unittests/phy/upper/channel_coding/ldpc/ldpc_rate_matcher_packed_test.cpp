@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 /// \file
-/// \brief Differential test of the packed LDPC rate matcher against a bit-by-bit reference of TS38.212 Section 5.4.2.
+/// \brief Differential test of the LDPC rate matchers against each other and against a bit-by-bit reference of
+/// TS38.212 Section 5.4.2.
 
 #include "ldpc_graph_impl.h"
 #include "ocudu/adt/bit_buffer.h"
@@ -74,7 +75,20 @@ static std::string describe(const codeblock_metadata& cfg, unsigned E, unsigned 
                      cfg.tb_common.Nref);
 }
 
-TEST(LdpcRateMatcherPacked, RandomAgainstReference)
+/// Creates the rate matchers, other than the generic one, that the CPU supports.
+static std::vector<std::pair<const char*, std::unique_ptr<ldpc_rate_matcher>>> create_optional_rate_matchers()
+{
+  std::vector<std::pair<const char*, std::unique_ptr<ldpc_rate_matcher>>> rate_matchers;
+  for (const char* type : {"avx2", "gfni"}) {
+    std::unique_ptr<ldpc_rate_matcher> rate_matcher = create_ldpc_rate_matcher_factory_sw(type)->create();
+    if (rate_matcher) {
+      rate_matchers.emplace_back(type, std::move(rate_matcher));
+    }
+  }
+  return rate_matchers;
+}
+
+TEST(LdpcRateMatcherPacked, RandomAgainstGenericAndReference)
 {
   std::mt19937 rgen(1234);
 
@@ -94,10 +108,13 @@ TEST(LdpcRateMatcherPacked, RandomAgainstReference)
     }
   }
 
-  std::unique_ptr<ldpc_rate_matcher> rm_generic = create_ldpc_rate_matcher_factory_sw()->create();
+  // The other rate matchers are compared with the generic one.
+  std::unique_ptr<ldpc_rate_matcher> rm_generic = create_ldpc_rate_matcher_factory_sw("generic")->create();
   ASSERT_TRUE(rm_generic);
+  auto rm_others = create_optional_rate_matchers();
 
   dynamic_bit_buffer out_generic(MAX_CODEBLOCK_RM_SIZE);
+  dynamic_bit_buffer out_other(MAX_CODEBLOCK_RM_SIZE);
 
   static constexpr unsigned nof_cases = 24000;
   unsigned                  nof_wraps = 0;
@@ -167,6 +184,8 @@ TEST(LdpcRateMatcherPacked, RandomAgainstReference)
     const ldpc_encoder_buffer&  cb      = encoder->encode(message, enc_cfg);
 
     out_generic.resize(E);
+    out_other.resize(E);
+    // Different initial contents, so that untouched bits are detected.
     ocuduvec::zero(out_generic.get_buffer());
 
     rm_generic->rate_match(out_generic, cb, cfg);
@@ -175,6 +194,12 @@ TEST(LdpcRateMatcherPacked, RandomAgainstReference)
     std::vector<uint8_t> got(E);
     ocuduvec::bit_unpack(got, out_generic);
     ASSERT_EQ(got, ref) << "generic vs reference: " << describe(cfg, E, Z, enc_name);
+
+    for (auto& [rm_name, rm_other] : rm_others) {
+      std::fill(out_other.get_buffer().begin(), out_other.get_buffer().end(), 0xa5);
+      rm_other->rate_match(out_other, cb, cfg);
+      ASSERT_EQ(out_other, out_generic) << rm_name << " vs generic: " << describe(cfg, E, Z, enc_name);
+    }
   }
   // Make sure the circular buffer wrap-around is well covered.
   EXPECT_GT(nof_wraps, nof_cases / 10);
@@ -186,9 +211,14 @@ TEST(LdpcRateMatcherPacked, AllRemainders)
   auto         factory = create_ldpc_encoder_factory_sw("generic");
   auto         encoder = factory->create();
 
-  std::unique_ptr<ldpc_rate_matcher> rm_generic = create_ldpc_rate_matcher_factory_sw()->create();
+  std::unique_ptr<ldpc_rate_matcher> rm_generic = create_ldpc_rate_matcher_factory_sw("generic")->create();
   ASSERT_TRUE(rm_generic);
+  auto rm_others = create_optional_rate_matchers();
+  if (rm_others.empty()) {
+    GTEST_SKIP() << "The CPU does not support any other rate matcher.";
+  }
   dynamic_bit_buffer out_generic(MAX_CODEBLOCK_RM_SIZE);
+  dynamic_bit_buffer out_other(MAX_CODEBLOCK_RM_SIZE);
 
   for (modulation_scheme mod : {modulation_scheme::BPSK,
                                 modulation_scheme::QPSK,
@@ -204,7 +234,7 @@ TEST(LdpcRateMatcherPacked, AllRemainders)
         message.insert(static_cast<uint8_t>(rgen() & 1), i, 1);
       }
       const ldpc_encoder_buffer& cb = encoder->encode(message, {ldpc_base_graph_type::BG1, ls, 0});
-      // Every number of symbols up to 300, which covers every remainder of the packed interleaver words.
+      // Every number of symbols up to 300, which covers every remainder of the packed interleaver words and blocks.
       for (unsigned K_sym = 1; K_sym < 1100; K_sym += (K_sym < 300) ? 1 : 7) {
         unsigned           E        = K_sym * Qm;
         codeblock_metadata cfg      = {};
@@ -215,11 +245,13 @@ TEST(LdpcRateMatcherPacked, AllRemainders)
         cfg.cb_specific.full_length = 66 * ls;
         cfg.cb_specific.rm_length   = E;
         out_generic.resize(E);
+        out_other.resize(E);
         rm_generic->rate_match(out_generic, cb, cfg);
-        std::vector<uint8_t> ref = reference_rate_match(cb, cfg, E);
-        std::vector<uint8_t> got(E);
-        ocuduvec::bit_unpack(got, out_generic);
-        ASSERT_EQ(got, ref) << fmt::format("generic vs reference: Qm={} Z={} E={}", Qm, static_cast<unsigned>(ls), E);
+        for (auto& [rm_name, rm_other] : rm_others) {
+          rm_other->rate_match(out_other, cb, cfg);
+          ASSERT_EQ(out_other, out_generic)
+              << fmt::format("{} vs generic: Qm={} Z={} E={}", rm_name, Qm, static_cast<unsigned>(ls), E);
+        }
       }
     }
   }

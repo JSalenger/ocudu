@@ -139,6 +139,11 @@ public:
       ASSERT_NE(rate_matcher_factory, nullptr);
     }
 
+    if (!rate_matcher_factory_generic) {
+      rate_matcher_factory_generic = create_ldpc_rate_matcher_factory_sw("generic");
+      ASSERT_NE(rate_matcher_factory_generic, nullptr);
+    }
+
     if (!rate_dematcher_factory_generic) {
       rate_dematcher_factory_generic = create_ldpc_rate_dematcher_factory_sw("generic");
       ASSERT_NE(rate_dematcher_factory_generic, nullptr);
@@ -218,7 +223,9 @@ protected:
     ASSERT_NE(segmenter_tx, nullptr);
     segmenter_rx = segmenter_rx_factory->create();
     ASSERT_NE(segmenter_rx, nullptr);
-    rate_matcher = rate_matcher_factory->create();
+    // The generic implementation uses the generic rate matcher, and the others the fastest one for the CPU.
+    rate_matcher =
+        (implementation == "generic") ? rate_matcher_factory_generic->create() : rate_matcher_factory->create();
     ASSERT_NE(rate_matcher, nullptr);
   }
 
@@ -232,6 +239,7 @@ protected:
   static std::shared_ptr<ldpc_segmenter_tx_factory>   segmenter_tx_factory;
   static std::shared_ptr<ldpc_segmenter_rx_factory>   segmenter_rx_factory;
   static std::shared_ptr<ldpc_rate_matcher_factory>   rate_matcher_factory;
+  static std::shared_ptr<ldpc_rate_matcher_factory>   rate_matcher_factory_generic;
   static std::shared_ptr<ldpc_rate_dematcher_factory> rate_dematcher_factory_generic;
   static std::shared_ptr<ldpc_rate_dematcher_factory> rate_dematcher_factory_avx2;
   static std::shared_ptr<ldpc_rate_dematcher_factory> rate_dematcher_factory_avx512;
@@ -255,6 +263,7 @@ std::shared_ptr<ldpc_decoder_factory>        LDPCChainFixture::dec_factory_neon 
 std::shared_ptr<ldpc_segmenter_tx_factory>   LDPCChainFixture::segmenter_tx_factory           = nullptr;
 std::shared_ptr<ldpc_segmenter_rx_factory>   LDPCChainFixture::segmenter_rx_factory           = nullptr;
 std::shared_ptr<ldpc_rate_matcher_factory>   LDPCChainFixture::rate_matcher_factory           = nullptr;
+std::shared_ptr<ldpc_rate_matcher_factory>   LDPCChainFixture::rate_matcher_factory_generic   = nullptr;
 std::shared_ptr<ldpc_rate_dematcher_factory> LDPCChainFixture::rate_dematcher_factory_generic = nullptr;
 std::shared_ptr<ldpc_rate_dematcher_factory> LDPCChainFixture::rate_dematcher_factory_avx2    = nullptr;
 std::shared_ptr<ldpc_rate_dematcher_factory> LDPCChainFixture::rate_dematcher_factory_avx512  = nullptr;

@@ -24,12 +24,29 @@ public:
   // See interface for the documentation.
   void rate_match(bit_buffer& output, const ldpc_encoder_buffer& input, const codeblock_metadata& cfg) override;
 
-private:
+protected:
   /// \brief Padding of the packed buffer, in bits, for the reads past the last selected bit.
   ///
-  /// The interleaver reads up to 72 bits past the last bit.
-  static constexpr unsigned packed_buffer_padding = 128;
+  /// The packed interleavers read up to one block of 256 bits plus one 256-bit word past the last bit.
+  static constexpr unsigned packed_buffer_padding = 512;
 
+  /// \brief Carries out bit interleaving on packed bits, as per TS38.212 Section 5.4.2.2.
+  ///
+  /// \param[out] out Sequence of interleaved bits.
+  /// \param[in]  in  Sequence of selected bits, followed by \ref packed_buffer_padding bits of padding.
+  virtual void interleave_bits(bit_buffer& out, const bit_buffer& in) const;
+
+  /// \brief Carries out bit interleaving on packed bits with portable code, from a given symbol.
+  ///
+  /// \param[out] out            Sequence of interleaved bits.
+  /// \param[in]  in             Sequence of selected bits, followed by \ref packed_buffer_padding bits of padding.
+  /// \param[in]  i_first_symbol First symbol to interleave, a multiple of eight. The previous ones are not written.
+  void interleave_bits_generic(bit_buffer& out, const bit_buffer& in, unsigned i_first_symbol) const;
+
+  /// Modulation order.
+  unsigned modulation_order = 1;
+
+private:
   /// Initializes the rate matcher internal state.
   void init(const codeblock_metadata& cfg, unsigned block_length, unsigned rm_length);
 
@@ -39,16 +56,8 @@ private:
   /// \param[in]  in  Input encoded codeblock.
   void select_bits_packed(bit_buffer& out, const ldpc_encoder_buffer& in) const;
 
-  /// \brief Carries out bit interleaving on packed bits, as per TS38.212 Section 5.4.2.2.
-  ///
-  /// \param[out] out Sequence of interleaved bits.
-  /// \param[in]  in  Sequence of selected bits, followed by \ref packed_buffer_padding bits of padding.
-  void interleave_bits(bit_buffer& out, const bit_buffer& in) const;
-
   /// Packed sequence of selected bits.
   static_bit_buffer<ldpc::MAX_CODEBLOCK_RM_SIZE + packed_buffer_padding> packed_buffer;
-  /// Modulation order.
-  unsigned modulation_order = 1;
   /// Redundancy version, values in {0, 1, 2, 3}.
   unsigned rv = 0;
   /// Base graph.

@@ -73,7 +73,15 @@ public:
   virtual std::unique_ptr<ldpc_rate_matcher> create() = 0;
 };
 
-std::shared_ptr<ldpc_rate_matcher_factory> create_ldpc_rate_matcher_factory_sw();
+/// \brief Creates a software LDPC rate matcher factory.
+///
+/// \param[in] matcher_type Rate matcher implementation: \c generic, \c avx2, \c gfni or \c auto. The \c auto type
+///                         selects the GFNI implementation if the CPU supports it, otherwise the AVX2 one if the CPU
+///                         supports it, and otherwise the generic one.
+/// \return A valid LDPC rate matcher factory. Its \c create method returns \c nullptr if the CPU does not support the
+///         selected implementation.
+std::shared_ptr<ldpc_rate_matcher_factory>
+create_ldpc_rate_matcher_factory_sw(const std::string& matcher_type = "auto");
 
 class ldpc_segmenter_rx_factory
 {

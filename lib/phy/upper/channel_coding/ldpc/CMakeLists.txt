@@ -23,12 +23,16 @@ if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "x86_64")
             ldpc_decoder_avx2.cpp
             ldpc_decoder_avx512.cpp
             ldpc_rate_dematcher_avx2_impl.cpp
-            ldpc_rate_dematcher_avx512_impl.cpp)
+            ldpc_rate_dematcher_avx512_impl.cpp
+            ldpc_rate_matcher_avx2.cpp
+            ldpc_rate_matcher_gfni.cpp)
     set_source_files_properties(ldpc_rate_dematcher_avx2_impl.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;")
     set_source_files_properties(ldpc_rate_dematcher_avx512_impl.cpp PROPERTIES COMPILE_OPTIONS "-mavx512f;-mavx512bw;-mavx512vbmi;")
     set_source_files_properties(ldpc_encoder_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;")
     set_source_files_properties(ldpc_decoder_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;")
     set_source_files_properties(ldpc_decoder_avx512.cpp PROPERTIES COMPILE_OPTIONS "-mavx512f;-mavx512bw;")
+    set_source_files_properties(ldpc_rate_matcher_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;")
+    set_source_files_properties(ldpc_rate_matcher_gfni.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mgfni;-mbmi2;")
 endif (${CMAKE_SYSTEM_PROCESSOR} MATCHES "x86_64")
 
 if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "aarch64")

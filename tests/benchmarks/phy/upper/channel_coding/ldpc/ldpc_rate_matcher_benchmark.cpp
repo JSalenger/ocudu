@@ -57,13 +57,15 @@ static const std::vector<benchmark_case> benchmark_cases = {
     {"1024QAM BG1 Z=384 Ncb=1152", ldpc_base_graph_type::BG1, LS384, modulation_scheme::QAM1024, 8830, 0, 1152, 224},
 };
 
-static unsigned nof_repetitions = 10000;
-static bool     silent          = false;
+static unsigned    nof_repetitions = 10000;
+static std::string selected_type   = "all";
+static bool        silent          = false;
 
 static void usage(const char* prog)
 {
-  fmt::print("Usage: {} [-R repetitions] [-s silent]\n", prog);
+  fmt::print("Usage: {} [-R repetitions] [-T type] [-s silent]\n", prog);
   fmt::print("\t-R Repetitions [Default {}]\n", nof_repetitions);
+  fmt::print("\t-T Rate matcher type generic, avx2, gfni or all [Default {}]\n", selected_type);
   fmt::print("\t-s Toggle silent operation [Default {}]\n", silent);
   fmt::print("\t-h Show this message\n");
 }
@@ -71,10 +73,13 @@ static void usage(const char* prog)
 static void parse_args(int argc, char** argv)
 {
   int opt = 0;
-  while ((opt = getopt(argc, argv, "R:sh")) != -1) {
+  while ((opt = getopt(argc, argv, "R:T:sh")) != -1) {
     switch (opt) {
       case 'R':
         nof_repetitions = std::strtol(optarg, nullptr, 10);
+        break;
+      case 'T':
+        selected_type = std::string(optarg);
         break;
       case 's':
         silent = (!silent);
@@ -91,8 +96,17 @@ int main(int argc, char** argv)
 {
   parse_args(argc, argv);
 
-  std::unique_ptr<ldpc_rate_matcher> rate_matcher = create_ldpc_rate_matcher_factory_sw()->create();
-  report_fatal_error_if_not(rate_matcher, "Failed to create the rate matcher.");
+  // Rate matchers of the selected types that the CPU supports.
+  std::vector<std::pair<std::string, std::unique_ptr<ldpc_rate_matcher>>> rate_matchers;
+  for (const char* type : {"generic", "avx2", "gfni"}) {
+    if ((selected_type == "all") || (selected_type == type)) {
+      std::unique_ptr<ldpc_rate_matcher> rate_matcher = create_ldpc_rate_matcher_factory_sw(type)->create();
+      if (rate_matcher) {
+        rate_matchers.emplace_back(type, std::move(rate_matcher));
+      }
+    }
+  }
+  report_fatal_error_if_not(!rate_matchers.empty(), "No supported rate matcher of type {}.", selected_type);
 
   std::mt19937 rgen(0);
 
@@ -129,10 +143,16 @@ int main(int argc, char** argv)
     cfg.cb_specific.rm_length       = bench_case.rm_length;
     output.resize(bench_case.rm_length);
 
-    perf_meas.new_measure(bench_case.description, bench_case.rm_length, [&rate_matcher, &output, &codeblock, &cfg]() {
-      rate_matcher->rate_match(output, codeblock, cfg);
-      do_not_optimize(output.get_buffer().data());
-    });
+    for (auto& [type, rate_matcher_ptr] : rate_matchers) {
+      // Lambdas cannot capture structured bindings in C++17.
+      ldpc_rate_matcher& rate_matcher = *rate_matcher_ptr;
+      perf_meas.new_measure(fmt::format("{:<32} {:<8}", bench_case.description, type),
+                            bench_case.rm_length,
+                            [&rate_matcher, &output, &codeblock, &cfg]() {
+                              rate_matcher.rate_match(output, codeblock, cfg);
+                              do_not_optimize(output.get_buffer().data());
+                            });
+    }
   }
 
   if (!silent) {

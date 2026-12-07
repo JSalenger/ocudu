@@ -30,6 +30,8 @@
 #include "ldpc/ldpc_encoder_avx2.h"
 #include "ldpc/ldpc_rate_dematcher_avx2_impl.h"
 #include "ldpc/ldpc_rate_dematcher_avx512_impl.h"
+#include "ldpc/ldpc_rate_matcher_avx2.h"
+#include "ldpc/ldpc_rate_matcher_gfni.h"
 #endif // __x86_64__
 
 #ifdef __ARM_NEON
@@ -191,10 +193,31 @@ public:
 
 class ldpc_rate_matcher_factory_sw : public ldpc_rate_matcher_factory
 {
-public:
-  ldpc_rate_matcher_factory_sw() = default;
+private:
+  std::string matcher_type;
 
-  std::unique_ptr<ldpc_rate_matcher> create() override { return std::make_unique<ldpc_rate_matcher_impl>(); }
+public:
+  explicit ldpc_rate_matcher_factory_sw(std::string matcher_type_) : matcher_type(std::move(matcher_type_)) {}
+
+  std::unique_ptr<ldpc_rate_matcher> create() override
+  {
+#ifdef __x86_64__
+    bool supports_gfni = cpu_supports_feature(cpu_feature::gfni) && cpu_supports_feature(cpu_feature::avx2) &&
+                         cpu_supports_feature(cpu_feature::bmi2);
+
+    if (((matcher_type == "gfni") || (matcher_type == "auto")) && supports_gfni) {
+      return std::make_unique<ldpc_rate_matcher_gfni>();
+    }
+    if (((matcher_type == "avx2") || (matcher_type == "auto")) && cpu_supports_feature(cpu_feature::avx2)) {
+      return std::make_unique<ldpc_rate_matcher_avx2>();
+    }
+#endif // __x86_64__
+    if ((matcher_type == "generic") || (matcher_type == "auto")) {
+      return std::make_unique<ldpc_rate_matcher_impl>();
+    }
+    // Do not instantiate the rate matcher if the hardware does not support the implementation.
+    return nullptr;
+  }
 };
 
 class ldpc_segmenter_tx_factory_sw : public ldpc_segmenter_tx_factory
@@ -282,9 +305,9 @@ ocudu::create_ldpc_rate_dematcher_factory_sw(const std::string& dematcher_type)
   return std::make_shared<ldpc_rate_dematcher_factory_sw>(dematcher_type);
 }
 
-std::shared_ptr<ldpc_rate_matcher_factory> ocudu::create_ldpc_rate_matcher_factory_sw()
+std::shared_ptr<ldpc_rate_matcher_factory> ocudu::create_ldpc_rate_matcher_factory_sw(const std::string& matcher_type)
 {
-  return std::make_shared<ldpc_rate_matcher_factory_sw>();
+  return std::make_shared<ldpc_rate_matcher_factory_sw>(matcher_type);
 }
 
 std::shared_ptr<ldpc_segmenter_tx_factory>

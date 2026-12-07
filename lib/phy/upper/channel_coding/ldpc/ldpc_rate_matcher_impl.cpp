@@ -293,15 +293,16 @@ static void interleave_group_qm10(span<uint8_t> out, uint64_t hi, uint64_t lo)
 ///
 /// \param[out] out            Sequence of interleaved bits.
 /// \param[in]  in             Sequence of selected bits, with padding.
+/// \param[in]  i_first_symbol First symbol to interleave, a multiple of eight. The previous ones are not written.
 template <unsigned Qm>
-static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in)
+static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in, unsigned i_first_symbol)
 {
   static_assert((Qm % 2 == 0) && (Qm <= 8), "Invalid modulation order.");
 
   unsigned                nof_symbols = out.size() / Qm;
   std::array<uint64_t, 8> groups;
 
-  for (unsigned i_word = 0; i_word < nof_symbols; i_word += 64) {
+  for (unsigned i_word = i_first_symbol; i_word < nof_symbols; i_word += 64) {
     // The reads past the end of a row are within the buffer padding and only affect symbols that are not written.
     gather_groups<Qm>(groups, in.get_buffer(), i_word, nof_symbols);
 
@@ -333,14 +334,14 @@ static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in)
 /// The two most significant bits and the eight least significant bits of the symbols are gathered and transposed
 /// separately, as a group holds up to eight rows.
 template <>
-void interleave_bits_Qm<10>(bit_buffer& out, const bit_buffer& in)
+void interleave_bits_Qm<10>(bit_buffer& out, const bit_buffer& in, unsigned i_first_symbol)
 {
   static constexpr unsigned Qm          = 10;
   unsigned                  nof_symbols = out.size() / Qm;
   std::array<uint64_t, 8>   groups_hi;
   std::array<uint64_t, 8>   groups_lo;
 
-  for (unsigned i_word = 0; i_word < nof_symbols; i_word += 64) {
+  for (unsigned i_word = i_first_symbol; i_word < nof_symbols; i_word += 64) {
     // The reads past the end of a row are within the buffer padding and only affect symbols that are not written.
     gather_groups<2>(groups_hi, in.get_buffer(), i_word, nof_symbols);
     gather_groups<8>(groups_lo, in.get_buffer(), i_word + 2 * nof_symbols, nof_symbols);
@@ -373,22 +374,30 @@ void interleave_bits_Qm<10>(bit_buffer& out, const bit_buffer& in)
 
 void ldpc_rate_matcher_impl::interleave_bits(bit_buffer& out, const bit_buffer& in) const
 {
+  interleave_bits_generic(out, in, 0);
+}
+
+void ldpc_rate_matcher_impl::interleave_bits_generic(bit_buffer&       out,
+                                                     const bit_buffer& in,
+                                                     unsigned          i_first_symbol) const
+{
+  ocudu_assert(i_first_symbol % 8 == 0, "The first symbol (i.e., {}) is not a multiple of eight.", i_first_symbol);
   switch (modulation_order) {
     case 2:
-      interleave_bits_Qm<2>(out, in);
+      interleave_bits_Qm<2>(out, in, i_first_symbol);
       break;
     case 4:
-      interleave_bits_Qm<4>(out, in);
+      interleave_bits_Qm<4>(out, in, i_first_symbol);
       break;
     case 6:
-      interleave_bits_Qm<6>(out, in);
+      interleave_bits_Qm<6>(out, in, i_first_symbol);
       break;
     case 8:
-      interleave_bits_Qm<8>(out, in);
+      interleave_bits_Qm<8>(out, in, i_first_symbol);
       break;
     case 10:
     default:
-      interleave_bits_Qm<10>(out, in);
+      interleave_bits_Qm<10>(out, in, i_first_symbol);
       break;
   }
 }

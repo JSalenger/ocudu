@@ -42,6 +42,10 @@ enum class cpu_feature {
   sse4_1,
   /// CPU supports fused multiply-add (FMA). This refers to FMA3 supported by GCC via "-mfma" flag.
   fma,
+  /// CPU supports Galois Field New Instructions (GFNI).
+  gfni,
+  /// CPU supports BMI2 instruction set.
+  bmi2,
 #endif // __x86_64__
 #ifdef __aarch64__
   /// \brief CPU supports NEON.
@@ -81,6 +85,10 @@ constexpr const char* to_string(cpu_feature feature)
       return "sse4.1";
     case cpu_feature::fma:
       return "fma";
+    case cpu_feature::gfni:
+      return "gfni";
+    case cpu_feature::bmi2:
+      return "bmi2";
 #endif // __x86_64__
 #ifdef __aarch64__
     case cpu_feature::neon:
@@ -129,6 +137,10 @@ inline bool cpu_supports_feature(cpu_feature feature)
       return __builtin_cpu_supports("sse4.1");
     case cpu_feature::fma:
       return __builtin_cpu_supports("fma");
+    case cpu_feature::gfni:
+      return __builtin_cpu_supports("gfni");
+    case cpu_feature::bmi2:
+      return __builtin_cpu_supports("bmi2");
 #endif // __x86_64__
 #ifdef __aarch64__
 #ifdef __ARM_NEON
@@ -182,6 +194,12 @@ constexpr auto cpu_features_included = to_array<cpu_feature>({
 #ifdef __PCLMUL__
     cpu_feature::pclmul,
 #endif // __PCLMUL__
+#ifdef __GFNI__
+    cpu_feature::gfni,
+#endif // __GFNI__
+#ifdef __BMI2__
+    cpu_feature::bmi2,
+#endif // __BMI2__
 #endif // __x86_64__
 #ifdef __aarch64__
 #ifdef __ARM_NEON
