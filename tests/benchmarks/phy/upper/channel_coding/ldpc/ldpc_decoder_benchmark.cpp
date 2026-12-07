@@ -6,6 +6,8 @@
 /// \file
 /// \brief LDPC decoder benchmark.
 
+#include "ocudu/adt/bit_buffer.h"
+#include "ocudu/ocuduvec/bit.h"
 #include "ocudu/phy/upper/channel_coding/channel_coding_factories.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc_encoder_buffer.h"
 #include "ocudu/support/benchmark_utils.h"
@@ -159,7 +161,9 @@ int main(int argc, char** argv)
           const ldpc_encoder_buffer& rm_buffer = encoder->encode(to_encode, cfg_enc);
 
           // Write codeblock in the encoded intermediate buffer.
-          rm_buffer.write_codeblock(encoded, 0);
+          dynamic_bit_buffer encoded_packed(cb_length);
+          rm_buffer.write_codeblock(encoded_packed, 0);
+          ocuduvec::bit_unpack(encoded, encoded_packed);
 
           // Convert codeblock bits to LLRs.
           for (unsigned i_bit = 0; i_bit != cb_length; ++i_bit) {

@@ -7,12 +7,11 @@
 #include "ldpc_luts_impl.h"
 #include "ocudu/adt/interval.h"
 #include "ocudu/ocuduvec/bit.h"
-#include "ocudu/ocuduvec/copy.h"
+#include "ocudu/support/math/endianess_convert.h"
+#include "ocudu/support/math/math_utils.h"
 #include "ocudu/support/ocudu_assert.h"
-
-#ifdef __AVX2__
-#include "immintrin.h"
-#endif // __AVX2__
+#include <algorithm>
+#include <cstring>
 
 using namespace ocudu;
 using namespace ocudu::ldpc;
@@ -82,342 +81,299 @@ void ldpc_rate_matcher_impl::rate_match(bit_buffer&                output,
 {
   init(cfg, input.get_codeblock_length(), output.size());
 
-  span<uint8_t> aux = span<uint8_t>(auxiliary_buffer).first(output.size());
-  select_bits(aux, input);
-  interleave_bits(output, aux);
+  // With one bit per symbol, the interleaver is the identity.
+  if (modulation_order == 1) {
+    select_bits_packed(output, input);
+    return;
+  }
+
+  // The interleavers read past the selected bits, so the padding is part of their input.
+  packed_buffer.resize(output.size() + packed_buffer_padding);
+  bit_buffer selected = packed_buffer.first(output.size());
+  select_bits_packed(selected, input);
+  interleave_bits(output, packed_buffer);
 }
 
-void ldpc_rate_matcher_impl::select_bits(span<uint8_t> out, const ldpc_encoder_buffer& in) const
+void ldpc_rate_matcher_impl::select_bits_packed(bit_buffer& out, const ldpc_encoder_buffer& in) const
 {
   unsigned output_length = out.size();
   unsigned out_index     = 0;
   unsigned in_index      = shift_k0;
 
-  // Equivalent code:
-  // unsigned in_index = shift_k0 % buffer_length;
-  // for (auto& this_out : out) {
-  //   while (in[in_index] == FILLER_BIT) {
-  //     in_index = (in_index + 1) % buffer_length;
-  //   }
-  //   this_out = in[in_index];
-  //   in_index = (in_index + 1) % buffer_length;
-  // }
-
-  // Calculate the filler bits range.
   interval<unsigned> filler_bits_range(nof_systematic_bits - nof_filler_bits, nof_systematic_bits);
 
-  // as long as the ouput index does not reach the output length...
-  while (out_index < output_length) {
-    // If the index is within the filler bits range, advance it.
+  // The selected sequence repeats every time the circular buffer is read once, that is, every period_length bits. When
+  // the filler bits straddle the end of the circular buffer, the chunks read past it and there is no such period, so
+  // the whole sequence is read chunk by chunk.
+  bool is_periodic = filler_bits_range.empty() || (filler_bits_range.stop() <= buffer_length) ||
+                     (filler_bits_range.start() >= buffer_length);
+  unsigned period_length = buffer_length;
+  if (filler_bits_range.stop() <= buffer_length) {
+    period_length -= filler_bits_range.length();
+  }
+  unsigned nof_read_bits = is_periodic ? std::min(output_length, period_length) : output_length;
+
+  while (out_index < nof_read_bits) {
     if (filler_bits_range.contains(in_index)) {
       in_index = filler_bits_range.stop();
     }
 
-    // Select input chunk interval. Stop the chunk at the first filler bit.
+    // Stop the chunk at the first filler bit.
     interval<unsigned> input_chunk_range(in_index, buffer_length);
     if (!filler_bits_range.empty() && input_chunk_range.contains(filler_bits_range.start())) {
       input_chunk_range = {in_index, filler_bits_range.start()};
     }
 
-    // Trim the count to the remainder bits.
-    unsigned count = std::min(input_chunk_range.length(), output_length - out_index);
-
-    // Append the consecutive number of bits.
-    in.write_codeblock(out.subspan(out_index, count), in_index);
+    unsigned count = std::min(input_chunk_range.length(), nof_read_bits - out_index);
+    if (out_index % 8 == 0) {
+      // The chunk starts at a byte boundary of the output and is written in place.
+      bit_buffer chunk = out.last(out.size() - out_index).first(count);
+      in.write_codeblock(chunk, in_index);
+    } else {
+      // Otherwise, the chunk is read into a temporary buffer and copied to its bit position.
+      static_bit_buffer<ldpc::MAX_CODEBLOCK_SIZE> chunk(count);
+      in.write_codeblock(chunk, in_index);
+      ocuduvec::copy_offset(out, out_index, chunk, 0, count);
+    }
     out_index += count;
 
-    // Advance in_index the amount of written bits.
     in_index = (in_index + count) % buffer_length;
   }
+
+  // Repeat the first period, doubling the copied length each time.
+  while (out_index < output_length) {
+    unsigned count = std::min(out_index, output_length - out_index);
+    ocuduvec::copy_offset(out, out_index, out, 0, count);
+    out_index += count;
+  }
 }
 
+/// \brief Reads 64 consecutive bits from an MSB-first packed buffer.
+///
+/// \param[in] data Packed bits, most significant bit first.
+/// \param[in] pos  Position of the first bit to read.
+/// \return The 64 bits, with the bit at \c pos in the most significant position.
+/// \remark The nine bytes starting at byte <tt>pos / 8</tt> must be within \c data.
+static uint64_t load_bits_msb(span<const uint8_t> data, unsigned pos)
+{
+  data           = data.subspan(pos / 8, sizeof(uint64_t) + 1);
+  uint64_t word  = read_u64_be(data.first(sizeof(uint64_t)));
+  unsigned shift = pos % 8;
+  return (shift == 0) ? word : ((word << shift) | (data.back() >> (8 - shift)));
+}
+
+/// \brief Writes the most significant bytes of \c word, most significant byte first.
+///
+/// Unlike write_u64_be(), it writes fewer than eight bytes, so it does not write past the end of the output.
+///
+/// \param[out] data Destination, of up to eight bytes. Its size is the number of bytes written.
+/// \param[in]  word Bytes to write, from the most significant one.
+static void store_bytes_msb(span<uint8_t> data, uint64_t word)
+{
+  ocudu_assert(data.size() <= sizeof(word), "Cannot write {} bytes of a 64-bit word.", data.size());
+  word = htobe64(word);
+  std::memcpy(data.data(), &word, data.size());
+}
+
+/// \brief Transposes an 8x8 byte matrix.
+///
+/// Row \c r of the matrix is <tt>m[r]</tt> and column \c c is byte \c c of each row, counting from the most significant
+/// byte.
+///
+/// \param[in,out] m The eight rows of the matrix, transposed in place.
+static inline void transpose_bytes_8x8(span<uint64_t> m)
+{
+  ocudu_assert(m.size() == 8, "The matrix has {} rows instead of eight.", m.size());
+
+  // Swaps the off-diagonal blocks of the rows r and r + distance with a delta swap: the bytes of row r selected by
+  // low_mask are exchanged with the bytes of row r + distance selected by low_mask << (8 * distance).
+  auto delta_swap = [&m](unsigned r, unsigned distance, uint64_t low_mask) {
+    unsigned shift = 8 * distance;
+    uint64_t t     = ((m[r + distance] >> shift) ^ m[r]) & low_mask;
+    m[r] ^= t;
+    m[r + distance] ^= t << shift;
+  };
+
+  // Swap the 4x4 blocks, then the 2x2 blocks within them, then the single bytes within those.
+  for (unsigned r : {0, 1, 2, 3}) {
+    delta_swap(r, 4, 0x00000000ffffffff);
+  }
+  for (unsigned r : {0, 1, 4, 5}) {
+    delta_swap(r, 2, 0x0000ffff0000ffff);
+  }
+  for (unsigned r : {0, 2, 4, 6}) {
+    delta_swap(r, 1, 0x00ff00ff00ff00ff);
+  }
+}
+
+/// \brief Transposes an 8x8 bit matrix.
+///
+/// Row \c r of the matrix is byte \c r of \c x and column \c c is bit \c c of each byte, counting from the most
+/// significant bit and byte.
+static uint64_t transpose_bits_8x8(uint64_t x)
+{
+  uint64_t t = (x ^ (x >> 7)) & 0x00aa00aa00aa00aa;
+  x          = x ^ t ^ (t << 7);
+  t          = (x ^ (x >> 14)) & 0x0000cccc0000cccc;
+  x          = x ^ t ^ (t << 14);
+  t          = (x ^ (x >> 28)) & 0x00000000f0f0f0f0;
+  x          = x ^ t ^ (t << 28);
+  return x;
+}
+
+/// \brief Gathers 64 symbols of \c Qm bits in eight groups of eight symbols.
+///
+/// \tparam Qm Modulation order, that is, the number of rows. Symbols of ten bits are gathered in two parts, of two and
+///            eight bits.
+/// \param[out] groups    Byte \c j of group \c g holds bits <tt>[8 * g, 8 * g + 8)</tt> of row \c j, counting from the
+///                       most significant byte and bit. The bytes of the rows past \c Qm are zero.
+/// \param[in]  in        Packed bits of the rows, with padding.
+/// \param[in]  first_bit Position in \c in of the first symbol of the first row.
+/// \param[in]  stride    Distance between the rows in \c in.
 template <unsigned Qm>
-static void interleave_bits_Qm(bit_buffer& out, span<const uint8_t> in)
+static void gather_groups(span<uint64_t> groups, span<const uint8_t> in, unsigned first_bit, unsigned stride)
 {
-  static_assert(Qm <= 16, "Generic interleave_bits_Qm supports up to Qm=16.");
+  static_assert(Qm <= 8, "A group holds up to eight rows.");
+  ocudu_assert(groups.size() == 8, "There are {} groups instead of eight.", groups.size());
+  for (unsigned j = 0; j != Qm; ++j) {
+    groups[j] = load_bits_msb(in, first_bit + j * stride);
+  }
+  for (unsigned j = Qm; j != 8; ++j) {
+    groups[j] = 0;
+  }
+  transpose_bytes_8x8(groups);
+}
 
-  unsigned E = out.size();
-  unsigned K = E / Qm;
+/// \brief Interleaves a group of eight symbols of at most eight bits.
+///
+/// \param[out] out     Destination of the \c Qm bytes of the eight interleaved symbols.
+/// \param[in]  symbols Byte \c k holds symbol \c k in its \c Qm most significant bits, counting from the most
+///                     significant byte. It is the bit transposition of a group gathered by gather_groups().
+template <unsigned Qm>
+static void interleave_group(span<uint8_t> out, uint64_t symbols)
+{
+  static_assert(Qm <= 8, "The modulation order exceeds eight bits.");
 
-  if (Qm <= 8) {
-    // 8-bit word version for Qm <= 8.
-    for (unsigned out_index = 0, i = 0; i != K; ++i) {
-      uint8_t word = in[i];
+  if (Qm == 8) {
+    store_bytes_msb(out.first(Qm), symbols);
+    return;
+  }
 
-      for (unsigned j = 1; j != Qm; ++j) {
-        // Extract bit to pack.
-        uint8_t bit = in[K * j + i];
+  // Concatenate the symbols.
+  uint64_t word = 0;
+  for (unsigned k = 0; k != 8; ++k) {
+    uint64_t symbol = (symbols >> (64 - 8 * k - Qm)) & ((1U << Qm) - 1);
+    word |= symbol << (64 - Qm * (k + 1));
+  }
+  store_bytes_msb(out.first(Qm), word);
+}
 
-        // Append bit to the word.
-        word = (word << 1) | bit;
+/// \brief Interleaves a group of eight symbols of ten bits.
+///
+/// \param[out] out Destination of the ten bytes of the eight interleaved symbols.
+/// \param[in]  hi  Byte \c k holds the two most significant bits of symbol \c k in its two most significant bits.
+/// \param[in]  lo  Byte \c k holds the eight least significant bits of symbol \c k.
+static void interleave_group_qm10(span<uint8_t> out, uint64_t hi, uint64_t lo)
+{
+  // Concatenate the symbols, four (five bytes) at a time.
+  for (unsigned i_half = 0; i_half != 2; ++i_half) {
+    uint64_t word = 0;
+    for (unsigned k = 4 * i_half, k_end = k + 4; k != k_end; ++k) {
+      uint64_t symbol = (((hi >> (62 - 8 * k)) & 0x3) << 8) | ((lo >> (56 - 8 * k)) & 0xff);
+      word            = (word << 10) | symbol;
+    }
+    store_bytes_msb(out.subspan(5 * i_half, 5), word << 24);
+  }
+}
+
+/// \brief Carries out bit interleaving on packed bits, as per TS38.212 Section 5.4.2.2.
+///
+/// Bit \c j of symbol \c i is the bit <tt>j * K + i</tt> of \c in, where \c K is the number of symbols. The symbols are
+/// read sixty-four at a time, one word per row, and interleaved in groups of eight.
+///
+/// \param[out] out            Sequence of interleaved bits.
+/// \param[in]  in             Sequence of selected bits, with padding.
+template <unsigned Qm>
+static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in)
+{
+  static_assert((Qm % 2 == 0) && (Qm <= 8), "Invalid modulation order.");
+
+  unsigned                nof_symbols = out.size() / Qm;
+  std::array<uint64_t, 8> groups;
+
+  for (unsigned i_word = 0; i_word < nof_symbols; i_word += 64) {
+    // The reads past the end of a row are within the buffer padding and only affect symbols that are not written.
+    gather_groups<Qm>(groups, in.get_buffer(), i_word, nof_symbols);
+
+    // Transpose the bits of each group, so that byte k holds the bits of symbol k. The independent transpositions are
+    // in a loop of their own so that the compiler can vectorize them.
+    for (uint64_t& group : groups) {
+      group = transpose_bits_8x8(group);
+    }
+
+    unsigned nof_groups = std::min(8U, divide_ceil(nof_symbols - i_word, 8U));
+    for (unsigned i_group = 0; i_group != nof_groups; ++i_group) {
+      // Groups of eight symbols start at a byte boundary of the output.
+      unsigned i_symbol = i_word + 8 * i_group;
+      if (nof_symbols - i_symbol >= 8) {
+        interleave_group<Qm>(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups[i_group]);
+        continue;
       }
 
-      // Insert word in the packed buffer.
-      out.insert(word, out_index, Qm);
-
-      // Increment the output index.
-      out_index += Qm;
+      // The last group is incomplete: only its first symbols are written.
+      std::array<uint8_t, Qm> last_group;
+      interleave_group<Qm>(last_group, groups[i_group]);
+      ocuduvec::copy_offset(out, i_symbol * Qm, bit_buffer::from_bytes(last_group), 0, (nof_symbols - i_symbol) * Qm);
     }
-  } else {
-    // 16-bit word version for 8 < Qm <= 16.
-    for (unsigned out_index = 0, i = 0; i != K; ++i) {
-      uint16_t word = in[i];
+  }
+}
 
-      for (unsigned j = 1; j != Qm; ++j) {
-        // Extract bit to pack.
-        uint8_t bit = in[K * j + i];
+/// \brief Carries out bit interleaving on packed bits for 1024-QAM, as per TS38.212 Section 5.4.2.2.
+///
+/// The two most significant bits and the eight least significant bits of the symbols are gathered and transposed
+/// separately, as a group holds up to eight rows.
+template <>
+void interleave_bits_Qm<10>(bit_buffer& out, const bit_buffer& in)
+{
+  static constexpr unsigned Qm          = 10;
+  unsigned                  nof_symbols = out.size() / Qm;
+  std::array<uint64_t, 8>   groups_hi;
+  std::array<uint64_t, 8>   groups_lo;
 
-        // Append bit to the word.
-        word = (word << 1) | bit;
+  for (unsigned i_word = 0; i_word < nof_symbols; i_word += 64) {
+    // The reads past the end of a row are within the buffer padding and only affect symbols that are not written.
+    gather_groups<2>(groups_hi, in.get_buffer(), i_word, nof_symbols);
+    gather_groups<8>(groups_lo, in.get_buffer(), i_word + 2 * nof_symbols, nof_symbols);
+
+    // Transpose the bits of each group, so that byte k holds the bits of symbol k. The independent transpositions are
+    // in a loop of their own so that the compiler can vectorize them.
+    for (uint64_t& group : groups_hi) {
+      group = transpose_bits_8x8(group);
+    }
+    for (uint64_t& group : groups_lo) {
+      group = transpose_bits_8x8(group);
+    }
+
+    unsigned nof_groups = std::min(8U, divide_ceil(nof_symbols - i_word, 8U));
+    for (unsigned i_group = 0; i_group != nof_groups; ++i_group) {
+      // Groups of eight symbols start at a byte boundary of the output.
+      unsigned i_symbol = i_word + 8 * i_group;
+      if (nof_symbols - i_symbol >= 8) {
+        interleave_group_qm10(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups_hi[i_group], groups_lo[i_group]);
+        continue;
       }
 
-      // Insert word in the packed buffer, split into two parts due to 8-bit insert limit.
-      // First 8 bits (high bits of word).
-      out.insert(static_cast<uint8_t>(word >> (Qm - 8)), out_index, 8);
-      // Remaining (Qm - 8) bits (low bits of word).
-      out.insert(static_cast<uint8_t>(word & ((1U << (Qm - 8)) - 1)), out_index + 8, Qm - 8);
-
-      // Increment the output index.
-      out_index += Qm;
+      // The last group is incomplete: only its first symbols are written.
+      std::array<uint8_t, Qm> last_group;
+      interleave_group_qm10(last_group, groups_hi[i_group], groups_lo[i_group]);
+      ocuduvec::copy_offset(out, i_symbol * Qm, bit_buffer::from_bytes(last_group), 0, (nof_symbols - i_symbol) * Qm);
     }
   }
 }
 
-template <>
-void interleave_bits_Qm<1>(bit_buffer& out, span<const uint8_t> in)
-{
-  ocuduvec::bit_pack(out, in);
-}
-
-template <>
-void interleave_bits_Qm<6>(bit_buffer& out, span<const uint8_t> in)
-{
-  static constexpr unsigned Qm = 6;
-  unsigned                  E  = out.size();
-  unsigned                  K  = E / Qm;
-
-  const uint8_t* in_ptr  = in.data();
-  uint8_t*       out_ptr = out.get_buffer().data();
-
-  // Unrolled processing in batches of four symbols.
-  for (unsigned i = 0, i_end = (K / 4) * 4; i != i_end; ++i) {
-    // First symbol.
-    uint8_t byte = in_ptr[0 * K + i] << 7;
-    byte |= in_ptr[1 * K + i] << 6;
-    byte |= in_ptr[2 * K + i] << 5;
-    byte |= in_ptr[3 * K + i] << 4;
-    byte |= in_ptr[4 * K + i] << 3;
-    byte |= in_ptr[5 * K + i] << 2;
-
-    // Second symbol.
-    ++i;
-    byte |= in_ptr[0 * K + i] << 1;
-    byte |= in_ptr[1 * K + i] << 0;
-    *(out_ptr++) = byte;
-
-    byte = in_ptr[2 * K + i] << 7;
-    byte |= in_ptr[3 * K + i] << 6;
-    byte |= in_ptr[4 * K + i] << 5;
-    byte |= in_ptr[5 * K + i] << 4;
-
-    // Third symbol.
-    ++i;
-    byte |= in_ptr[0 * K + i] << 3;
-    byte |= in_ptr[1 * K + i] << 2;
-    byte |= in_ptr[2 * K + i] << 1;
-    byte |= in_ptr[3 * K + i] << 0;
-    *(out_ptr++) = byte;
-
-    byte = in_ptr[4 * K + i] << 7;
-    byte |= in_ptr[5 * K + i] << 6;
-
-    // Fourth symbol.
-    ++i;
-    byte |= in_ptr[0 * K + i] << 5;
-    byte |= in_ptr[1 * K + i] << 4;
-    byte |= in_ptr[2 * K + i] << 3;
-    byte |= in_ptr[3 * K + i] << 2;
-    byte |= in_ptr[4 * K + i] << 1;
-    byte |= in_ptr[5 * K + i] << 0;
-    *(out_ptr++) = byte;
-  }
-
-  // Remainder symbols.
-  for (unsigned i = (K / 4) * 4; i != K; ++i) {
-    uint8_t word = in[i];
-
-    for (unsigned j = 1; j != Qm; ++j) {
-      // Extract bit to pack.
-      uint8_t bit = in[K * j + i];
-
-      // Append bit to the word.
-      word = (word << 1) | bit;
-    }
-
-    // Insert word in the packed buffer.
-    out.insert(word, i * Qm, Qm);
-  }
-}
-
-template <>
-void interleave_bits_Qm<8>(bit_buffer& out, span<const uint8_t> in)
-{
-  unsigned      E         = out.size();
-  unsigned      K         = E / 8;
-  span<uint8_t> out_bytes = out.get_buffer().first(K);
-
-  uint8_t* out_ptr = out.get_buffer().begin();
-
-  // Copy LSB for each byte.
-  ocuduvec::copy(out_bytes, in.first(K));
-
-  // Append a bit in the LSB for each byte.
-  for (unsigned q = 1; q != 8; ++q) {
-    // Select input pointer for the bit to append.
-    const uint8_t* in_q = in.subspan(K * q, K).begin();
-    // Vectorized
-    for (unsigned k = 0; k != K; ++k) {
-      out_ptr[k] = (out_ptr[k] << 1) | in_q[k];
-    }
-  }
-}
-
-template <>
-void interleave_bits_Qm<10>(bit_buffer& out, span<const uint8_t> in)
-{
-  static constexpr unsigned Qm = 10;
-  const unsigned            E  = out.size();
-  const unsigned            K  = E / Qm;
-
-  const uint8_t* in_ptr  = in.data();
-  uint8_t*       out_ptr = out.get_buffer().data();
-
-  // Sequentially pack each 10-bit symbol and emit bytes as soon as they are complete.
-  // The phase repeats every four symbols: 4 * 10 bits = 5 bytes.
-  unsigned phase = 0;
-  uint8_t  carry = 0;
-  unsigned i     = 0;
-
-#ifdef __AVX2__
-  // Each iteration packs 32 symbols (320 bits) into exactly 40 bytes, so the phase stays at zero.
-  for (unsigned i_end = (K / 32) * 32; i != i_end; i += 32) {
-    auto load_row = [&](unsigned r) {
-      return _mm256_loadu_si256(reinterpret_cast<const __m256i*>(in_ptr + r * K + i));
-    };
-    // Two MSB of each symbol, one symbol per byte.
-    __m256i hi = load_row(0);
-    hi         = _mm256_or_si256(_mm256_add_epi8(hi, hi), load_row(1));
-
-    // Eight LSB of each symbol, one symbol per byte.
-    __m256i lo = load_row(2);
-    for (unsigned r = 3; r != Qm; ++r) {
-      lo = _mm256_or_si256(_mm256_add_epi8(lo, lo), load_row(r));
-    }
-
-    // 16-bit symbols. Low half: symbols 0-7 and 16-23. High half: symbols 8-15 and 24-31.
-    __m256i sym_a = _mm256_unpacklo_epi8(lo, hi);
-    __m256i sym_b = _mm256_unpackhi_epi8(lo, hi);
-
-    // Merge symbol pairs into 20-bit words: (s[2n] << 10) | s[2n + 1].
-    __m256i pair_mul = _mm256_set1_epi32((1 << 16) | (1 << 10));
-    sym_a            = _mm256_madd_epi16(sym_a, pair_mul);
-    sym_b            = _mm256_madd_epi16(sym_b, pair_mul);
-
-    // Merge word pairs into 40-bit words in the 64-bit lanes: (w[2n] << 20) | w[2n + 1].
-    sym_a = _mm256_or_si256(_mm256_slli_epi64(sym_a, 20), _mm256_srli_epi64(sym_a, 32));
-    sym_b = _mm256_or_si256(_mm256_slli_epi64(sym_b, 20), _mm256_srli_epi64(sym_b, 32));
-
-    // Write the 40-bit words in big-endian order, ten bytes per 128-bit lane.
-    __m256i be_shuffle = _mm256_setr_epi8(4,
-                                          3,
-                                          2,
-                                          1,
-                                          0,
-                                          12,
-                                          11,
-                                          10,
-                                          9,
-                                          8,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          4,
-                                          3,
-                                          2,
-                                          1,
-                                          0,
-                                          12,
-                                          11,
-                                          10,
-                                          9,
-                                          8,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          -1,
-                                          -1);
-    sym_a              = _mm256_shuffle_epi8(sym_a, be_shuffle);
-    sym_b              = _mm256_shuffle_epi8(sym_b, be_shuffle);
-
-    // Overlapping stores in increasing address order: each one overwrites the padding of the previous one. The last
-    // one is split so nothing is written past the 40 bytes.
-    _mm_storeu_si128(reinterpret_cast<__m128i*>(out_ptr + 0), _mm256_castsi256_si128(sym_a));
-    _mm_storeu_si128(reinterpret_cast<__m128i*>(out_ptr + 10), _mm256_castsi256_si128(sym_b));
-    _mm_storeu_si128(reinterpret_cast<__m128i*>(out_ptr + 20), _mm256_extracti128_si256(sym_a, 1));
-    __m128i last = _mm256_extracti128_si256(sym_b, 1);
-    _mm_storel_epi64(reinterpret_cast<__m128i*>(out_ptr + 30), last);
-    uint16_t last_two = static_cast<uint16_t>(_mm_extract_epi16(last, 4));
-    std::memcpy(out_ptr + 38, &last_two, sizeof(last_two));
-    out_ptr += 40;
-  }
-#endif // __AVX2__
-
-  for (; i != K; ++i) {
-    uint16_t sym = static_cast<uint16_t>(
-        (in_ptr[0 * K + i] << 9) | (in_ptr[1 * K + i] << 8) | (in_ptr[2 * K + i] << 7) | (in_ptr[3 * K + i] << 6) |
-        (in_ptr[4 * K + i] << 5) | (in_ptr[5 * K + i] << 4) | (in_ptr[6 * K + i] << 3) | (in_ptr[7 * K + i] << 2) |
-        (in_ptr[8 * K + i] << 1) | (in_ptr[9 * K + i] << 0));
-
-    switch (phase) {
-      case 0:
-        *(out_ptr++) = static_cast<uint8_t>(sym >> 2);
-        carry        = static_cast<uint8_t>(sym << 6);
-        phase        = 1;
-        break;
-      case 1:
-        *(out_ptr++) = static_cast<uint8_t>(carry | (sym >> 4));
-        carry        = static_cast<uint8_t>(sym << 4);
-        phase        = 2;
-        break;
-      case 2:
-        *(out_ptr++) = static_cast<uint8_t>(carry | (sym >> 6));
-        carry        = static_cast<uint8_t>(sym << 2);
-        phase        = 3;
-        break;
-      default:
-        *(out_ptr++) = static_cast<uint8_t>(carry | (sym >> 8));
-        *(out_ptr++) = static_cast<uint8_t>(sym);
-        phase        = 0;
-        break;
-    }
-  }
-
-  // Tail for 1-3 remainder symbols: flush the partially-filled trailing byte.
-  if (phase != 0) {
-    *out_ptr = carry;
-  }
-}
-
-void ldpc_rate_matcher_impl::interleave_bits(bit_buffer& out, span<const uint8_t> in) const
+void ldpc_rate_matcher_impl::interleave_bits(bit_buffer& out, const bit_buffer& in) const
 {
   switch (modulation_order) {
-    case 1:
-      interleave_bits_Qm<1>(out, in);
-      break;
     case 2:
       interleave_bits_Qm<2>(out, in);
       break;

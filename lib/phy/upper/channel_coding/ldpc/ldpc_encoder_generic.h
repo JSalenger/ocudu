@@ -66,7 +66,17 @@ private:
   // See ldpc_encoder_impl for documentation.
   void encode_high_rate() override;
   // See ldpc_encoder_buffer interface for documentation.
-  void write_codeblock(span<uint8_t> out, unsigned offset) const override;
+  void write_codeblock(bit_buffer& out, unsigned offset) const override;
+
+  /// \brief Writes the packed lifted nodes that contain the codeblock bits <tt>[offset, offset + count)</tt>.
+  ///
+  /// \param[out] packed Destination, resized to fit the nodes plus padding.
+  /// \param[in]  offset Initial codeblock bit index.
+  /// \param[in]  count  Number of codeblock bits.
+  /// \return The position of the codeblock bit \c offset within \c packed.
+  unsigned write_packed_nodes(static_bit_buffer<ldpc::MAX_CODEBLOCK_SIZE + 8 * max_node_nof_bytes>& packed,
+                              unsigned                                                              offset,
+                              unsigned                                                              count) const;
 
   /// Repeats the first lifting size bits of a doubled node storage right behind them.
   void double_node(span<uint8_t> doubled_node) const;

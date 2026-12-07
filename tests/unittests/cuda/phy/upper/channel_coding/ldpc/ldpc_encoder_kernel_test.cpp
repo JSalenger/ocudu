@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
+#include "ocudu/adt/bit_buffer.h"
 #include "ocudu/cuda/adt/cuda_copy.h"
 #include "ocudu/cuda/adt/cuda_stream.h"
 #include "ocudu/cuda/adt/device_vector.h"
 #include "ocudu/cuda/phy/upper/channel_coding/ldpc/ldpc_encoder.h"
+#include "ocudu/ocuduvec/bit.h"
 #include "ocudu/phy/upper/channel_coding/channel_coding_factories.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc_encoder_buffer.h"
 #include <cuda_runtime.h>
@@ -158,8 +160,10 @@ TEST_F(ldpc_encoder_kernel_test, encoding_matches_the_software_encoder)
       const ldpc_encoder_buffer& expected          = reference->encode(inputs[cb], cfg);
       unsigned                   nof_expected_bits = expected.get_codeblock_length();
 
+      dynamic_bit_buffer expected_packed(nof_expected_bits);
+      expected.write_codeblock(expected_packed, 0);
       std::vector<uint8_t> expected_bits(nof_expected_bits);
-      expected.write_codeblock(expected_bits, 0);
+      ocuduvec::bit_unpack(expected_bits, expected_packed);
 
       // The kernels keep the 2 lifted columns the specification punctures, so the software
       // codeword starts 2 lifting sizes into what the device wrote.

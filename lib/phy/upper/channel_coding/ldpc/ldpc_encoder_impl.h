@@ -36,7 +36,7 @@ private:
   /// 4 x lifting size redundancy bits).
   virtual void encode_high_rate() = 0;
   // See ldpc_encoder_buffer interface for documentation.
-  virtual void write_codeblock(span<uint8_t> data, unsigned offset) const override = 0;
+  virtual void write_codeblock(bit_buffer& out, unsigned offset) const override = 0;
   // See ldpc_encoder_buffer interface for documentation.
   unsigned get_codeblock_length() const override;
 

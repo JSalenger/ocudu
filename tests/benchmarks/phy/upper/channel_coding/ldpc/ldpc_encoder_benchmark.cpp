@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
+#include "ocudu/adt/bit_buffer.h"
 #include "ocudu/phy/upper/channel_coding/channel_coding_factories.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc_encoder_buffer.h"
 #include "ocudu/support/benchmark_utils.h"
@@ -100,12 +101,12 @@ int main(int argc, char** argv)
                        fmt::underlying(ls),
                        cb_length);
 
-        std::vector<uint8_t> codeblock(cb_length);
+        dynamic_bit_buffer codeblock(cb_length);
 
         perf_meas_generic.new_measure(to_string(descr_buffer), data.size(), [&]() {
           const ldpc_encoder_buffer& rm_buffer = encoder->encode(data, encoder_config);
           rm_buffer.write_codeblock(codeblock, 0);
-          do_not_optimize(codeblock.data());
+          do_not_optimize(codeblock.get_buffer().data());
         });
       }
     }

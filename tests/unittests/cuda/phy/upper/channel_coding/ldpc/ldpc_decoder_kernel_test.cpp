@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
+#include "ocudu/adt/bit_buffer.h"
 #include "ocudu/cuda/adt/cuda_copy.h"
 #include "ocudu/cuda/adt/cuda_stream.h"
 #include "ocudu/cuda/adt/device_vector.h"
 #include "ocudu/cuda/phy/upper/channel_coding/ldpc/ldpc_decoder.h"
+#include "ocudu/ocuduvec/bit.h"
 #include "ocudu/phy/upper/channel_coding/channel_coding_factories.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc_encoder_buffer.h"
 #include <cuda_runtime.h>
@@ -66,8 +68,10 @@ protected:
 
     const ldpc_encoder_buffer& buffer = encoder->encode(input, cfg);
 
-    std::vector<uint8_t> codeword(buffer.get_codeblock_length());
-    buffer.write_codeblock(codeword, 0);
+    dynamic_bit_buffer packed(buffer.get_codeblock_length());
+    buffer.write_codeblock(packed, 0);
+    std::vector<uint8_t> codeword(packed.size());
+    ocuduvec::bit_unpack(codeword, packed);
     return codeword;
   }
 

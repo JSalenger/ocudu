@@ -14,7 +14,10 @@
 
 namespace ocudu {
 
-/// LDPC rate matching implementation, as per TS38.212 Section 5.4.2.
+/// \brief Generic LDPC rate matching implementation, as per TS38.212 Section 5.4.2.
+///
+/// It selects the bits from the packed encoder buffer and interleaves them packed, with portable 8x8 bit matrix
+/// transpositions.
 class ldpc_rate_matcher_impl : public ldpc_rate_matcher
 {
 public:
@@ -22,29 +25,32 @@ public:
   void rate_match(bit_buffer& output, const ldpc_encoder_buffer& input, const codeblock_metadata& cfg) override;
 
 private:
+  /// \brief Padding of the packed buffer, in bits, for the reads past the last selected bit.
+  ///
+  /// The interleaver reads up to 72 bits past the last bit.
+  static constexpr unsigned packed_buffer_padding = 128;
+
   /// Initializes the rate matcher internal state.
   void init(const codeblock_metadata& cfg, unsigned block_length, unsigned rm_length);
 
-  /// \brief Carries out bit selection, as per TS38.212 Section 5.4.2.1.
+  /// \brief Carries out bit selection on packed bits, as per TS38.212 Section 5.4.2.1.
   ///
-  /// \param[out] out Sequence of selected bits.
+  /// \param[out] out Sequence of selected bits, with the rate-matched length.
   /// \param[in]  in  Input encoded codeblock.
-  void select_bits(span<uint8_t> out, const ldpc_encoder_buffer& in) const;
+  void select_bits_packed(bit_buffer& out, const ldpc_encoder_buffer& in) const;
 
-  /// \brief Carries out bit interleaving, as per TS38.212 Section 5.4.2.2.
+  /// \brief Carries out bit interleaving on packed bits, as per TS38.212 Section 5.4.2.2.
   ///
   /// \param[out] out Sequence of interleaved bits.
-  /// \param[in]  in  Sequence of selected bits (see ldpc_rate_matcher_impl::select_bits).
-  void interleave_bits(bit_buffer& out, span<const uint8_t> in) const;
+  /// \param[in]  in  Sequence of selected bits, followed by \ref packed_buffer_padding bits of padding.
+  void interleave_bits(bit_buffer& out, const bit_buffer& in) const;
 
-  // Data members
-
-  /// Auxiliary buffer.
-  std::array<uint8_t, ldpc::MAX_CODEBLOCK_RM_SIZE> auxiliary_buffer;
+  /// Packed sequence of selected bits.
+  static_bit_buffer<ldpc::MAX_CODEBLOCK_RM_SIZE + packed_buffer_padding> packed_buffer;
+  /// Modulation order.
+  unsigned modulation_order = 1;
   /// Redundancy version, values in {0, 1, 2, 3}.
   unsigned rv = 0;
-  /// Modulation scheme.
-  unsigned modulation_order = 1;
   /// Base graph.
   ldpc_base_graph_type base_graph = ldpc_base_graph_type::BG1;
   /// Number of systematic bits (including filler bits) in the codeblock.

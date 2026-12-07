@@ -10,6 +10,8 @@
 
 namespace ocudu {
 
+class bit_buffer;
+
 /// \brief LDPC encoder output buffer interface.
 ///
 /// This interface allows the LDPC encoder to provide the encoded bits to the rate matcher without using an intermediate
@@ -23,13 +25,14 @@ public:
   /// Gets the encoded codeblock length.
   virtual unsigned get_codeblock_length() const = 0;
 
-  /// \brief Reads the encoded codeblock data starting at bit index \c offset.
+  /// \brief Reads the encoded codeblock bits starting at bit index \c offset into a packed buffer.
   ///
-  /// The data size plus the offset shall not exceed the encoded codeblock length.
+  /// The number of bits read is the size of \c out. The size plus the offset shall not exceed the encoded codeblock
+  /// length.
   ///
-  /// \param[out] data   Read destination.
-  /// \param[in]  offset Initial read position.
-  virtual void write_codeblock(span<uint8_t> data, unsigned offset) const = 0;
+  /// \param[out] out    Packed read destination.
+  /// \param[in]  offset Initial read position in the codeblock.
+  virtual void write_codeblock(bit_buffer& out, unsigned offset) const = 0;
 };
 
 } // namespace ocudu

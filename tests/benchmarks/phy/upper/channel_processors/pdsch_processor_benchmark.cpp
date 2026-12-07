@@ -9,6 +9,7 @@
 #include "ocudu/phy/support/support_factories.h"
 #include "ocudu/phy/upper/channel_processors/pdsch/factories.h"
 #include "ocudu/ran/precoding/precoding_codebooks.h"
+#include "ocudu/ran/sch/sch_constants.h"
 #include "ocudu/ran/sch/tbs_calculator.h"
 #include "ocudu/support/benchmark_utils.h"
 #include "ocudu/support/error_handling.h"
@@ -125,6 +126,7 @@ static uint64_t                           batch_size_per_thread = 100;
 static std::string                        selected_profile_name = "default";
 static std::string                        ldpc_encoder_type     = "auto";
 static std::string                        pdsch_processor_type  = "flexible";
+static unsigned                           tbs_lbrm_bytes        = 0;
 static benchmark_modes                    benchmark_mode        = benchmark_modes::throughput_total;
 static std::string                        tracing_filename;
 static dmrs_config_type                   dmrs                        = dmrs_config_type::type1;
@@ -399,6 +401,15 @@ static const std::vector<test_profile> profile_set = {
      {{modulation_scheme::QAM1024, 948.0F}}},
 };
 
+// Returns the TBS_LBRM selected by the command line arguments.
+static units::bytes get_tbs_lbrm()
+{
+  if (tbs_lbrm_bytes != 0) {
+    return units::bytes(tbs_lbrm_bytes);
+  }
+  return tbs_lbrm_default;
+}
+
 static void usage(const char* prog)
 {
   fmt::print("Usage: {} [-m benchmark mode] [-R repetitions] [-B Batch size per thread] [-T number of threads] [-D "
@@ -422,6 +433,7 @@ static void usage(const char* prog)
   fmt::print("\t\t lite           Flexible implementation configured for memory-optimized single thread.\n");
   fmt::print("\t\t flexible:N.M   Flexible implementation configured for performance using N threads and batches of M "
              "codeblocks.\n");
+  fmt::print("\t-L TBS_LBRM in bytes. [Default {}]\n", get_tbs_lbrm().value());
   fmt::print("\t-P Benchmark profile. [Default {}]\n", selected_profile_name);
   for (const test_profile& profile : profile_set) {
     fmt::print("\t\t {:<30}{}\n", profile.name, profile.description);
@@ -473,7 +485,7 @@ static std::string capture_eal_args(int* argc, char*** argv)
 static int parse_args(int argc, char** argv)
 {
   int opt = 0;
-  while ((opt = getopt(argc, argv, "R:T:B:D:P:m:t:o:wxyz:h")) != -1) {
+  while ((opt = getopt(argc, argv, "R:T:B:D:P:m:t:o:L:wxyz:h")) != -1) {
     switch (opt) {
       case 'R':
         nof_repetitions = std::strtol(optarg, nullptr, 10);
@@ -519,6 +531,9 @@ static int parse_args(int argc, char** argv)
           usage(argv[0]);
           return -1;
         }
+        break;
+      case 'L':
+        tbs_lbrm_bytes = std::strtol(optarg, nullptr, 10);
         break;
       case 'o':
         tracing_filename = std::string(optarg);
@@ -668,9 +683,9 @@ static std::vector<test_case_type> generate_test_cases(const test_profile& profi
                                          .freq_alloc         = rb_allocation::make_type1(config.bwp_start_rb, nof_prb),
                                          .start_symbol_index = profile.start_symbol,
                                          .nof_symbols        = profile.nof_symbols,
-                                         .tbs_lbrm = units::bits(ldpc::MAX_CODEBLOCK_SIZE).truncate_to_bytes(),
-                                         .reserved = {},
-                                         .ptrs     = std::nullopt,
+                                         .tbs_lbrm           = get_tbs_lbrm(),
+                                         .reserved           = {},
+                                         .ptrs               = std::nullopt,
                                          .ratio_pdsch_dmrs_to_sss_dB = 0.0,
                                          .ratio_pdsch_data_to_sss_dB = 0.0,
                                          .precoding_and_beamforming  = precoding_config};

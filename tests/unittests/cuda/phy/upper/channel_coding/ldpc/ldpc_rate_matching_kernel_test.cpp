@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
+#include "ocudu/adt/bit_buffer.h"
 #include "ocudu/cuda/adt/cuda_copy.h"
 #include "ocudu/cuda/adt/cuda_stream.h"
 #include "ocudu/cuda/adt/device_vector.h"
 #include "ocudu/cuda/phy/upper/channel_coding/ldpc/ldpc_rate_matching.h"
+#include "ocudu/ocuduvec/bit.h"
 #include "ocudu/phy/upper/channel_coding/channel_coding_factories.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc.h"
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc_encoder_buffer.h"
@@ -163,9 +165,11 @@ protected:
   /// message back in front of the encoder output reconstructs what the GPU encoder writes.
   static std::vector<uint8_t> full_codeword(const bit_buffer& message, const ldpc_encoder_buffer& encoded, unsigned Z)
   {
-    unsigned             nof_punctured = 2 * Z;
-    std::vector<uint8_t> transmitted(encoded.get_codeblock_length());
-    encoded.write_codeblock(transmitted, 0);
+    unsigned           nof_punctured = 2 * Z;
+    dynamic_bit_buffer transmitted_packed(encoded.get_codeblock_length());
+    encoded.write_codeblock(transmitted_packed, 0);
+    std::vector<uint8_t> transmitted(transmitted_packed.size());
+    ocuduvec::bit_unpack(transmitted, transmitted_packed);
 
     std::vector<uint8_t> full(nof_punctured + transmitted.size());
     for (unsigned i = 0; i != nof_punctured; ++i) {

@@ -175,28 +175,19 @@ void ldpc_encoder_generic::encode_high_rate()
   }
 }
 
-void ldpc_encoder_generic::write_codeblock(span<uint8_t> out, unsigned offset) const
+unsigned
+ldpc_encoder_generic::write_packed_nodes(static_bit_buffer<MAX_CODEBLOCK_SIZE + 8 * max_node_nof_bytes>& packed,
+                                         unsigned                                                        offset,
+                                         unsigned                                                        count) const
 {
-  ocudu_assert(out.size() + offset <= bg_N_short * lifting_size,
-               "The output size (i.e., {}) plus the offset (i.e., {}) exceeds the codeblock length (i.e., {}).",
-               out.size(),
-               offset,
-               bg_N_short * lifting_size);
-
-  if (out.empty()) {
-    return;
-  }
-
   // Rate matching as per TS38.212 Section 5.4.2.1 always reads from a lifted-node boundary, so node_offset is zero in
   // 3GPP operation, but the ldpc_encoder_buffer interface allows arbitrary bit offsets.
   unsigned first_node  = nof_punctured_nodes + offset / lifting_size;
   unsigned node_offset = offset % lifting_size;
-  unsigned nof_nodes =
-      divide_ceil(node_offset + static_cast<unsigned>(out.size()), static_cast<unsigned>(lifting_size));
+  unsigned nof_nodes   = divide_ceil(node_offset + count, static_cast<unsigned>(lifting_size));
 
-  // Unpacking the whole window at once is considerably faster than unpacking node by node. The padding allows writing
-  // whole nodes in place.
-  static_bit_buffer<MAX_CODEBLOCK_SIZE> packed((nof_nodes - 1) * lifting_size + 8 * max_node_nof_bytes);
+  // The padding allows writing whole nodes in place.
+  packed.resize((nof_nodes - 1) * lifting_size + 8 * max_node_nof_bytes);
   for (unsigned i_node = first_node, i_node_end = first_node + nof_nodes; i_node != i_node_end; ++i_node) {
     // Nodes starting at a byte boundary are written in place. The bits beyond the lifting size are overwritten by the
     // next node.
@@ -216,5 +207,23 @@ void ldpc_encoder_generic::write_codeblock(span<uint8_t> out, unsigned offset) c
       store_64bits(packed.get_buffer().data(), i_packed_bit, node.data());
     }
   }
-  ocuduvec::bit_unpack(out, packed, node_offset);
+  return node_offset;
+}
+
+void ldpc_encoder_generic::write_codeblock(bit_buffer& out, unsigned offset) const
+{
+  unsigned count = out.size();
+  ocudu_assert(count + offset <= bg_N_short * lifting_size,
+               "The output size (i.e., {}) plus the offset (i.e., {}) exceeds the codeblock length (i.e., {}).",
+               count,
+               offset,
+               bg_N_short * lifting_size);
+
+  if (count == 0) {
+    return;
+  }
+
+  static_bit_buffer<MAX_CODEBLOCK_SIZE + 8 * max_node_nof_bytes> packed;
+  unsigned node_offset = write_packed_nodes(packed, offset, count);
+  ocuduvec::copy_offset(out, 0, packed, node_offset, count);
 }

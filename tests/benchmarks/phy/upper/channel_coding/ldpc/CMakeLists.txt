@@ -12,3 +12,8 @@ add_executable(ldpc_decoder_benchmark ldpc_decoder_benchmark.cpp)
 target_link_libraries(ldpc_decoder_benchmark ocudu_channel_coding ocudulog)
 add_test(ldpc_decoder_benchmark ldpc_decoder_benchmark -s -R 1 -I 2 -T generic)
 add_test(ldpc_decoder_benchmark_crc ldpc_decoder_benchmark -s -R 1 -I 2 -C -T generic)
+
+add_executable(ldpc_rate_matcher_benchmark ldpc_rate_matcher_benchmark.cpp)
+target_link_libraries(ldpc_rate_matcher_benchmark ocudu_channel_coding ocudulog)
+target_include_directories(ldpc_rate_matcher_benchmark PRIVATE ${CMAKE_SOURCE_DIR}/lib/phy/upper/channel_coding/ldpc)
+add_test(ldpc_rate_matcher_benchmark ldpc_rate_matcher_benchmark -s -R 10)
