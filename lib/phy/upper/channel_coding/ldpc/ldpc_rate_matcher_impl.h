@@ -25,11 +25,6 @@ public:
   void rate_match(bit_buffer& output, const ldpc_encoder_buffer& input, const codeblock_metadata& cfg) override;
 
 private:
-  /// \brief Padding of the packed buffer, in bits, for the reads past the last selected bit.
-  ///
-  /// The interleaver reads up to 72 bits past the last bit.
-  static constexpr unsigned packed_buffer_padding = 128;
-
   /// Initializes the rate matcher internal state.
   void init(const codeblock_metadata& cfg, unsigned block_length, unsigned rm_length);
 
@@ -42,11 +37,9 @@ private:
   /// \brief Carries out bit interleaving on packed bits, as per TS38.212 Section 5.4.2.2.
   ///
   /// \param[out] out Sequence of interleaved bits.
-  /// \param[in]  in  Sequence of selected bits, followed by \ref packed_buffer_padding bits of padding.
+  /// \param[in]  in  Sequence of selected bits.
   void interleave_bits(bit_buffer& out, const bit_buffer& in) const;
 
-  /// Packed sequence of selected bits.
-  static_bit_buffer<ldpc::MAX_CODEBLOCK_RM_SIZE + packed_buffer_padding> packed_buffer;
   /// Modulation order.
   unsigned modulation_order = 1;
   /// Redundancy version, values in {0, 1, 2, 3}.

@@ -17,6 +17,7 @@
 #include "ocudu/support/math/math_utils.h"
 #include "ocudu/support/memory_pool/bounded_object_pool.h"
 #include "ocudu/support/rtsan.h"
+#include "ocudu/support/string_parsing_utils.h"
 #include "ocudu/support/tracing/event_tracing.h"
 #ifdef HWACC_PDSCH_ENABLED
 #include "ocudu/hal/dpdk/bbdev/bbdev_acc.h"
@@ -416,34 +417,34 @@ static void usage(const char* prog)
              "LDPC type] [-M rate "
              "matcher type] [-P profile] [-w] [-x] [-y] [-z error|warning|info|debug] [-h] [eal_args ...]\n",
              prog);
-  fmt::print("\t-m Benchmark mode. [Default {}]\n", to_string(benchmark_mode));
+  fmt::print("\t-m Benchmark mode. [Selected {}]\n", to_string(benchmark_mode));
   fmt::print("\t\t {:<20}It does not print any result.\n", to_string(benchmark_modes::silent));
   fmt::print("\t\t {:<20}Prints the overall average execution time.\n", to_string(benchmark_modes::latency));
   fmt::print("\t\t {:<20}Prints the total aggregated throughput.\n", to_string(benchmark_modes::throughput_total));
   fmt::print("\t\t {:<20}Prints the average single thread throughput.\n",
              to_string(benchmark_modes::throughput_thread));
   fmt::print("\t\t {:<20}Prints all the previous modes.\n", to_string(benchmark_modes::all));
-  fmt::print("\t-o Tracing filename [Default {}]\n", tracing_filename.empty() ? "none" : tracing_filename);
-  fmt::print("\t-R Repetitions [Default {}]\n", nof_repetitions);
-  fmt::print("\t-B Batch size [Default {}]\n", batch_size_per_thread);
-  fmt::print("\t-T Number of threads [Default {}, max. {}]\n", nof_threads, max_nof_threads);
-  fmt::print("\t-D LDPC encoder type. [Default {}]\n", ldpc_encoder_type);
-  fmt::print("\t-t PDSCH processor type. [Default {}]\n", pdsch_processor_type);
+  fmt::print("\t-o Tracing filename [Selected {}]\n", tracing_filename.empty() ? "none" : tracing_filename);
+  fmt::print("\t-R Repetitions [Selected {}]\n", nof_repetitions);
+  fmt::print("\t-B Batch size [Selected {}]\n", batch_size_per_thread);
+  fmt::print("\t-T Number of threads [Selected {}, max. {}]\n", nof_threads, max_nof_threads);
+  fmt::print("\t-D LDPC encoder type. [Selected {}]\n", ldpc_encoder_type);
+  fmt::print("\t-t PDSCH processor type. [Selected {}]\n", pdsch_processor_type);
   fmt::print("\t\t generic        Unoptimized generic implementation.\n");
   fmt::print("\t\t lite           Flexible implementation configured for memory-optimized single thread.\n");
   fmt::print("\t\t flexible:N.M   Flexible implementation configured for performance using N threads and batches of M "
              "codeblocks.\n");
-  fmt::print("\t-L TBS_LBRM in bytes. [Default {}]\n", get_tbs_lbrm().value());
-  fmt::print("\t-P Benchmark profile. [Default {}]\n", selected_profile_name);
+  fmt::print("\t-L TBS_LBRM in bytes. [Selected {}]\n", get_tbs_lbrm().value());
+  fmt::print("\t-P Benchmark profile. [Selected {}]\n", selected_profile_name);
   for (const test_profile& profile : profile_set) {
     fmt::print("\t\t {:<30}{}\n", profile.name, profile.description);
   }
 #ifdef HWACC_PDSCH_ENABLED
-  fmt::print("\t-w       Force shared hardware-queue use [Default {}]\n",
+  fmt::print("\t-w       Force shared hardware-queue use [Selected {}]\n",
              dedicated_queue ? "dedicated_queue" : "shared_queue");
-  fmt::print("\t-x       Force CB mode [Default {}]\n", cb_mode ? "cb_mode" : "tb_mode");
-  fmt::print("\t-y       Force logging output written to a file [Default {}]\n", std_out_sink ? "std_out" : "file");
-  fmt::print("\t-z       Set logging level for the HAL [Default {}]\n", fmt::underlying(hal_log_level));
+  fmt::print("\t-x       Force CB mode [Selected {}]\n", cb_mode ? "cb_mode" : "tb_mode");
+  fmt::print("\t-y       Force logging output written to a file [Selected {}]\n", std_out_sink ? "std_out" : "file");
+  fmt::print("\t-z       Set logging level for the HAL [Selected {}]\n", fmt::underlying(hal_log_level));
   fmt::print("\teal_args EAL arguments\n");
 #endif // HWACC_PDSCH_ENABLED
   fmt::print("\t-h Show this message\n");
@@ -532,9 +533,16 @@ static int parse_args(int argc, char** argv)
           return -1;
         }
         break;
-      case 'L':
-        tbs_lbrm_bytes = std::strtol(optarg, nullptr, 10);
+      case 'L': {
+        expected<unsigned, std::string> value = parse_int<unsigned>(optarg);
+        if (!value.has_value()) {
+          fmt::print(stderr, "Invalid TBS_LBRM: {}\n", value.error());
+          usage(argv[0]);
+          return -1;
+        }
+        tbs_lbrm_bytes = value.value();
         break;
+      }
       case 'o':
         tracing_filename = std::string(optarg);
         break;

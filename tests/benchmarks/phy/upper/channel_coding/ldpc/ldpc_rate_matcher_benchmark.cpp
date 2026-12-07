@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+// Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 /// \file
 /// \brief Benchmark of the LDPC rate matching processing paths.
@@ -9,6 +10,7 @@
 #include "ocudu/phy/upper/channel_coding/ldpc/ldpc_encoder.h"
 #include "ocudu/support/benchmark_utils.h"
 #include "ocudu/support/error_handling.h"
+#include "ocudu/support/string_parsing_utils.h"
 #include <getopt.h>
 #include <random>
 #include <string>
@@ -73,9 +75,16 @@ static void parse_args(int argc, char** argv)
   int opt = 0;
   while ((opt = getopt(argc, argv, "R:sh")) != -1) {
     switch (opt) {
-      case 'R':
-        nof_repetitions = std::strtol(optarg, nullptr, 10);
+      case 'R': {
+        expected<unsigned, std::string> value = parse_int<unsigned>(optarg);
+        if (!value.has_value() || (value.value() == 0)) {
+          fmt::print(stderr, "Invalid number of repetitions '{}', it must be a positive integer.\n", optarg);
+          usage(argv[0]);
+          std::exit(EXIT_FAILURE);
+        }
+        nof_repetitions = value.value();
         break;
+      }
       case 's':
         silent = (!silent);
         break;

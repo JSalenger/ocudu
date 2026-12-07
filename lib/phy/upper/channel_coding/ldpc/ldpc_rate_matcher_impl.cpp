@@ -87,11 +87,9 @@ void ldpc_rate_matcher_impl::rate_match(bit_buffer&                output,
     return;
   }
 
-  // The interleavers read past the selected bits, so the padding is part of their input.
-  packed_buffer.resize(output.size() + packed_buffer_padding);
-  bit_buffer selected = packed_buffer.first(output.size());
+  static_bit_buffer<MAX_CODEBLOCK_RM_SIZE> selected(output.size());
   select_bits_packed(selected, input);
-  interleave_bits(output, packed_buffer);
+  interleave_bits(output, selected);
 }
 
 void ldpc_rate_matcher_impl::select_bits_packed(bit_buffer& out, const ldpc_encoder_buffer& in) const
@@ -153,13 +151,33 @@ void ldpc_rate_matcher_impl::select_bits_packed(bit_buffer& out, const ldpc_enco
 /// \param[in] data Packed bits, most significant bit first.
 /// \param[in] pos  Position of the first bit to read.
 /// \return The 64 bits, with the bit at \c pos in the most significant position.
-/// \remark The nine bytes starting at byte <tt>pos / 8</tt> must be within \c data.
+/// \remark The bytes that hold the bits <tt>[pos, pos + 64)</tt> must be within \c data.
 static uint64_t load_bits_msb(span<const uint8_t> data, unsigned pos)
 {
-  data           = data.subspan(pos / 8, sizeof(uint64_t) + 1);
-  uint64_t word  = read_u64_be(data.first(sizeof(uint64_t)));
+  uint64_t word  = read_u64_be(data.subspan(pos / 8, sizeof(uint64_t)));
   unsigned shift = pos % 8;
-  return (shift == 0) ? word : ((word << shift) | (data.back() >> (8 - shift)));
+  if (shift == 0) {
+    return word;
+  }
+  return (word << shift) | (data[pos / 8 + sizeof(uint64_t)] >> (8 - shift));
+}
+
+/// \brief Reads up to 64 consecutive bits from an MSB-first packed buffer.
+///
+/// \param[in] data Packed bits, most significant bit first.
+/// \param[in] pos  Position of the first bit to read, within \c data.
+/// \return The 64 bits, with the bit at \c pos in the most significant position. The bits past \c data are zero.
+static uint64_t load_bits_msb_bounded(span<const uint8_t> data, unsigned pos)
+{
+  if (pos + 64 <= data.size() * 8) {
+    return load_bits_msb(data, pos);
+  }
+
+  // Copy the available bytes to a zero-padded buffer.
+  std::array<uint8_t, sizeof(uint64_t) + 1> padded    = {};
+  span<const uint8_t>                       available = data.last(data.size() - pos / 8);
+  std::copy(available.begin(), available.end(), padded.begin());
+  return load_bits_msb(padded, pos % 8);
 }
 
 /// \brief Writes the most significant bytes of \c word, most significant byte first.
@@ -223,20 +241,25 @@ static uint64_t transpose_bits_8x8(uint64_t x)
 
 /// \brief Gathers 64 symbols of \c Qm bits in eight groups of eight symbols.
 ///
-/// \tparam Qm Modulation order, that is, the number of rows. Symbols of ten bits are gathered in two parts, of two and
-///            eight bits.
+/// \tparam Qm      Modulation order, that is, the number of rows. Symbols of ten bits are gathered in two parts, of two
+///                 and eight bits.
+/// \tparam Bounded Whether the 64 bits of a row can go past the end of \c in. The missing bits are zero.
 /// \param[out] groups    Byte \c j of group \c g holds bits <tt>[8 * g, 8 * g + 8)</tt> of row \c j, counting from the
 ///                       most significant byte and bit. The bytes of the rows past \c Qm are zero.
-/// \param[in]  in        Packed bits of the rows, with padding.
+/// \param[in]  in        Packed bits of the rows.
 /// \param[in]  first_bit Position in \c in of the first symbol of the first row.
 /// \param[in]  stride    Distance between the rows in \c in.
-template <unsigned Qm>
+template <unsigned Qm, bool Bounded = false>
 static void gather_groups(span<uint64_t> groups, span<const uint8_t> in, unsigned first_bit, unsigned stride)
 {
   static_assert(Qm <= 8, "A group holds up to eight rows.");
   ocudu_assert(groups.size() == 8, "There are {} groups instead of eight.", groups.size());
   for (unsigned j = 0; j != Qm; ++j) {
-    groups[j] = load_bits_msb(in, first_bit + j * stride);
+    if constexpr (Bounded) {
+      groups[j] = load_bits_msb_bounded(in, first_bit + j * stride);
+    } else {
+      groups[j] = load_bits_msb(in, first_bit + j * stride);
+    }
   }
   for (unsigned j = Qm; j != 8; ++j) {
     groups[j] = 0;
@@ -289,10 +312,11 @@ static void interleave_group_qm10(span<uint8_t> out, uint64_t hi, uint64_t lo)
 /// \brief Carries out bit interleaving on packed bits, as per TS38.212 Section 5.4.2.2.
 ///
 /// Bit \c j of symbol \c i is the bit <tt>j * K + i</tt> of \c in, where \c K is the number of symbols. The symbols are
-/// read sixty-four at a time, one word per row, and interleaved in groups of eight.
+/// read sixty-four at a time, one word per row, and interleaved in groups of eight. The last word, of fewer than 64
+/// symbols, is read with zero padding past the end of \c in.
 ///
 /// \param[out] out            Sequence of interleaved bits.
-/// \param[in]  in             Sequence of selected bits, with padding.
+/// \param[in]  in             Sequence of selected bits.
 template <unsigned Qm>
 static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in)
 {
@@ -301,8 +325,9 @@ static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in)
   unsigned                nof_symbols = out.size() / Qm;
   std::array<uint64_t, 8> groups;
 
-  for (unsigned i_word = 0; i_word < nof_symbols; i_word += 64) {
-    // The reads past the end of a row are within the buffer padding and only affect symbols that are not written.
+  // Full words: the 64 bits of each row are within the selected bits and the eight groups are complete.
+  unsigned i_word = 0;
+  for (unsigned end = (nof_symbols / 64) * 64; i_word != end; i_word += 64) {
     gather_groups<Qm>(groups, in.get_buffer(), i_word, nof_symbols);
 
     // Transpose the bits of each group, so that byte k holds the bits of symbol k. The independent transpositions are
@@ -311,20 +336,41 @@ static void interleave_bits_Qm(bit_buffer& out, const bit_buffer& in)
       group = transpose_bits_8x8(group);
     }
 
-    unsigned nof_groups = std::min(8U, divide_ceil(nof_symbols - i_word, 8U));
-    for (unsigned i_group = 0; i_group != nof_groups; ++i_group) {
-      // Groups of eight symbols start at a byte boundary of the output.
+    // Groups of eight symbols start at a byte boundary of the output.
+    for (unsigned i_group = 0; i_group != 8; ++i_group) {
       unsigned i_symbol = i_word + 8 * i_group;
-      if (nof_symbols - i_symbol >= 8) {
-        interleave_group<Qm>(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups[i_group]);
-        continue;
-      }
-
-      // The last group is incomplete: only its first symbols are written.
-      std::array<uint8_t, Qm> last_group;
-      interleave_group<Qm>(last_group, groups[i_group]);
-      ocuduvec::copy_offset(out, i_symbol * Qm, bit_buffer::from_bytes(last_group), 0, (nof_symbols - i_symbol) * Qm);
+      interleave_group<Qm>(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups[i_group]);
     }
+  }
+
+  // .
+  if (i_word == nof_symbols) {
+    return;
+  }
+
+  // Last word: the reads of the last rows go past the selected bits and are padded with zeros. The bits past the end
+  // of a row only affect symbols that are not written.
+  gather_groups<Qm, true>(groups, in.get_buffer(), i_word, nof_symbols);
+
+  // Transpose the bits of each group, so that byte k holds the bits of symbol k. The independent transpositions are
+  // in a loop of their own so that the compiler can vectorize them.
+  for (uint64_t& group : groups) {
+    group = transpose_bits_8x8(group);
+  }
+
+  unsigned nof_groups = divide_ceil(nof_symbols - i_word, 8U);
+  for (unsigned i_group = 0; i_group != nof_groups; ++i_group) {
+    // Groups of eight symbols start at a byte boundary of the output.
+    unsigned i_symbol = i_word + 8 * i_group;
+    if (nof_symbols - i_symbol >= 8) {
+      interleave_group<Qm>(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups[i_group]);
+      continue;
+    }
+
+    // The last group is incomplete: only its first symbols are written.
+    std::array<uint8_t, Qm> last_group;
+    interleave_group<Qm>(last_group, groups[i_group]);
+    ocuduvec::copy_offset(out, i_symbol * Qm, bit_buffer::from_bytes(last_group), 0, (nof_symbols - i_symbol) * Qm);
   }
 }
 
@@ -340,8 +386,9 @@ void interleave_bits_Qm<10>(bit_buffer& out, const bit_buffer& in)
   std::array<uint64_t, 8>   groups_hi;
   std::array<uint64_t, 8>   groups_lo;
 
-  for (unsigned i_word = 0; i_word < nof_symbols; i_word += 64) {
-    // The reads past the end of a row are within the buffer padding and only affect symbols that are not written.
+  // Full words: the 64 bits of each row are within the selected bits and the eight groups are complete.
+  unsigned i_word = 0;
+  for (unsigned end = (nof_symbols / 64) * 64; i_word != end; i_word += 64) {
     gather_groups<2>(groups_hi, in.get_buffer(), i_word, nof_symbols);
     gather_groups<8>(groups_lo, in.get_buffer(), i_word + 2 * nof_symbols, nof_symbols);
 
@@ -354,20 +401,43 @@ void interleave_bits_Qm<10>(bit_buffer& out, const bit_buffer& in)
       group = transpose_bits_8x8(group);
     }
 
-    unsigned nof_groups = std::min(8U, divide_ceil(nof_symbols - i_word, 8U));
-    for (unsigned i_group = 0; i_group != nof_groups; ++i_group) {
-      // Groups of eight symbols start at a byte boundary of the output.
+    // Groups of eight symbols start at a byte boundary of the output.
+    for (unsigned i_group = 0; i_group != 8; ++i_group) {
       unsigned i_symbol = i_word + 8 * i_group;
-      if (nof_symbols - i_symbol >= 8) {
-        interleave_group_qm10(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups_hi[i_group], groups_lo[i_group]);
-        continue;
-      }
-
-      // The last group is incomplete: only its first symbols are written.
-      std::array<uint8_t, Qm> last_group;
-      interleave_group_qm10(last_group, groups_hi[i_group], groups_lo[i_group]);
-      ocuduvec::copy_offset(out, i_symbol * Qm, bit_buffer::from_bytes(last_group), 0, (nof_symbols - i_symbol) * Qm);
+      interleave_group_qm10(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups_hi[i_group], groups_lo[i_group]);
     }
+  }
+
+  if (i_word == nof_symbols) {
+    return;
+  }
+
+  // Last word: the reads of the last rows go past the selected bits and are padded with zeros. The bits past the end
+  // of a row only affect symbols that are not written.
+  gather_groups<2, true>(groups_hi, in.get_buffer(), i_word, nof_symbols);
+  gather_groups<8, true>(groups_lo, in.get_buffer(), i_word + 2 * nof_symbols, nof_symbols);
+
+  // Transpose the bits of each group, so that byte k holds the bits of symbol k.
+  for (uint64_t& group : groups_hi) {
+    group = transpose_bits_8x8(group);
+  }
+  for (uint64_t& group : groups_lo) {
+    group = transpose_bits_8x8(group);
+  }
+
+  unsigned nof_groups = divide_ceil(nof_symbols - i_word, 8U);
+  for (unsigned i_group = 0; i_group != nof_groups; ++i_group) {
+    // Groups of eight symbols start at a byte boundary of the output.
+    unsigned i_symbol = i_word + 8 * i_group;
+    if (nof_symbols - i_symbol >= 8) {
+      interleave_group_qm10(out.get_buffer().subspan(i_symbol * Qm / 8, Qm), groups_hi[i_group], groups_lo[i_group]);
+      continue;
+    }
+
+    // The last group is incomplete: only its first symbols are written.
+    std::array<uint8_t, Qm> last_group;
+    interleave_group_qm10(last_group, groups_hi[i_group], groups_lo[i_group]);
+    ocuduvec::copy_offset(out, i_symbol * Qm, bit_buffer::from_bytes(last_group), 0, (nof_symbols - i_symbol) * Qm);
   }
 }
 
