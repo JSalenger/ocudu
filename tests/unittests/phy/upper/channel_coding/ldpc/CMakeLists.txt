@@ -18,5 +18,6 @@ add_test(ldpc_encoder_buffer_test ldpc_encoder_buffer_test)
 
 add_executable(ldpc_rate_matcher_packed_test ldpc_rate_matcher_packed_test.cpp)
 target_link_libraries(ldpc_rate_matcher_packed_test ocudu_channel_coding ocudulog GTest::gtest GTest::gtest_main)
-target_include_directories(ldpc_rate_matcher_packed_test PRIVATE ${CMAKE_SOURCE_DIR}/lib/phy/upper/channel_coding/ldpc)
+target_include_directories(ldpc_rate_matcher_packed_test PRIVATE ${CMAKE_SOURCE_DIR}/lib/phy/upper/channel_coding/ldpc
+                                                                  ${CMAKE_SOURCE_DIR}/tests/test_doubles/utils)
 add_test(ldpc_rate_matcher_packed_test ldpc_rate_matcher_packed_test)
