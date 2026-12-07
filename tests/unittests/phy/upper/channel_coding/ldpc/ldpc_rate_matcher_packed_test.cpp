@@ -125,8 +125,8 @@ protected:
   static dynamic_bit_buffer random_message(unsigned K, unsigned nof_filler_bits)
   {
     dynamic_bit_buffer message(K);
-    for (unsigned i = 0; i != K; ++i) {
-      message.insert(static_cast<uint8_t>(rgen() & 1), i, 1);
+    for (uint8_t& byte : message.get_buffer()) {
+      byte = static_cast<uint8_t>(rgen());
     }
     for (unsigned i = K - nof_filler_bits; i != K; ++i) {
       message.insert(uint8_t(0), i, 1);
