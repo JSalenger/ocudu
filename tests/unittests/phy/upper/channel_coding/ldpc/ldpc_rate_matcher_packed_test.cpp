@@ -79,7 +79,7 @@ static std::string describe(const codeblock_metadata& cfg, unsigned E, unsigned 
 static std::vector<std::pair<const char*, std::unique_ptr<ldpc_rate_matcher>>> create_optional_rate_matchers()
 {
   std::vector<std::pair<const char*, std::unique_ptr<ldpc_rate_matcher>>> rate_matchers;
-  for (const char* type : {"avx2", "gfni"}) {
+  for (const char* type : {"avx2", "gfni", "neon"}) {
     std::unique_ptr<ldpc_rate_matcher> rate_matcher = create_ldpc_rate_matcher_factory_sw(type)->create();
     if (rate_matcher) {
       rate_matchers.emplace_back(type, std::move(rate_matcher));

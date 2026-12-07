@@ -39,6 +39,7 @@ if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "aarch64")
     list(APPEND ldpc_sources ldpc_encoder_neon.cpp)
     list(APPEND ldpc_sources ldpc_decoder_neon.cpp)
     list(APPEND ldpc_sources ldpc_rate_dematcher_neon_impl.cpp)
+    list(APPEND ldpc_sources ldpc_rate_matcher_neon.cpp)
 endif (${CMAKE_SYSTEM_PROCESSOR} MATCHES "aarch64")
 
 add_library(ocudu_ldpc STATIC ${ldpc_sources})

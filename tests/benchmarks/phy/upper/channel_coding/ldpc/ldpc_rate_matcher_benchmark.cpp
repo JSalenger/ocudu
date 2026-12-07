@@ -65,7 +65,7 @@ static void usage(const char* prog)
 {
   fmt::print("Usage: {} [-R repetitions] [-T type] [-s silent]\n", prog);
   fmt::print("\t-R Repetitions [Default {}]\n", nof_repetitions);
-  fmt::print("\t-T Rate matcher type generic, avx2, gfni or all [Default {}]\n", selected_type);
+  fmt::print("\t-T Rate matcher type generic, avx2, gfni, neon or all [Default {}]\n", selected_type);
   fmt::print("\t-s Toggle silent operation [Default {}]\n", silent);
   fmt::print("\t-h Show this message\n");
 }
@@ -98,7 +98,7 @@ int main(int argc, char** argv)
 
   // Rate matchers of the selected types that the CPU supports.
   std::vector<std::pair<std::string, std::unique_ptr<ldpc_rate_matcher>>> rate_matchers;
-  for (const char* type : {"generic", "avx2", "gfni"}) {
+  for (const char* type : {"generic", "avx2", "gfni", "neon"}) {
     if ((selected_type == "all") || (selected_type == type)) {
       std::unique_ptr<ldpc_rate_matcher> rate_matcher = create_ldpc_rate_matcher_factory_sw(type)->create();
       if (rate_matcher) {

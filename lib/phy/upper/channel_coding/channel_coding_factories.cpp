@@ -39,6 +39,7 @@
 #include "ldpc/ldpc_decoder_neon.h"
 #include "ldpc/ldpc_encoder_neon.h"
 #include "ldpc/ldpc_rate_dematcher_neon_impl.h"
+#include "ldpc/ldpc_rate_matcher_neon.h"
 #endif // __ARM_NEON
 
 using namespace ocudu;
@@ -212,6 +213,11 @@ public:
       return std::make_unique<ldpc_rate_matcher_avx2>();
     }
 #endif // __x86_64__
+#ifdef __aarch64__
+    if (((matcher_type == "neon") || (matcher_type == "auto")) && cpu_supports_feature(cpu_feature::neon)) {
+      return std::make_unique<ldpc_rate_matcher_neon>();
+    }
+#endif // __aarch64__
     if ((matcher_type == "generic") || (matcher_type == "auto")) {
       return std::make_unique<ldpc_rate_matcher_impl>();
     }
