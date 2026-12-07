@@ -375,13 +375,13 @@ private:
   /// \param sn The SN of the PDU to check
   void check_sn_reached_max_retx(uint32_t sn);
 
-  /// Informs the lower layer of the current buffer state. This function may be called from any executor.
+  /// Informs the lower layer of the current buffer state. This function must be called from ue_executor.
   /// It is used for buffer update notifications by non-excessive internal RLC events (i.e. expired poll retransmit
   /// timer or handled received status report), changes by upper layers (i.e new SDU or SDU discard) and whenever the
   /// size of the own status PDU has changed. This function should not be called from \c pull_pdu, since the lower layer
   /// accounts for the amount of extracted data itself.
   ///
-  /// Safe execution from: Any executor
+  /// Safe execution from: ue_executor
   /// \param force_notify forces a notification of the lower layer regardless of the current/previous buffer state.
   void update_mac_buffer_state(bool force_notify) noexcept;
 

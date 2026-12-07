@@ -881,7 +881,9 @@ void rlc_tx_am_entity::handle_status_pdu(rlc_am_status_pdu status) noexcept OCUD
   l2_tracer << trace_event{"handle_status", status_tp};
 
   update_tx_bs_retx_queue();
-  update_mac_buffer_state(/* force_notify */ true);
+  if (not ue_executor.defer([this]() { update_mac_buffer_state(/* force_notify */ true); })) {
+    logger.log_error("Failed to defer buffer state update to UE executor");
+  }
 
   // Dispatch deferred destruction of recycled PDUs to the background executor.
   pdu_recycler.flush();
@@ -1222,7 +1224,9 @@ void rlc_tx_am_entity::on_expired_poll_retransmit_timer() noexcept OCUDU_RTSAN_N
     }
 
     update_tx_bs_retx_queue();
-    update_mac_buffer_state(/* force_notify */ true);
+    if (not ue_executor.defer([this]() { update_mac_buffer_state(/* force_notify */ true); })) {
+      logger.log_error("Failed to defer buffer state update to UE executor");
+    }
   }
   /*
    * - include a poll in an AMD PDU as described in clause 5.3.3.2.

@@ -376,6 +376,7 @@ protected:
   {
     timers.tick();
     pcell_worker.run_pending_tasks();
+    ue_worker.run_pending_tasks();
   }
 
   virtual rlc_drb_am_tx_window_seg_pool& get_window_pool() { return pool.get_pool_of_type<rlc_tx_am_sdu_info>(); }
@@ -809,6 +810,7 @@ TEST_P(rlc_tx_am_test, retx_pdu_without_segmentation)
   status_pdu.push_nack(nack);
   rlc->on_status_pdu(std::move(status_pdu));
   pcell_worker.run_pending_tasks();
+  ue_worker.run_pending_tasks();
   EXPECT_EQ(rlc->get_buffer_state().pending_bytes, sdu_size + header_min_size);
   EXPECT_EQ(tester->bsr.pending_bytes, sdu_size + header_min_size);
   EXPECT_EQ(tester->bsr_count, ++n_bsr);
@@ -1420,6 +1422,7 @@ TEST_P(rlc_tx_am_test, retx_many_pdus_and_notify_mac)
   }
   rlc->on_status_pdu(std::move(status_pdu));
   pcell_worker.run_pending_tasks();
+  ue_worker.run_pending_tasks();
   EXPECT_EQ(rlc->get_buffer_state().pending_bytes, n_pdus * (sdu_size + header_min_size));
   EXPECT_EQ(tester->bsr.pending_bytes, n_pdus * (sdu_size + header_min_size));
   EXPECT_EQ(tester->bsr_count, ++n_bsr);
@@ -1473,6 +1476,7 @@ TEST_P(rlc_tx_am_test, retx_hol_toa_has_priority)
   status_pdu.push_nack(nack);
   rlc->on_status_pdu(std::move(status_pdu));
   pcell_worker.run_pending_tasks();
+  ue_worker.run_pending_tasks();
   bs = rlc->get_buffer_state();
   EXPECT_EQ(bs.pending_bytes, 2 * pdu_size);
   EXPECT_TRUE(bs.hol_toa.has_value());
