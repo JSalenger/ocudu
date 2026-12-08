@@ -19,12 +19,12 @@ TEST(mac_fapi_prs_pdu_conversor_test, pdu_fields_are_converted)
 
   static constexpr unsigned cell_nof_prbs = 51;
 
-  prs_info pdu      = build_valid_prs_pdu();
-  auto     pm_tools = generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
+  prs_info pdu       = build_valid_prs_pdu();
+  auto     pm_mapper = generate_precoding_mapper(0, pmi_codebook_one_port{}, antenna_topology::one_port);
 
   fapi::dl_tti_request         msg;
   fapi::dl_tti_request_builder builder(msg);
-  convert_prs_mac_to_fapi(builder, pdu, *pm_tools.first, cell_nof_prbs);
+  convert_prs_mac_to_fapi(builder, pdu, *pm_mapper, cell_nof_prbs);
 
   ASSERT_EQ(1U, msg.prs_pdus.size());
   const fapi::dl_prs_pdu* fapi_pdu = &msg.prs_pdus.front();
@@ -44,6 +44,6 @@ TEST(mac_fapi_prs_pdu_conversor_test, pdu_fields_are_converted)
   // The PRS is transmitted with omnidirectional precoding, and not beamformed.
   const auto* pmi = std::get_if<fapi::precoding_matrix_index>(&fapi_pdu->precoding_and_beamforming.prg.precoding);
   ASSERT_NE(pmi, nullptr);
-  EXPECT_EQ(pm_tools.first->map(mac_prs_precoding_info{}), *pmi);
+  EXPECT_EQ(pm_mapper->map(mac_prs_precoding_info{}), *pmi);
   EXPECT_TRUE(fapi_pdu->precoding_and_beamforming.prg.beams.empty());
 }

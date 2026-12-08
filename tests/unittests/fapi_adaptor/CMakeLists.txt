@@ -10,6 +10,7 @@ add_subdirectory(phy_dummy)
 add_subdirectory(phy/p7)
 
 add_executable(precoding_codebook_generator_test precoding_codebook_generator_test.cpp)
+target_include_directories(precoding_codebook_generator_test PRIVATE ${CMAKE_SOURCE_DIR}/lib/fapi_adaptor/phy/p7/pdu_translators)
 target_link_libraries(precoding_codebook_generator_test ocudu_fapi_precoding_codebook_tools ocudulog gtest gtest_main)
 gtest_discover_tests(precoding_codebook_generator_test)
 

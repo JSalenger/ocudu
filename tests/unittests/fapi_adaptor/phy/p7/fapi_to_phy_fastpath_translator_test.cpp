@@ -270,8 +270,7 @@ protected:
       ul_request_processor,
       pdu_repo,
       ul_pdu_validator,
-      std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
-          generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+      generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port),
       std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
       std::move(std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))};
   fapi_to_phy_fastpath_translator translator;
@@ -477,8 +476,7 @@ TEST_F(fapi_to_phy_translator_fixture, empty_ul_tti_generates_request_when_allow
        ul_request_processor,
        pdu_repo,
        ul_pdu_validator,
-       std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
-           generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port),
        std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
@@ -608,8 +606,7 @@ TEST_F(fapi_to_phy_translator_fixture, ntn_k_mac_pusch_pdu_carries_the_uplink_sl
        ul_request_processor,
        pdu_repo,
        ul_pdu_validator,
-       std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
-           generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port),
        std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
@@ -651,8 +648,7 @@ TEST_F(fapi_to_phy_translator_fixture, terrestrial_pusch_pdu_slot_offset_is_zero
        ul_request_processor,
        pdu_repo,
        ul_pdu_validator,
-       std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
-           generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port),
        std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
@@ -728,6 +724,45 @@ TEST_F(fapi_to_phy_translator_fixture, pusch_pdu_with_part2_size_map_index_out_o
   ASSERT_EQ(error_msg.slot, slot);
 }
 
+/// Verify that a PDSCH PDU selecting a precoding matrix index the table does not hold is rejected.
+TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_precoding_matrix_index_out_of_range_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& pdsch                                   = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    pdsch.precoding_and_beamforming.prg.precoding = fapi::precoding_matrix_index{std::numeric_limits<uint16_t>::max()};
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a PDSCH PDU carrying a number of beams different from the ports of its precoding matrix is rejected.
+TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_beams_not_matching_precoding_matrix_ports_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& pdsch                                   = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    pdsch.precoding_and_beamforming.prg.precoding = fapi::precoding_matrix_index{0};
+    pdsch.precoding_and_beamforming.prg.beams     = precoding_beam_list({to_beam_id(0), to_beam_id(1)});
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
 // ---- NTN k_mac PUCCH slot tests -------------------------------------------------------
 
 /// Verify that with ntn_k_mac_slots != 0 the FAPI translator sets the PUCCH format configuration slot offset to
@@ -749,8 +784,7 @@ TEST_F(fapi_to_phy_translator_fixture, ntn_k_mac_pucch_config_slot_is_shifted_to
        ul_request_processor,
        pdu_repo,
        ul_pdu_validator,
-       std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
-           generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port),
        std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
@@ -794,8 +828,7 @@ TEST_F(fapi_to_phy_translator_fixture, terrestrial_pucch_config_slot_offset_is_z
        ul_request_processor,
        pdu_repo,
        ul_pdu_validator,
-       std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
-           generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port),
        std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});

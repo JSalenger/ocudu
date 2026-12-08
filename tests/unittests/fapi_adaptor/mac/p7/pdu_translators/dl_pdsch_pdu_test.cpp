@@ -17,29 +17,41 @@ using namespace unittests;
 /// Number of PRBs of the cell, which is also the size of the precoding resource block groups.
 static constexpr unsigned nof_prbs = 51;
 
-using precoding_tools =
-    std::pair<std::unique_ptr<precoding_codebook_mapper>, std::unique_ptr<precoding_codebook_repository>>;
+namespace {
+
+/// Precoding mapper of the MAC side and precoding matrix table of the PHY side, built from the same configuration.
+struct precoding_tools {
+  std::unique_ptr<precoding_codebook_mapper>    mapper;
+  std::unique_ptr<const precoding_matrix_table> pm_table;
+};
+
+} // namespace
+
+/// Builds the precoding tools of the given codebook and antenna topology.
+static precoding_tools make_codebooks(const pmi_codebook_config& codebook, antenna_topology topology)
+{
+  return {generate_precoding_mapper(0, codebook, topology), generate_pm_table(codebook, topology)};
+}
 
 /// Builds the precoding codebooks of a single port, used by SIB1 and paging.
 static precoding_tools make_one_port_codebooks()
 {
-  return generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
+  return make_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port);
 }
 
 /// Builds the precoding codebooks of two ports, used by RAR.
 static precoding_tools make_two_port_codebooks()
 {
-  return generate_precoding_codebooks(pmi_codebook_two_port{}, antenna_topology::two_port, 0);
+  return make_codebooks(pmi_codebook_two_port{}, antenna_topology::two_port);
 }
 
-/// Builds the precoding codebooks of four ports with a Type I codebook, used by the DL messages.
-static precoding_tools make_four_port_codebooks()
+/// \brief Builds the precoding codebooks of four ports with a Type I codebook, used by the DL messages.
+/// \param[in] topology Four-port antenna topology, with or without a beam grid.
+static precoding_tools make_four_port_codebooks(antenna_topology topology = antenna_topology::four_ports)
 {
-  return generate_precoding_codebooks(
-      pmi_codebook_typeI_single_panel{.n1_n2 = pmi_codebook_single_panel_config::two_one,
-                                      .mode  = pmi_codebook_typeI_mode::one},
-      antenna_topology::four_ports,
-      0);
+  return make_codebooks(pmi_codebook_typeI_single_panel{.n1_n2 = pmi_codebook_single_panel_config::two_one,
+                                                        .mode  = pmi_codebook_typeI_mode::one},
+                        topology);
 }
 
 /// Converts the given MAC PDU into a FAPI PDSCH PDU.
@@ -120,8 +132,8 @@ static std::optional<precoding_matrix_indicator> get_pmi_report(const pdsch_info
   return pmi;
 }
 
-/// \brief Checks that the PDU carries the precoding matrix the mapper selects for the PMI report and the number of
-/// layers of the PDSCH configuration, and that this matrix has that number of layers.
+/// \brief Checks that the PDU carries the precoding matrix and beams the mapper selects for the PMI report and the
+/// number of layers of the PDSCH configuration, and that this matrix has that number of layers.
 ///
 /// Without a PMI report, the PDU must carry the omnidirectional precoding matrix.
 static void validate_precoding_matrix(const fapi::dl_pdsch_pdu& fapi_pdu,
@@ -135,8 +147,12 @@ static void validate_precoding_matrix(const fapi::dl_pdsch_pdu& fapi_pdu,
   ASSERT_NE(pmi, nullptr);
 
   mac_pdsch_precoding_info info{.report = get_pmi_report(pdsch_cfg)};
-  EXPECT_EQ(pm_tools.first->map(info, pdsch_cfg.nof_layers), *pmi);
-  EXPECT_EQ(pdsch_cfg.nof_layers, pm_tools.second->get_precoding_config(*pmi).mimo.get_nof_layers());
+  precoding_matrix_mapping mapping = pm_tools.mapper->map(info, pdsch_cfg.nof_layers);
+  EXPECT_EQ(mapping.pm_index, *pmi);
+  EXPECT_TRUE(
+      std::equal(mapping.beams.begin(), mapping.beams.end(), precoding.prg.beams.begin(), precoding.prg.beams.end()));
+  ASSERT_TRUE(pm_tools.pm_table->contains(*pmi));
+  EXPECT_EQ(pdsch_cfg.nof_layers, pm_tools.pm_table->get_entry(*pmi).get_nof_layers());
 }
 
 TEST(mac_fapi_pdsch_pdu_conversor_test, sib1_pdu_fields_are_converted)
@@ -146,7 +162,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, sib1_pdu_fields_are_converted)
   sib_information_test_helper pdu_test = build_valid_sib1_information_pdu();
   precoding_tools             pm_tools = make_one_port_codebooks();
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.first, nof_csi_pdus);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.mapper, nof_csi_pdus);
 
   validate_pdsch_information(pdu_test.pdu.pdsch_cfg, fapi_pdu);
   EXPECT_EQ(nof_csi_pdus, fapi_pdu.nof_csi_pdus_for_rm);
@@ -160,7 +176,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, rar_pdu_fields_are_converted)
   rar_information_test_helper pdu_test = build_valid_rar_information_pdu();
   precoding_tools             pm_tools = make_two_port_codebooks();
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.first, nof_csi_pdus);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.mapper, nof_csi_pdus);
 
   validate_pdsch_information(pdu_test.pdu.pdsch_cfg, fapi_pdu);
   EXPECT_EQ(nof_csi_pdus, fapi_pdu.nof_csi_pdus_for_rm);
@@ -174,7 +190,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, paging_pdu_fields_are_converted)
   dl_paging_allocation_test_helper pdu_test = build_valid_dl_paging_pdu();
   precoding_tools                  pm_tools = make_one_port_codebooks();
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.first, nof_csi_pdus);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.mapper, nof_csi_pdus);
 
   validate_pdsch_information(pdu_test.pdu.pdsch_cfg, fapi_pdu);
   EXPECT_EQ(nof_csi_pdus, fapi_pdu.nof_csi_pdus_for_rm);
@@ -189,7 +205,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, ue_pdu_fields_are_converted)
   const dl_msg_alloc&           pdu      = pdu_test.pdu;
   precoding_tools               pm_tools = make_four_port_codebooks();
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu, *pm_tools.first, nof_csi_pdus);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu, *pm_tools.mapper, nof_csi_pdus);
 
   validate_pdsch_information(pdu.pdsch_cfg, fapi_pdu);
   EXPECT_EQ(nof_csi_pdus, fapi_pdu.nof_csi_pdus_for_rm);
@@ -211,7 +227,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, dl_msg_alloc_pdu_with_type0_allocation_c
   pdsch.rbs             = vrbs;
   pdsch.vrb_prb_mapping = vrb_to_prb::mapping_type::non_interleaved;
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().mapper);
 
   EXPECT_TRUE(std::holds_alternative<fapi::resource_allocation_type_0>(fapi_pdu.resource_alloc));
   validate_pdsch_information(pdsch, fapi_pdu);
@@ -225,7 +241,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, beamformed_rar_carries_its_beam)
   pdu_test.pdu.pdsch_cfg.nof_layers                = 1;
   pdu_test.pdu.pdsch_cfg.precoding_and_beamforming = make_single_beam_precoding(beam_id);
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_two_port_codebooks().first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_two_port_codebooks().mapper);
 
   EXPECT_EQ(nof_prbs, fapi_pdu.precoding_and_beamforming.prg_size);
   EXPECT_EQ(precoding_beam_list({beam_id}), fapi_pdu.precoding_and_beamforming.prg.beams);
@@ -294,7 +310,7 @@ TEST_P(mac_fapi_pdsch_vrb_mapping_fixture, vrb_to_prb_mapping_is_selected_from_t
   pdsch.dci_fmt            = GetParam().dci_format;
   pdsch.ss_set_type        = GetParam().search_space;
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().mapper);
 
   EXPECT_EQ(GetParam().mapping, fapi_pdu.vrb_to_prb_mapping);
   ASSERT_EQ(GetParam().expected, get_vrb_mapping_kind(fapi_pdu));
@@ -368,7 +384,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, pdsch_in_a_non_coreset0_uses_the_bwp_as_
   dl_msg_allocation_test_helper pdu_test = build_valid_dl_msg_alloc_pdu();
   *pdu_test.coreset_cfg                  = build_valid_non_coreset0_configuration(false);
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().mapper);
 
   EXPECT_EQ(pdu_test.bwp_cfg->crbs, fapi_pdu.bwp);
   EXPECT_EQ(pdu_test.bwp_cfg->scs, fapi_pdu.scs);
@@ -381,10 +397,10 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, sib1_uses_subcarrier_0_as_reference_poin
   sib_information_test_helper pdu_test = build_valid_sib1_information_pdu();
 
   pdu_test.pdu.si_indicator = sib_information::sib1;
-  EXPECT_EQ(fapi::pdsch_ref_point_type::subcarrier_0, convert_pdsch(pdu_test.pdu, *pm_tools.first).ref_point);
+  EXPECT_EQ(fapi::pdsch_ref_point_type::subcarrier_0, convert_pdsch(pdu_test.pdu, *pm_tools.mapper).ref_point);
 
   pdu_test.pdu.si_indicator = sib_information::other_si;
-  EXPECT_EQ(fapi::pdsch_ref_point_type::point_a, convert_pdsch(pdu_test.pdu, *pm_tools.first).ref_point);
+  EXPECT_EQ(fapi::pdsch_ref_point_type::point_a, convert_pdsch(pdu_test.pdu, *pm_tools.mapper).ref_point);
 }
 
 TEST(mac_fapi_pdsch_pdu_conversor_test, rar_paging_and_dl_message_use_point_a_as_reference_point)
@@ -394,11 +410,28 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, rar_paging_and_dl_message_use_point_a_as
   dl_msg_allocation_test_helper    dl_msg_test = build_valid_dl_msg_alloc_pdu();
 
   EXPECT_EQ(fapi::pdsch_ref_point_type::point_a,
-            convert_pdsch(rar_test.pdu, *make_two_port_codebooks().first).ref_point);
+            convert_pdsch(rar_test.pdu, *make_two_port_codebooks().mapper).ref_point);
   EXPECT_EQ(fapi::pdsch_ref_point_type::point_a,
-            convert_pdsch(paging_test.pdu, *make_one_port_codebooks().first).ref_point);
+            convert_pdsch(paging_test.pdu, *make_one_port_codebooks().mapper).ref_point);
   EXPECT_EQ(fapi::pdsch_ref_point_type::point_a,
-            convert_pdsch(dl_msg_test.pdu, *make_four_port_codebooks().first).ref_point);
+            convert_pdsch(dl_msg_test.pdu, *make_four_port_codebooks().mapper).ref_point);
+}
+
+TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_on_a_beam_grid_carries_the_beams_of_the_pmi)
+{
+  dl_msg_allocation_test_helper pdu_test = build_valid_dl_msg_alloc_pdu();
+  const pdsch_information&      pdsch    = pdu_test.pdu.pdsch_cfg;
+  ASSERT_TRUE(std::holds_alternative<pmi_typeI_single_panel>(*get_pmi_report(pdsch)));
+
+  precoding_tools pm_tools = make_four_port_codebooks(antenna_topology::single_panel_two_one);
+
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.mapper);
+
+  validate_precoding_matrix(fapi_pdu, pm_tools, pdsch);
+  const fapi::tx_precoding_and_beamforming_pdu::prgs_info& prg = fapi_pdu.precoding_and_beamforming.prg;
+  ASSERT_FALSE(prg.beams.empty());
+  EXPECT_EQ(prg.beams.size(),
+            pm_tools.pm_table->get_entry(std::get<fapi::precoding_matrix_index>(prg.precoding)).get_nof_ports());
 }
 
 TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_without_pmi_selects_the_omnidirectional_precoding_matrix)
@@ -410,7 +443,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_without_pmi_selects_the_omnid
 
   precoding_tools pm_tools = make_four_port_codebooks();
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.mapper);
 
   validate_precoding_matrix(fapi_pdu, pm_tools, pdsch);
 }
@@ -430,7 +463,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_with_a_type_ii_pmi_carries_th
   pdu_test.pdu.pdsch_cfg.nof_layers                = 1;
   pdu_test.pdu.pdsch_cfg.precoding_and_beamforming = precoding_and_beamforming_info{precoding_matrix_indicator{pmi}};
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().mapper);
 
   EXPECT_EQ(nof_prbs, fapi_pdu.precoding_and_beamforming.prg_size);
   const auto* weights = std::get_if<fapi::prg_precoding_weights>(&fapi_pdu.precoding_and_beamforming.prg.precoding);
@@ -449,7 +482,7 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_context_carries_the_harq_proc
   pdu_test.pdu.context.k1                = k1;
   pdu_test.pdu.context.nof_retxs         = nof_retxs;
 
-  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
+  fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().mapper);
 
   EXPECT_EQ(pdsch_context(pdu_test.pdu.pdsch_cfg.harq_id, k1, nof_retxs), fapi_pdu.context);
 }

@@ -48,8 +48,6 @@ public:
 
 class mac_to_fapi_translator_fixture : public ::testing::Test
 {
-  using precoding_tools =
-      std::pair<std::unique_ptr<precoding_codebook_mapper>, std::unique_ptr<precoding_codebook_repository>>;
   using uci_part2_tools =
       std::pair<std::unique_ptr<uci_part2_correspondence_mapper>, std::unique_ptr<uci_part2_correspondence_repository>>;
 
@@ -61,7 +59,7 @@ protected:
     translator(mac_to_fapi_fastpath_translator_config{.cell_nof_prbs = nof_prbs, .sector_id = sector_id},
                mac_to_fapi_fastpath_translator_dependencies{.p7_gateway           = gateway_spy,
                                                             .p7_last_req_notifier = notifier_spy,
-                                                            .pm_mapper            = std::move(pm_tools.first),
+                                                            .pm_mapper            = std::move(pm_mapper),
                                                             .part2_mapper         = std::move(uci_tools.first),
                                                             .fapi_logger = ocudulog::fetch_basic_logger("FAPI")})
   {
@@ -98,11 +96,12 @@ protected:
   }
 
   /// Storage of the transport blocks of the data results built by \ref make_data_result.
-  std::array<uint8_t, 16>        tb_payloads = {};
-  p7_requests_gateway_spy        gateway_spy;
-  slot_last_message_notifier_spy notifier_spy;
-  precoding_tools pm_tools  = generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
-  uci_part2_tools uci_tools = generate_uci_part2_correspondence(1);
+  std::array<uint8_t, 16>                    tb_payloads = {};
+  p7_requests_gateway_spy                    gateway_spy;
+  slot_last_message_notifier_spy             notifier_spy;
+  std::unique_ptr<precoding_codebook_mapper> pm_mapper =
+      generate_precoding_mapper(sector_id, pmi_codebook_one_port{}, antenna_topology::one_port);
+  uci_part2_tools                 uci_tools = generate_uci_part2_correspondence(1);
   mac_to_fapi_fastpath_translator translator;
 };
 

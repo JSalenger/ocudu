@@ -123,8 +123,9 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
   std::uniform_int_distribution<unsigned> nr_of_symbols_dist(1, 14);
   std::uniform_int_distribution<unsigned> start_symbol_index_dist(0, 13);
 
-  auto pm_tools = generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
-  const precoding_codebook_repository& pm_repo = *std::get<std::unique_ptr<precoding_codebook_repository>>(pm_tools);
+  std::unique_ptr<const precoding_matrix_table> pm_table_ptr =
+      generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port);
+  const precoding_matrix_table& pm_table = *pm_table_ptr;
 
   for (auto cyclic_p : {cyclic_prefix::NORMAL, cyclic_prefix::EXTENDED}) {
     for (auto ref_point : {fapi::pdsch_ref_point_type::point_a, fapi::pdsch_ref_point_type::subcarrier_0}) {
@@ -206,7 +207,7 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
                         builder, vrb_prb_mapping, dci_format, ss, coreset_start, ref_point, initial_bwp_size);
 
                     pdsch_processor::pdu_t proc_pdu;
-                    convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot, {}, pm_repo);
+                    convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot, {}, pm_table);
 
                     // Test basic parameters.
                     ASSERT_EQ(slot, proc_pdu.slot);
@@ -267,8 +268,9 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
 
 TEST(fapi_to_phy_pdsch_conversion_test, type0_allocation_is_mapped_to_its_vrb_bitmap)
 {
-  auto pm_tools = generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
-  const precoding_codebook_repository& pm_repo = *std::get<std::unique_ptr<precoding_codebook_repository>>(pm_tools);
+  std::unique_ptr<const precoding_matrix_table> pm_table_ptr =
+      generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port);
+  const precoding_matrix_table& pm_table = *pm_table_ptr;
 
   fapi::dl_pdsch_pdu fapi_pdu = unittest::build_valid_dl_pdsch_pdu();
   fapi_pdu.bwp                = {0, 52};
@@ -280,23 +282,25 @@ TEST(fapi_to_phy_pdsch_conversion_test, type0_allocation_is_mapped_to_its_vrb_bi
   fapi_pdu.mapping            = fapi::dl_pdsch_pdu::non_interleaved_other{};
 
   pdsch_processor::pdu_t proc_pdu;
-  convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_repo);
+  convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_table);
 
   ASSERT_EQ(proc_pdu.freq_alloc, rb_allocation::make_type0(vrbs, vrb_to_prb::create_non_interleaved_other()));
 }
 
 TEST(fapi_to_phy_pdsch_conversion_test, beamformed_pdsch_is_mapped_onto_its_beam)
 {
-  auto pm_tools = generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
-  const precoding_codebook_repository& pm_repo = *std::get<std::unique_ptr<precoding_codebook_repository>>(pm_tools);
+  std::unique_ptr<const precoding_matrix_table> pm_table_ptr =
+      generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port);
+  const precoding_matrix_table& pm_table = *pm_table_ptr;
 
   const beam_identifier beam_id = to_beam_id(3);
 
-  fapi::dl_pdsch_pdu fapi_pdu                  = unittest::build_valid_dl_pdsch_pdu();
-  fapi_pdu.precoding_and_beamforming.prg.beams = precoding_beam_list({beam_id});
+  fapi::dl_pdsch_pdu fapi_pdu                      = unittest::build_valid_dl_pdsch_pdu();
+  fapi_pdu.precoding_and_beamforming.prg.precoding = std::monostate{};
+  fapi_pdu.precoding_and_beamforming.prg.beams     = precoding_beam_list({beam_id});
 
   pdsch_processor::pdu_t proc_pdu;
-  convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_repo);
+  convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_table);
 
   ASSERT_EQ(proc_pdu.precoding_and_beamforming,
             precoding_beamforming_configuration::make_wideband(precoding_beam_list({beam_id})));

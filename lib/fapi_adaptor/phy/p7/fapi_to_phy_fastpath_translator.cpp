@@ -8,6 +8,7 @@
 #include "pdu_translators/pdcch.h"
 #include "pdu_translators/pdsch.h"
 #include "pdu_translators/prach.h"
+#include "pdu_translators/precoding.h"
 #include "pdu_translators/prs.h"
 #include "pdu_translators/pucch.h"
 #include "pdu_translators/pusch.h"
@@ -62,7 +63,7 @@ fapi_to_phy_fastpath_translator::fapi_to_phy_fastpath_translator(
                        sector_id,
                        config.nof_slots_request_headroom,
                        logger),
-  pm_repo(std::move(dependencies.pm_repo)),
+  pm_table(std::move(dependencies.pm_table)),
   dbt(std::move(dependencies.dbt)),
   part2_repo(std::move(dependencies.part2_repo)),
   error_notifier(&dummy_error_notifier),
@@ -72,7 +73,7 @@ fapi_to_phy_fastpath_translator::fapi_to_phy_fastpath_translator(
   prach_ports(config.prach_ports.begin(), config.prach_ports.end()),
   ntn_k_mac_slots(config.ntn_k_mac_slots)
 {
-  ocudu_assert(pm_repo, "Invalid precoding codebook repository");
+  ocudu_assert(pm_table, "Invalid precoding matrix table");
   ocudu_assert(dbt, "Invalid digital beam table");
   ocudu_assert(part2_repo, "Invalid UCI Part2 repository");
   ocudu_assert(!prach_ports.empty(), "The PRACH ports must not be empty.");
@@ -178,8 +179,8 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
                                                                  ocudulog::basic_logger&       logger,
                                                                  subcarrier_spacing            scs_common,
                                                                  uint16_t                      cell_bandwidth_prb,
-                                                                 const precoding_codebook_repository& pm_repo,
-                                                                 unsigned                             sector_id)
+                                                                 const precoding_matrix_table& pm_table,
+                                                                 unsigned                      sector_id)
 {
   downlink_pdus pdus;
   const auto&   csi_re_patterns = generate_csi_re_pattern_list(msg.csi_rs_pdus, cell_bandwidth_prb);
@@ -209,9 +210,15 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
   }
 
   for (const auto& pdcch_pdu : msg.pdcch_pdus) {
+    if (error_type<std::string> precoding = validate_precoding(pdcch_pdu.dl_dci.precoding_and_beamforming, pm_table);
+        !precoding.has_value()) {
+      logger.warning(
+          "Sector#{}: Skipping DL_TTI.request: DL DCI PDU with invalid precoding: {}", sector_id, precoding.error());
+      return make_unexpected(default_error_t{});
+    }
     // Create a pdcch_processor::pdu_t for the DCI in the PDCCH PDU.
     pdcch_processor::pdu_t& pdcch = pdus.pdcch.emplace_back();
-    convert_pdcch_fapi_to_phy(pdcch, pdcch_pdu, msg.slot, pm_repo);
+    convert_pdcch_fapi_to_phy(pdcch, pdcch_pdu, msg.slot, pm_table);
     if (error_type<std::string> phy_pdsch_validator = dl_pdu_validator.is_valid(pdcch);
         !phy_pdsch_validator.has_value()) {
       logger.warning("Sector#{}: Skipping DL_TTI.request: DL DCI PDU flagged as invalid by the "
@@ -224,8 +231,14 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
   }
 
   for (const auto& pdsch_pdu : msg.pdsch_pdus) {
+    if (error_type<std::string> precoding = validate_precoding(pdsch_pdu.precoding_and_beamforming, pm_table);
+        !precoding.has_value()) {
+      logger.warning(
+          "Sector#{}: Skipping DL_TTI.request: PDSCH PDU with invalid precoding: {}", sector_id, precoding.error());
+      return make_unexpected(default_error_t{});
+    }
     pdsch_processor::pdu_t& pdsch = pdus.pdsch.emplace_back();
-    convert_pdsch_fapi_to_phy(pdsch, pdsch_pdu, msg.slot, csi_re_patterns, pm_repo);
+    convert_pdsch_fapi_to_phy(pdsch, pdsch_pdu, msg.slot, csi_re_patterns, pm_table);
     if (error_type<std::string> phy_pdsch_validator = dl_pdu_validator.is_valid(pdsch, cell_bandwidth_prb);
         !phy_pdsch_validator.has_value()) {
       logger.warning("Sector#{}: Skipping DL_TTI.request: PDSCH PDU flagged as invalid by the Upper PHY with the "
@@ -251,8 +264,14 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
   }
 
   for (const auto& prs_pdu : msg.prs_pdus) {
+    if (error_type<std::string> precoding = validate_precoding(prs_pdu.precoding_and_beamforming, pm_table);
+        !precoding.has_value()) {
+      logger.warning(
+          "Sector#{}: Skipping DL_TTI.request: PRS PDU with invalid precoding: {}", sector_id, precoding.error());
+      return make_unexpected(default_error_t{});
+    }
     prs_generator_configuration& prs = pdus.prs.emplace_back();
-    convert_prs_fapi_to_phy(prs, prs_pdu, msg.slot, pm_repo);
+    convert_prs_fapi_to_phy(prs, prs_pdu, msg.slot, pm_table);
     if (error_type<std::string> phy_prs_validator = dl_pdu_validator.is_valid(prs); !phy_prs_validator.has_value()) {
       logger.warning("Sector#{}: Skipping DL_TTI.request: PRS PDU flagged as invalid by the Upper PHY with the "
                      "following error\n    {}",
@@ -317,7 +336,7 @@ void fapi_to_phy_fastpath_translator::send_dl_tti_request(const fapi::dl_tti_req
 
   // Translate the downlink PDUs.
   expected<downlink_pdus> pdus = translate_dl_tti_pdus_to_phy_pdus(
-      msg, dl_pdu_validator, logger, scs_common, carrier_cfg.dl_grid_size, *pm_repo, sector_id);
+      msg, dl_pdu_validator, logger, scs_common, carrier_cfg.dl_grid_size, *pm_table, sector_id);
 
   // Raise invalid format error.
   if (!pdus.has_value()) {
@@ -619,7 +638,7 @@ void fapi_to_phy_fastpath_translator::send_ul_dci_request(const fapi::ul_dci_req
   for (const auto& pdu : msg.pdus) {
     // Create a pdcch_processor::pdu_t for the DCI in the PDCCH PDU.
     pdcch_processor::pdu_t& pdcch_pdu = pdus.emplace_back();
-    convert_pdcch_fapi_to_phy(pdcch_pdu, pdu.pdu, msg.slot, *pm_repo);
+    convert_pdcch_fapi_to_phy(pdcch_pdu, pdu.pdu, msg.slot, *pm_table);
     if (!dl_pdu_validator.is_valid(pdcch_pdu)) {
       logger.warning("Sector#{}: Skipping UL_DCI.request: UL DCI PDU flagged as invalid by the Upper PHY", sector_id);
       // Raise invalid format error.

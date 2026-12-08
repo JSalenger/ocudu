@@ -7,7 +7,7 @@
 
 #include "ocudu/fapi/cell_config.h"
 #include "ocudu/fapi_adaptor/digital_beam_table.h"
-#include "ocudu/fapi_adaptor/precoding_codebook_repository.h"
+#include "ocudu/fapi_adaptor/precoding_matrix_table.h"
 #include "ocudu/fapi_adaptor/uci_part2_correspondence_repository.h"
 #include "ocudu/ocudulog/logger.h"
 #include "ocudu/ran/antenna_topology.h"
@@ -77,8 +77,8 @@ struct phy_fapi_p7_sector_fastpath_adaptor_dependencies {
   uplink_pdu_slot_repository_pool& ul_pdu_repository;
   /// Uplink PDU validator.
   const uplink_pdu_validator& ul_pdu_validator;
-  /// Precoding codebook repository.
-  std::unique_ptr<precoding_codebook_repository> pm_repo;
+  /// Precoding matrix table.
+  std::unique_ptr<const precoding_matrix_table> pm_table;
   /// Digital beam table.
   std::unique_ptr<digital_beam_table> dbt;
   /// UCI Part2 correspondence repository.

@@ -44,8 +44,7 @@ generate_fapi_fastpath_adaptor_dependencies(du_low&                             
         .ul_request_processor = upper.get_uplink_request_processor(),
         .ul_pdu_repository    = upper.get_uplink_pdu_slot_repository(),
         .ul_pdu_validator     = upper.get_uplink_pdu_validator(),
-        .pm_repo              = std::move(std::get<std::unique_ptr<fapi_adaptor::precoding_codebook_repository>>(
-            fapi_adaptor::generate_precoding_codebooks(codebook_config, p7_config.tx_ant_topology, i))),
+        .pm_table             = fapi_adaptor::generate_pm_table(codebook_config, p7_config.tx_ant_topology),
         .dbt                  = std::make_unique<fapi_adaptor::digital_beam_table>(
             generate_beam_weights_codebook(p7_config.tx_ant_topology)),
         .part2_repo = std::move(std::get<std::unique_ptr<fapi_adaptor::uci_part2_correspondence_repository>>(

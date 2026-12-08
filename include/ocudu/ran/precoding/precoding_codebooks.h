@@ -68,25 +68,6 @@ precoding_weight_matrix make_one_layer_all_ports(unsigned nof_ports);
 /// \return A precoding weight matrix for the given number of layers and the codebook described by the PMI.
 precoding_weight_matrix make_precoding(const precoding_matrix_indicator& pmi, unsigned nof_layers);
 
-/// \brief Derives the MIMO precoding matrix and its beam list from the specified PMI for the given number of layers.
-///
-/// Returns a \ref mimo_matrix, i.e., the precoding weight matrix together with the list of distinct beams it maps onto.
-///
-/// The weight matrix has one column per distinct beam, two for a single spatial beam, four for two. The beam list
-/// contains the distinct beams in the same order as the matrix columns (one entry per beam and polarization), and
-/// defines the port order for beam mapping.
-///
-/// All weights are normalized by the number of layers.
-///
-/// \note The FAPI adaptor derives the matrix and the beams separately, see \ref get_mimo_weights_from_pmi and
-/// \ref get_beams_from_pmi. This function remains the reference of their tests.
-///
-/// \param[in] pmi        Precoding Matrix Indicator (PMI) full form. Describes the compact precoding as given in CSI
-///                       reports.
-/// \param[in] nof_layers Number of transmission layers.
-/// \return The MIMO precoding matrix and beam list derived from the PMI and the number of layers.
-precoding_beamforming_composite get_mimo_matrix_from_pmi(const precoding_matrix_indicator& pmi, unsigned nof_layers);
-
 /// \brief Derives the MIMO precoding matrix \f$W_{MIMO}\f$ from the specified PMI for the given number of layers.
 ///
 /// The weight matrix has one column per selected spatial beam and polarization. The port order matches the beam list of

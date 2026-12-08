@@ -134,7 +134,9 @@ TEST_F(PrecodingBeamformingConfigFixture, MimoBeamforming)
         .i_2          = 1};
 
     // Get the composite precoding configuration from the PMI parameters.
-    precoding_beamforming_composite composite = get_mimo_matrix_from_pmi(precoding_matrix_indicator(pmi), nof_layers);
+    precoding_beamforming_composite composite = {
+        get_mimo_weights_from_pmi(pmi, nof_layers),
+        get_beams_from_pmi(pmi, nof_layers, antenna_topology::single_panel_four_one)};
 
     // Create a wideband precoding and beamforming configuration from the composite precoding.
     precoding_beamforming_configuration config = precoding_beamforming_configuration::make_wideband(composite);

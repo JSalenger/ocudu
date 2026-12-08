@@ -60,9 +60,9 @@ protected:
   precoding_matrix_indicator pmi;
   /// Beam weights codebook for the antenna topology.
   beam_weights_codebook beam_codebook;
-  /// MIMO precoding weights from the composite precoding.
+  /// MIMO precoding weights derived from the PMI.
   precoding_weight_matrix mimo_weights;
-  /// Beam identifier list from the composite precoding.
+  /// Beam identifier list derived from the PMI.
   precoding_beam_list beam_list;
   /// Reference, compact, full-form, precoding matrix.
   precoding_configuration reference;
@@ -91,12 +91,9 @@ protected:
     nof_antenna_ports                                = 2 * panel_info.n1 * panel_info.n2;
     topology                                         = get_single_panel_topology(panel_config);
 
-    // Composite type containing the MIMO precoding weights and the beam list, both derived from the test's PMI.
-    precoding_beamforming_composite composite_precoding = get_mimo_matrix_from_pmi(param.pmi, param.nof_layers);
-
-    // Extract MIMO weights and beam list separately.
-    mimo_weights = composite_precoding.mimo;
-    beam_list    = composite_precoding.beams;
+    // MIMO precoding weights and beam list, both derived from the test's PMI.
+    mimo_weights = get_mimo_weights_from_pmi(param.pmi, param.nof_layers);
+    beam_list    = get_beams_from_pmi(param.pmi, param.nof_layers, topology);
 
     // Generate the beam weights codebook from the antenna topology.
     beam_codebook = generate_beam_weights_codebook(topology);

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ocudu/ocudulog/logger.h"
+#include "ocudu/ran/beamforming/beam_identifier.h"
 #include "ocudu/ran/csi_report/csi_report_data.h"
 #include <vector>
 
@@ -41,16 +42,40 @@ struct precoding_codebook_mapper_codebook_offset_configuration {
   std::vector<unsigned> prs_codebook_offsets;
 };
 
+/// \brief Precoding of a PDSCH transmission in FAPI terms.
+///
+/// The precoding matrix index is the identifier of an entry of the precoding matrix table. The beams carry the
+/// logical antenna ports of that entry, one beam per port. An empty beam list selects the antenna ports, that is, no
+/// beamforming.
+struct precoding_matrix_mapping {
+  /// Precoding matrix index, i.e. the PM identifier.
+  unsigned pm_index;
+  /// Beam that carries each logical antenna port of the precoding matrix.
+  precoding_beam_list beams;
+};
+
 /// \brief Precoding codebook mapper.
 ///
-/// Maps the given arguments to a precoding matrix index.
+/// Maps the given arguments to a precoding matrix index and, for PDSCH, to the beams that carry its ports.
 class precoding_codebook_mapper
 {
 public:
-  precoding_codebook_mapper(unsigned sector_id_, const precoding_codebook_mapper_codebook_offset_configuration& config);
+  /// \brief Creates a mapper from the codebook offsets and the beams of each precoding matrix index.
+  /// \param[in] sector_id_ Sector identifier.
+  /// \param[in] config     Codebook offsets.
+  /// \param[in] beams_     Beams of each precoding matrix index. An empty list, or an index beyond the list, selects
+  ///                       no beams.
+  precoding_codebook_mapper(unsigned                                                       sector_id_,
+                            const precoding_codebook_mapper_codebook_offset_configuration& config,
+                            std::vector<precoding_beam_list>                               beams_);
 
-  /// Maps the given MAC precoding information into a precoding matrix index.
-  unsigned map(const mac_pdsch_precoding_info& precoding_info, unsigned nof_layers) const;
+  /// Maps the given MAC precoding information into a precoding matrix index and its beams.
+  precoding_matrix_mapping map(const mac_pdsch_precoding_info& precoding_info, unsigned nof_layers) const;
+
+  /// \brief Maps the given precoding matrix index into itself and its beams.
+  ///
+  /// It serves an external MAC that signals only the precoding matrix index. The beams of an unknown index are empty.
+  precoding_matrix_mapping map(unsigned pm_index) const;
 
   /// Maps the given MAC precoding information into a precoding matrix index.
   unsigned map(const mac_pdcch_precoding_info& precoding_info) const;
@@ -81,6 +106,8 @@ private:
   std::vector<unsigned> csi_rs_codebook_offsets;
   /// Codebook offsets for DL-PRS. Each entry represents a layer.
   std::vector<unsigned> prs_codebook_offsets;
+  /// Beams of each precoding matrix index.
+  std::vector<precoding_beam_list> beams;
 };
 
 } // namespace fapi_adaptor

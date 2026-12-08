@@ -6,7 +6,7 @@
 #include "pdsch.h"
 #include "precoding.h"
 #include "ocudu/adt/format.h"
-#include "ocudu/fapi_adaptor/precoding_codebook_repository.h"
+#include "ocudu/fapi_adaptor/precoding_matrix_table.h"
 #include "ocudu/ocudulog/logger.h"
 #include "ocudu/ran/resource_allocation/vrb_to_prb.h"
 #include "ocudu/ran/sch/sch_dmrs_power.h"
@@ -111,11 +111,11 @@ static void fill_rb_allocation(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_
   }
 }
 
-void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&              proc_pdu,
-                                                    const fapi::dl_pdsch_pdu&            fapi_pdu,
-                                                    slot_point                           slot,
-                                                    span<const re_pattern_list>          csi_re_pattern_list,
-                                                    const precoding_codebook_repository& pm_repo)
+void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&       proc_pdu,
+                                                    const fapi::dl_pdsch_pdu&     fapi_pdu,
+                                                    slot_point                    slot,
+                                                    span<const re_pattern_list>   csi_re_pattern_list,
+                                                    const precoding_matrix_table& pm_table)
 {
   proc_pdu.slot         = slot;
   proc_pdu.rnti         = fapi_pdu.rnti;
@@ -148,13 +148,7 @@ void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&     
 
   fill_reserved_re_pattern(proc_pdu, fapi_pdu, csi_re_pattern_list);
 
-  const fapi::tx_precoding_and_beamforming_pdu::prgs_info& prg = fapi_pdu.precoding_and_beamforming.prg;
-  if (prg.beams.empty()) {
-    proc_pdu.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(
-        get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_repo));
-  } else {
-    proc_pdu.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(prg.beams);
-  }
+  proc_pdu.precoding_and_beamforming = get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_table);
 
   // Fill PDSCH context for logging.
   proc_pdu.context = fapi_pdu.context;

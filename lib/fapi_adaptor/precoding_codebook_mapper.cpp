@@ -15,7 +15,8 @@ using namespace fapi_adaptor;
 
 precoding_codebook_mapper::precoding_codebook_mapper(
     unsigned                                                       sector_id_,
-    const precoding_codebook_mapper_codebook_offset_configuration& config) :
+    const precoding_codebook_mapper_codebook_offset_configuration& config,
+    std::vector<precoding_beam_list>                               beams_) :
   sector_id(sector_id_),
   logger(ocudulog::fetch_basic_logger("FAPI")),
   pdsch_omni_offset(config.pdsch_omni_offset),
@@ -23,7 +24,8 @@ precoding_codebook_mapper::precoding_codebook_mapper(
   pdsch_codebook_offsets(config.pdsch_codebook_offsets),
   pdcch_codebook_offsets(config.pdcch_codebook_offsets),
   csi_rs_codebook_offsets(config.csi_rs_codebook_offsets),
-  prs_codebook_offsets(config.prs_codebook_offsets)
+  prs_codebook_offsets(config.prs_codebook_offsets),
+  beams(std::move(beams_))
 {
   ocudu_assert(!ssb_codebook_offsets.empty(), "Invalid offset configuration");
   ocudu_assert(!pdsch_codebook_offsets.empty(), "Invalid offset configuration");
@@ -103,7 +105,21 @@ static unsigned get_pdsch_precoding_matrix_index(unsigned                       
   return 0;
 }
 
-unsigned precoding_codebook_mapper::map(const mac_pdsch_precoding_info& precoding_info, unsigned nof_layers) const
+precoding_matrix_mapping precoding_codebook_mapper::map(unsigned pm_index) const
+{
+  if (pm_index >= beams.size()) {
+    return {.pm_index = pm_index, .beams = {}};
+  }
+  return {.pm_index = pm_index, .beams = beams[pm_index]};
+}
+
+/// Returns the precoding matrix index for the given PDSCH precoding information.
+static unsigned map_pdsch_precoding_matrix_index(const mac_pdsch_precoding_info& precoding_info,
+                                                 unsigned                        nof_layers,
+                                                 unsigned                        pdsch_omni_offset,
+                                                 span<const unsigned>            pdsch_codebook_offsets,
+                                                 unsigned                        sector_id,
+                                                 ocudulog::basic_logger&         logger)
 {
   ocudu_assert(nof_layers > 0, "Invalid number of layers={}", nof_layers);
 
@@ -118,4 +134,11 @@ unsigned precoding_codebook_mapper::map(const mac_pdsch_precoding_info& precodin
 
   return get_pdsch_precoding_matrix_index(
       pdsch_codebook_offsets[layer_index], *precoding_info.report, nof_layers, sector_id, logger);
+}
+
+precoding_matrix_mapping precoding_codebook_mapper::map(const mac_pdsch_precoding_info& precoding_info,
+                                                        unsigned                        nof_layers) const
+{
+  return map(map_pdsch_precoding_matrix_index(
+      precoding_info, nof_layers, pdsch_omni_offset, pdsch_codebook_offsets, sector_id, logger));
 }

@@ -6,15 +6,14 @@
 #include "pdcch.h"
 #include "precoding.h"
 #include "ocudu/adt/format.h"
-#include "ocudu/fapi_adaptor/precoding_codebook_repository.h"
+#include "ocudu/fapi_adaptor/precoding_matrix_table.h"
 
 using namespace ocudu;
 using namespace fapi_adaptor;
 
 /// Fills the DL DCI parameters of the PDCCH processor PDU.
-static void fill_dci(pdcch_processor::pdu_t&              proc_pdu,
-                     const fapi::dl_pdcch_pdu&            fapi_pdu,
-                     const precoding_codebook_repository& pm_repo)
+static void
+fill_dci(pdcch_processor::pdu_t& proc_pdu, const fapi::dl_pdcch_pdu& fapi_pdu, const precoding_matrix_table& pm_table)
 {
   const auto& fapi_dci = fapi_pdu.dl_dci;
 
@@ -41,13 +40,7 @@ static void fill_dci(pdcch_processor::pdu_t&              proc_pdu,
   dci.payload.resize(fapi_dci.payload.size());
   fapi_dci.payload.to_unpacked_bits(span<uint8_t>{dci.payload.data(), dci.payload.size()});
 
-  const fapi::tx_precoding_and_beamforming_pdu::prgs_info& prg = fapi_dci.precoding_and_beamforming.prg;
-  if (prg.beams.empty()) {
-    dci.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(
-        get_precoding_config(fapi_dci.precoding_and_beamforming, pm_repo));
-  } else {
-    dci.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(prg.beams);
-  }
+  dci.precoding_and_beamforming = get_precoding_config(fapi_dci.precoding_and_beamforming, pm_table);
 
   // Fill PDCCH context for logging.
   proc_pdu.context = fapi_pdu.dl_dci.context;
@@ -90,15 +83,15 @@ static void fill_coreset(pdcch_processor::coreset_description& coreset, const fa
   }
 }
 
-void ocudu::fapi_adaptor::convert_pdcch_fapi_to_phy(pdcch_processor::pdu_t&              proc_pdu,
-                                                    const fapi::dl_pdcch_pdu&            fapi_pdu,
-                                                    slot_point                           slot,
-                                                    const precoding_codebook_repository& pm_repo)
+void ocudu::fapi_adaptor::convert_pdcch_fapi_to_phy(pdcch_processor::pdu_t&       proc_pdu,
+                                                    const fapi::dl_pdcch_pdu&     fapi_pdu,
+                                                    slot_point                    slot,
+                                                    const precoding_matrix_table& pm_table)
 {
   proc_pdu.slot = slot;
   proc_pdu.cp   = fapi_pdu.cp;
 
   fill_coreset(proc_pdu.coreset, fapi_pdu);
 
-  fill_dci(proc_pdu, fapi_pdu, pm_repo);
+  fill_dci(proc_pdu, fapi_pdu, pm_table);
 }

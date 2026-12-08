@@ -20,9 +20,6 @@ enum class coreset_kind { coreset0, non_coreset0_interleaved, non_coreset0_non_i
 /// Fixture that converts the first DL PDCCH PDU of a valid MAC DL scheduling result.
 class mac_fapi_pdcch_pdu_conversor_test : public ::testing::Test
 {
-  using precoding_tools =
-      std::pair<std::unique_ptr<precoding_codebook_mapper>, std::unique_ptr<precoding_codebook_repository>>;
-
 protected:
   static constexpr unsigned nof_prbs = 51;
 
@@ -31,14 +28,15 @@ protected:
   {
     fapi::dl_pdcch_pdu         fapi_pdu;
     fapi::dl_pdcch_pdu_builder builder(fapi_pdu);
-    convert_pdcch_mac_to_fapi(builder, context, payload, *pm_tools.first, nof_prbs);
+    convert_pdcch_mac_to_fapi(builder, context, payload, *pm_mapper, nof_prbs);
     return fapi_pdu;
   }
 
-  const mac_dl_sched_result_test_helper result_test = build_valid_mac_dl_sched_result();
-  dci_context_information               context     = result_test.result.dl_res.dl_pdcchs().front().ctx;
-  const dci_payload                     payload     = result_test.result.dl_pdcch_pdus.front();
-  const precoding_tools pm_tools = generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0);
+  const mac_dl_sched_result_test_helper            result_test = build_valid_mac_dl_sched_result();
+  dci_context_information                          context     = result_test.result.dl_res.dl_pdcchs().front().ctx;
+  const dci_payload                                payload     = result_test.result.dl_pdcch_pdus.front();
+  const std::unique_ptr<precoding_codebook_mapper> pm_mapper =
+      generate_precoding_mapper(0, pmi_codebook_one_port{}, antenna_topology::one_port);
 };
 
 class mac_fapi_pdcch_pdu_conversor_fixture : public mac_fapi_pdcch_pdu_conversor_test,
@@ -171,7 +169,7 @@ TEST_F(mac_fapi_pdcch_pdu_conversor_test, dci_without_a_beam_selects_a_precoding
   EXPECT_TRUE(precoding.beams.empty());
   const auto* pmi = std::get_if<fapi::precoding_matrix_index>(&precoding.precoding);
   ASSERT_NE(pmi, nullptr);
-  EXPECT_EQ(pm_tools.first->map(mac_pdcch_precoding_info{}), *pmi);
+  EXPECT_EQ(pm_mapper->map(mac_pdcch_precoding_info{}), *pmi);
 }
 
 TEST_F(mac_fapi_pdcch_pdu_conversor_test, dci_context_carries_the_search_space_format_and_harq_feedback_timing)

@@ -113,7 +113,12 @@ static void fill_precoding_and_beamforming(fapi::dl_pdsch_pdu_builder&          
   if (!std::holds_alternative<std::monostate>(pmi)) {
     info.report = pmi;
   }
-  pm_bf_builder.set_pmi(pm_mapper.map(info, nof_layers));
+  precoding_matrix_mapping mapping = pm_mapper.map(info, nof_layers);
+  pm_bf_builder.set_pmi(mapping.pm_index);
+  // The beams carry the ports of the precoding matrix. Without beams, the ports are the antenna ports.
+  if (!mapping.beams.empty()) {
+    pm_bf_builder.set_beams(mapping.beams);
+  }
 }
 
 static void fill_omnidirectional_precoding(fapi::dl_pdsch_pdu_builder&      builder,
@@ -123,7 +128,7 @@ static void fill_omnidirectional_precoding(fapi::dl_pdsch_pdu_builder&      buil
 {
   fapi::tx_precoding_and_beamforming_pdu_builder pm_bf_builder = builder.get_tx_precoding_and_beamforming_pdu_builder();
   pm_bf_builder.set_prg_parameters(cell_nof_prbs);
-  pm_bf_builder.set_pmi(pm_mapper.map({}, nof_layers));
+  pm_bf_builder.set_pmi(pm_mapper.map(mac_pdsch_precoding_info{}, nof_layers).pm_index);
 }
 
 static void fill_pdsch_information(fapi::dl_pdsch_pdu_builder& builder, const pdsch_information& pdsch_cfg)
