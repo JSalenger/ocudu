@@ -113,6 +113,7 @@ public:
 
   // rlc_rx_am_status_provider interface
   rlc_am_status_pdu& get_status_pdu() override { return status; }
+  bool               is_status_prohibit_running() const override { return false; }
 
   // rlc_metrics_notifier
   void report_metrics(const rlc_metrics& metrics) override {}

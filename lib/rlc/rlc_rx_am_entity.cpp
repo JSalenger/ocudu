@@ -657,6 +657,11 @@ rlc_am_status_pdu& rlc_rx_am_entity::get_status_pdu()
   return status_report;
 }
 
+bool rlc_rx_am_entity::is_status_prohibit_running() const
+{
+  return status_prohibit_timer_is_running.load(std::memory_order_relaxed);
+}
+
 void rlc_rx_am_entity::notify_status_report_changed()
 {
   if (!status_prohibit_timer_is_running.load(std::memory_order_relaxed) &&

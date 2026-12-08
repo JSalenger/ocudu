@@ -171,6 +171,12 @@ size_t rlc_tx_am_entity::pull_pdu(span<uint8_t> rlc_pdu_buf) noexcept OCUDU_RTSA
 
   // TX STATUS if pending
   uint32_t status_rep_len = tx_bs.status_rep.num_bytes.exchange(0, std::memory_order_acq_rel);
+  if (status_rep_len != 0 && status_provider->is_status_prohibit_running()) {
+    // Stale notification: prohibition started between the RX check and the store. Drop it; the
+    // prohibit expiry will re-notify if the report is still unsent.
+    logger.log_debug("Dropping stale status notification: t-StatusProhibit is running.");
+    status_rep_len = 0;
+  }
   if (status_rep_len != 0) {
     if (grant_len < rlc_am_nr_status_pdu_sizeof_header_ack_sn) {
       logger.log_debug("Cannot fit status PDU into small grant_len={}.", grant_len);

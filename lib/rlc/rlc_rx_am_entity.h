@@ -167,6 +167,7 @@ public:
 
   // Status provider for Tx entity
   rlc_am_status_pdu& get_status_pdu() override;
+  bool               is_status_prohibit_running() const override;
 
   /// Inform the Tx entity that a status report is triggered (whenever do_status is set to true and t-statusProhibit is
   /// not running), or its size has changed (e.g. further PDUs have been received)
