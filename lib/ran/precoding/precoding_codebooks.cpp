@@ -9,6 +9,9 @@
 #include "type2/precoding_codebooks.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/adt/interval.h"
+#include "ocudu/ran/beamforming/beam_identifier_helpers.h"
+#include "ocudu/ran/precoding/beam_grid_position.h"
+#include "ocudu/ran/precoding/precoding_codebook_properties.h"
 
 using namespace ocudu;
 
@@ -128,9 +131,31 @@ pmi_codebook_single_panel_config ocudu::get_single_panel_config(antenna_topology
                nof_ports);
 }
 
+precoding_beam_list ocudu::get_beams_from_positions(const beam_grid_position_list&   positions,
+                                                    pmi_codebook_single_panel_config n1_n2,
+                                                    antenna_topology                 topology)
+{
+  const pmi_codebook_single_panel_info& info = get_single_panel_info(n1_n2);
+  ocudu_assert(has_beam_grid(topology) && (get_nof_antenna_elements_dim1(topology) == info.n1) &&
+                   (get_nof_antenna_elements_dim2(topology) == info.n2),
+               "The antenna topology {} does not realize the codebook panel N1={} N2={}.",
+               to_string(topology),
+               info.n1,
+               info.n2);
+
+  // Each spatial beam is allocated to the two polarizations.
+  precoding_beam_list beams;
+  for (const beam_grid_position& position : positions) {
+    beams.push_back(get_beam_id(topology, 0, 0, position.dim1, position.dim2));
+    beams.push_back(get_beam_id(topology, 0, 1, position.dim1, position.dim2));
+  }
+
+  return beams;
+}
+
 namespace {
 
-/// MIMO precoding matrix calculator from a given Precoding Matrix Indicator (PMI).
+/// MIMO precoding matrix and beam list calculator from a given Precoding Matrix Indicator (PMI).
 struct mimo_matrix_calculator {
   /// Number of transmission layers.
   unsigned nof_layers;
@@ -149,13 +174,67 @@ struct mimo_matrix_calculator {
 
   precoding_beamforming_composite operator()(const pmi_typeI_single_panel& pmi) const
   {
-    return calculate_mimo_matrix(pmi, nof_layers);
+    return {calculate_mimo_weights(pmi, nof_layers),
+            calculate_beams(pmi, nof_layers, get_single_panel_topology(pmi.panel_config.n1_n2))};
   }
 
   precoding_beamforming_composite operator()(const pmi_typeII& pmi) const
   {
-    return calculate_mimo_matrix(pmi, nof_layers);
+    return {calculate_mimo_weights(pmi, nof_layers),
+            calculate_beams(pmi, nof_layers, get_single_panel_topology(pmi.config.n1_n2))};
   }
+};
+
+/// MIMO precoding matrix \f$W_{MIMO}\f$ calculator from a given PMI.
+struct mimo_weights_calculator {
+  /// Number of transmission layers.
+  unsigned nof_layers;
+
+  precoding_weight_matrix operator()(std::monostate) const
+  {
+    ocudu_assertion_failure("Unsupported PMI codebook configuration");
+    return {};
+  }
+
+  precoding_weight_matrix operator()(const pmi_two_antenna_port&) const
+  {
+    ocudu_assertion_failure("Unsupported PMI codebook configuration");
+    return {};
+  }
+
+  precoding_weight_matrix operator()(const pmi_typeI_single_panel& pmi) const
+  {
+    return calculate_mimo_weights(pmi, nof_layers);
+  }
+
+  precoding_weight_matrix operator()(const pmi_typeII& pmi) const { return calculate_mimo_weights(pmi, nof_layers); }
+};
+
+/// Beam list calculator from a given PMI.
+struct beams_calculator {
+  /// Number of transmission layers.
+  unsigned nof_layers;
+  /// Antenna topology with a beam grid.
+  antenna_topology topology;
+
+  precoding_beam_list operator()(std::monostate) const
+  {
+    ocudu_assertion_failure("Unsupported PMI codebook configuration");
+    return {};
+  }
+
+  precoding_beam_list operator()(const pmi_two_antenna_port&) const
+  {
+    ocudu_assertion_failure("Unsupported PMI codebook configuration");
+    return {};
+  }
+
+  precoding_beam_list operator()(const pmi_typeI_single_panel& pmi) const
+  {
+    return calculate_beams(pmi, nof_layers, topology);
+  }
+
+  precoding_beam_list operator()(const pmi_typeII& pmi) const { return calculate_beams(pmi, nof_layers, topology); }
 };
 
 /// Precoding weight matrix calculator from a given PMI.
@@ -196,6 +275,17 @@ precoding_beamforming_composite ocudu::get_mimo_matrix_from_pmi(const precoding_
                                                                 unsigned                          nof_layers)
 {
   return std::visit(mimo_matrix_calculator{nof_layers}, pmi);
+}
+
+precoding_weight_matrix ocudu::get_mimo_weights_from_pmi(const precoding_matrix_indicator& pmi, unsigned nof_layers)
+{
+  return std::visit(mimo_weights_calculator{nof_layers}, pmi);
+}
+
+precoding_beam_list
+ocudu::get_beams_from_pmi(const precoding_matrix_indicator& pmi, unsigned nof_layers, antenna_topology topology)
+{
+  return std::visit(beams_calculator{nof_layers, topology}, pmi);
 }
 
 precoding_weight_matrix ocudu::make_precoding(const precoding_matrix_indicator& pmi, unsigned nof_layers)

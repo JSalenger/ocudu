@@ -5,7 +5,7 @@
 
 #include "ocudu/ran/precoding/precoding_codebooks.h"
 #include "precoding_codebooks.h"
-#include "ocudu/ran/beamforming/beam_identifier_helpers.h"
+#include "ocudu/ran/precoding/beam_grid_position.h"
 #include "ocudu/ran/precoding/precoding_codebook_type2_helpers.h"
 #include "ocudu/ran/precoding/precoding_constants.h"
 #include "ocudu/support/math/math_utils.h"
@@ -65,6 +65,26 @@ static void add_beam_type2(precoding_weight_matrix&              result,
   }
 }
 
+/// \brief Gets the spatial beam positions selected by a Type II PMI.
+///
+/// The position of each of the \f$L\f$ beams is \f$(m_1, m_2) = (O_1 n_1 + q_1, O_2 n_2 + q_2)\f$, as per TS 38.214
+/// Section 5.2.2.2.3, where \f$(n_1, n_2)\f$ is the beam group and \f$(q_1, q_2)\f$ the beam selection within it.
+static beam_grid_position_list get_beam_positions_from_pmi(const pmi_typeII& pmi)
+{
+  const pmi_codebook_single_panel_info& panel = get_single_panel_info(pmi.config.n1_n2);
+
+  pmi_typeII_beam_selection beam_selection = get_typeII_beam_selection(pmi.i_1_1, panel.o1, panel.o2);
+  static_vector<pmi_typeII_beam_group, max_nof_typeII_beams> beam_groups =
+      get_typeII_beam_groups(pmi.i_1_2, panel.n1, panel.n2, pmi.config.nof_beams.value());
+
+  beam_grid_position_list positions;
+  for (const pmi_typeII_beam_group& group : beam_groups) {
+    positions.push_back(
+        {.dim1 = panel.o1 * group.n1 + beam_selection.q1, .dim2 = panel.o2 * group.n2 + beam_selection.q2});
+  }
+  return positions;
+}
+
 precoding_weight_matrix ocudu::make_type2(const pmi_typeII& pmi, unsigned nof_layers)
 {
   ocudu_assert((nof_layers > 0) && (nof_layers <= max_nof_typeII_layers),
@@ -89,10 +109,8 @@ precoding_weight_matrix ocudu::make_type2(const pmi_typeII& pmi, unsigned nof_la
                pmi.layers.size(),
                nof_layers);
 
-  // Decode the wideband beam selection and the L selected beam groups.
-  pmi_typeII_beam_selection beam_selection = get_typeII_beam_selection(pmi.i_1_1, panel.o1, panel.o2);
-  static_vector<pmi_typeII_beam_group, max_nof_typeII_beams> beam_groups =
-      get_typeII_beam_groups(pmi.i_1_2, panel.n1, panel.n2, L);
+  // Positions of the L selected beams.
+  beam_grid_position_list positions = get_beam_positions_from_pmi(pmi);
 
   precoding_weight_matrix result(nof_layers, nof_ports);
 
@@ -140,9 +158,7 @@ precoding_weight_matrix ocudu::make_type2(const pmi_typeII& pmi, unsigned nof_la
 
     // Accumulate the L beams into the layer.
     for (unsigned i = 0; i != L; ++i) {
-      unsigned m1 = panel.o1 * beam_groups[i].n1 + beam_selection.q1;
-      unsigned m2 = panel.o2 * beam_groups[i].n2 + beam_selection.q2;
-      add_beam_type2(result, panel, i_layer, m1, m2, coeffs[i], coeffs[i + L]);
+      add_beam_type2(result, panel, i_layer, positions[i].dim1, positions[i].dim2, coeffs[i], coeffs[i + L]);
     }
 
     // Per-layer coefficient normalization, as per TS 38.214 Table 5.2.2.2.3-5.
@@ -158,10 +174,17 @@ precoding_weight_matrix ocudu::make_type2(const pmi_typeII& pmi, unsigned nof_la
   return result;
 }
 
-precoding_beamforming_composite ocudu::calculate_mimo_matrix(const pmi_typeII& pmi, unsigned nof_layers)
+precoding_beam_list ocudu::calculate_beams(const pmi_typeII& pmi, unsigned nof_layers, antenna_topology topology)
 {
-  const pmi_codebook_typeII&            config = pmi.config;
-  const pmi_codebook_single_panel_info& panel  = get_single_panel_info(config.n1_n2);
+  ocudu_assert((nof_layers > 0) && (nof_layers <= max_nof_typeII_layers),
+               "The Type II codebook supports one or two layers, requested {}.",
+               nof_layers);
+  return get_beams_from_positions(get_beam_positions_from_pmi(pmi), pmi.config.n1_n2, topology);
+}
+
+precoding_weight_matrix ocudu::calculate_mimo_weights(const pmi_typeII& pmi, unsigned nof_layers)
+{
+  const pmi_codebook_typeII& config = pmi.config;
 
   unsigned L          = config.nof_beams.value();
   unsigned nof_coeffs = 2 * L;
@@ -176,31 +199,8 @@ precoding_beamforming_composite ocudu::calculate_mimo_matrix(const pmi_typeII& p
                pmi.layers.size(),
                nof_layers);
 
-  // Extract the beam selection inside each beam group from the PMI.
-  pmi_typeII_beam_selection beam_selection = get_typeII_beam_selection(pmi.i_1_1, panel.o1, panel.o2);
-
-  // Extract the beam groups from the PMI.
-  static_vector<pmi_typeII_beam_group, max_nof_typeII_beams> beam_groups =
-      get_typeII_beam_groups(pmi.i_1_2, panel.n1, panel.n2, L);
-
-  // Extract the antenna topology used in the codebook.
-  antenna_topology topology = get_single_panel_topology(config.n1_n2);
-
-  // Resulting beam list contained in the PMI.
-  precoding_beam_list beams;
-
-  for (const pmi_typeII_beam_group& group : beam_groups) {
-    unsigned m1 = panel.o1 * group.n1 + beam_selection.q1;
-    unsigned m2 = panel.o2 * group.n2 + beam_selection.q2;
-    beams.push_back(get_beam_id(topology, 0, 0, m1, m2));
-    beams.push_back(get_beam_id(topology, 0, 1, m1, m2));
-  }
-
-  // Number of beams without the polarization dimension.
-  unsigned nof_beams = beams.size() / 2;
-
-  // Resulting MIMO precoding matrix from the PMI.
-  precoding_weight_matrix weights(nof_layers, beams.size());
+  // Resulting MIMO precoding matrix, with one port per beam and polarization.
+  precoding_weight_matrix weights(nof_layers, nof_coeffs);
 
   // Iterate each transmission layer.
   for (unsigned i_layer = 0; i_layer != nof_layers; ++i_layer) {
@@ -246,11 +246,11 @@ precoding_beamforming_composite ocudu::calculate_mimo_matrix(const pmi_typeII& p
     float scaling = std::sqrt(1.0F / (static_cast<float>(nof_layers) * energy));
 
     // The layer is mapped onto all the beams.
-    for (unsigned i_beam = 0; i_beam != nof_beams; ++i_beam) {
+    for (unsigned i_beam = 0; i_beam != L; ++i_beam) {
       weights.set_coefficient(scaling * coeffs[i_beam], i_layer, 2 * i_beam);
       weights.set_coefficient(scaling * coeffs[i_beam + L], i_layer, 2 * i_beam + 1);
     }
   }
 
-  return {weights, beams};
+  return weights;
 }

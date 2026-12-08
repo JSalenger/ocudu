@@ -7,7 +7,7 @@
 #include "precoding_codebooks.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/adt/interval.h"
-#include "ocudu/ran/beamforming/beam_identifier_helpers.h"
+#include "ocudu/ran/precoding/beam_grid_position.h"
 #include "ocudu/ran/precoding/precoding_codebook_configuration.h"
 #include "ocudu/ran/precoding/precoding_codebook_type1_helpers.h"
 #include "ocudu/support/math/math_utils.h"
@@ -472,17 +472,23 @@ precoding_weight_matrix ocudu::make_type1_sp_mode1(const pmi_typeI_single_panel&
   return result;
 }
 
-/// \brief Gets the distinct beams described by a Type I Single-Panel PMI for a given number of layers.
+/// \brief Gets the distinct spatial beam positions described by a Type I Single-Panel PMI for a given number of layers.
 ///
-/// The codebook selects at most two spatial beams, as per TS 38.214 Section 5.2.2.2.1, each one allocated to the two
-/// polarizations.
+/// The codebook selects at most two spatial beams, as per TS 38.214 Section 5.2.2.2.1: the base beam and, for more
+/// than one layer, a second beam shifted by (k1, k2). The positions depend only on the codebook panel configuration.
 ///
 /// \param[in] pmi        Type I Single-Panel Precoding Matrix Indicator (PMI).
 /// \param[in] nof_layers Transmission number of layers.
-/// \return The distinct beam identifiers used by the transmission.
+/// \return The distinct spatial beam positions used by the transmission.
 /// \remark An assertion is triggered if the PMI is invalid for the given number of layers.
-static precoding_beam_list get_beams_from_pmi(const pmi_typeI_single_panel& pmi, unsigned nof_layers)
+static beam_grid_position_list get_beam_positions_from_pmi(const pmi_typeI_single_panel& pmi, unsigned nof_layers)
 {
+  // Validate the PMI against the number of layers.
+  ocudu_assert((nof_layers > 0) && (nof_layers <= max_nof_typeI_sp_two_beam_layers),
+               "The Type I Single-Panel codebook supports one to {} layers in MIMO precoding matrix and beam list "
+               "calculation, requested {}.",
+               max_nof_typeI_sp_two_beam_layers,
+               nof_layers);
   ocudu_assert(pmi.panel_config.mode == pmi_codebook_typeI_mode::one, "Unsupported mode.");
 
   // Get the panel information.
@@ -510,55 +516,39 @@ static precoding_beam_list get_beams_from_pmi(const pmi_typeI_single_panel& pmi,
     std::tie(k1, k2) = get_k1_and_k2_3_4_layers(info, i_1_3);
   }
 
-  // Get the antenna topology from the Type-1 Single-Panel configuration.
-  antenna_topology topology = get_single_panel_topology(pmi.panel_config.n1_n2);
-
-  // Type-1 Single-Panel codebook uses at most two spatial beams for one to four layers - the base beam and, for more
-  // than one layer, a second beam shifted by (k1, k2).
-  unsigned base_dim1 = i_1_1 % n1o1;
-  unsigned base_dim2 = i_1_2 % n2o2;
-  unsigned next_dim1 = (i_1_1 + k1) % n1o1;
-  unsigned next_dim2 = (i_1_2 + k2) % n2o2;
-  bool     two_beams = (nof_layers >= 2) && ((next_dim1 != base_dim1) || (next_dim2 != base_dim2));
-
-  precoding_beam_list beams;
-  beams.push_back(get_beam_id(topology, 0, 0, base_dim1, base_dim2));
-  beams.push_back(get_beam_id(topology, 0, 1, base_dim1, base_dim2));
-  if (two_beams) {
-    beams.push_back(get_beam_id(topology, 0, 0, next_dim1, next_dim2));
-    beams.push_back(get_beam_id(topology, 0, 1, next_dim1, next_dim2));
+  beam_grid_position_list  positions;
+  const beam_grid_position base = {.dim1 = i_1_1 % n1o1, .dim2 = i_1_2 % n2o2};
+  const beam_grid_position next = {.dim1 = (i_1_1 + k1) % n1o1, .dim2 = (i_1_2 + k2) % n2o2};
+  positions.push_back(base);
+  if ((nof_layers >= 2) && ((next.dim1 != base.dim1) || (next.dim2 != base.dim2))) {
+    positions.push_back(next);
   }
 
-  return beams;
+  return positions;
 }
 
-precoding_beamforming_composite ocudu::calculate_mimo_matrix(const pmi_typeI_single_panel& pmi, unsigned nof_layers)
+precoding_beam_list
+ocudu::calculate_beams(const pmi_typeI_single_panel& pmi, unsigned nof_layers, antenna_topology topology)
 {
-  // Validate the PMI against the number of layers.
-  ocudu_assert((nof_layers > 0) && (nof_layers <= max_nof_typeI_sp_two_beam_layers),
-               "The Type I Single-Panel codebook supports one to {} layers in MIMO precoding matrix and beam list "
-               "calculation, requested {}.",
-               max_nof_typeI_sp_two_beam_layers,
-               nof_layers);
-  ocudu_assert(pmi.panel_config.mode == pmi_codebook_typeI_mode::one, "Unsupported mode.");
+  return get_beams_from_positions(get_beam_positions_from_pmi(pmi, nof_layers), pmi.panel_config.n1_n2, topology);
+}
 
-  // Extract the selected beam list from the PMI.
-  precoding_beam_list beams = get_beams_from_pmi(pmi, nof_layers);
+precoding_weight_matrix ocudu::calculate_mimo_weights(const pmi_typeI_single_panel& pmi, unsigned nof_layers)
+{
+  // Number of spatial beams without the polarization dimension.
+  unsigned nof_beams = get_beam_positions_from_pmi(pmi, nof_layers).size();
 
   // Get number of CSI ports.
   const pmi_codebook_single_panel_info& info      = get_single_panel_info(pmi.panel_config.n1_n2);
   unsigned                              nof_ports = 2 * info.n1 * info.n2;
-
-  // Number of beams without the polarization dimension.
-  unsigned nof_beams = beams.size() / 2;
 
   // Cross-polarization phase offset. Clamp i_2 to its valid range for the given number of layers.
   pmi_typeI_single_panel_param_ranges pmi_ranges = get_pmi_ranges_typeI_single_panel(pmi.panel_config, nof_layers);
   unsigned                            i_2        = pmi.i_2 % pmi_ranges.i_2;
   cf_t                                phi        = std::polar(1.0F, (TWOPI / 4.0F) * static_cast<float>(i_2));
 
-  // Resulting MIMO precoding matrix.
-  precoding_weight_matrix weights(nof_layers, beams.size());
+  // Resulting MIMO precoding matrix, with one port per beam and polarization.
+  precoding_weight_matrix weights(nof_layers, 2 * nof_beams);
 
   // Normalize precoding by the number of layers and ports, apply the reciprocal of the beamforming scaling.
   float scaling =
@@ -575,5 +565,5 @@ precoding_beamforming_composite ocudu::calculate_mimo_matrix(const pmi_typeI_sin
     weights.set_coefficient(scaling * layer_pol, i_layer, 2 * i_beam + 1);
   }
 
-  return {weights, beams};
+  return weights;
 }

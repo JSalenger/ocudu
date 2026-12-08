@@ -6,6 +6,7 @@
 #pragma once
 
 #include "precoding_matrix_indicator.h"
+#include "ocudu/ran/antenna_topology.h"
 #include "ocudu/ran/precoding/precoding_constants.h"
 #include "ocudu/ran/precoding/precoding_weight_matrix.h"
 #include "ocudu/ran/precoding_beamforming_composite.h"
@@ -77,10 +78,45 @@ precoding_weight_matrix make_precoding(const precoding_matrix_indicator& pmi, un
 ///
 /// All weights are normalized by the number of layers.
 ///
+/// \note The FAPI adaptor derives the matrix and the beams separately, see \ref get_mimo_weights_from_pmi and
+/// \ref get_beams_from_pmi. This function remains the reference of their tests.
+///
 /// \param[in] pmi        Precoding Matrix Indicator (PMI) full form. Describes the compact precoding as given in CSI
 ///                       reports.
 /// \param[in] nof_layers Number of transmission layers.
 /// \return The MIMO precoding matrix and beam list derived from the PMI and the number of layers.
 precoding_beamforming_composite get_mimo_matrix_from_pmi(const precoding_matrix_indicator& pmi, unsigned nof_layers);
+
+/// \brief Derives the MIMO precoding matrix \f$W_{MIMO}\f$ from the specified PMI for the given number of layers.
+///
+/// The weight matrix has one column per selected spatial beam and polarization. The port order matches the beam list of
+/// \ref get_beams_from_pmi. The weights are scaled so that \f$W_{BF} \cdot W_{MIMO}\f$ equals \ref make_precoding for
+/// the same PMI and number of layers, where \f$W_{BF}\f$ holds the beam weights of \ref get_beams_from_pmi, each
+/// normalized by \f$1/\sqrt{N_1 N_2}\f$.
+///
+/// \param[in] pmi        The Precoding Matrix Indicator (PMI) codebook parameters.
+/// \param[in] nof_layers The number of layers used for the transmission.
+/// \return The MIMO precoding matrix described by the PMI.
+///
+/// \remark An assertion is triggered if the PMI is not Type I Single-Panel or Type II, or if the number of layers
+/// exceeds \ref max_nof_typeI_sp_two_beam_layers for Type I Single-Panel or \ref max_nof_typeII_layers for Type II.
+precoding_weight_matrix get_mimo_weights_from_pmi(const precoding_matrix_indicator& pmi, unsigned nof_layers);
+
+/// \brief Gets the distinct beams derived from the specified PMI in the beam grid of the given antenna topology for the
+/// given number of layers.
+///
+/// The list holds one beam per selected spatial beam and polarization, in the port order of
+/// \ref get_mimo_weights_from_pmi.
+///
+/// \param[in] pmi        The Precoding Matrix Indicator (PMI) codebook parameters.
+/// \param[in] nof_layers The number of layers used for the transmission.
+/// \param[in] topology   Antenna topology with a beam grid that realizes the codebook panel \f$(N_1, N_2)\f$.
+/// \return The beam identifiers used by the transmission.
+///
+/// \remark An assertion is triggered if the PMI is not Type I Single-Panel or Type II, if the number of layers exceeds
+/// \ref max_nof_typeI_sp_two_beam_layers for Type I Single-Panel or \ref max_nof_typeII_layers for Type II, or if the
+/// topology has no beam grid or its panel differs from the codebook one.
+precoding_beam_list
+get_beams_from_pmi(const precoding_matrix_indicator& pmi, unsigned nof_layers, antenna_topology topology);
 
 } // namespace ocudu
