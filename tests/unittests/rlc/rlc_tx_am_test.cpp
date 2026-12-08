@@ -192,6 +192,7 @@ protected:
     uint32_t data_pdu_size         = header_size + sdu_size;
     uint32_t actual_buffer_state   = n_pdus * data_pdu_size;
     uint32_t reported_buffer_state = tester->bsr.pending_bytes;
+    EXPECT_EQ(reported_buffer_state, actual_buffer_state);
 
     // Read "n_pdus" PDUs from RLC
     for (uint32_t i = 0; i < n_pdus; i++) {
