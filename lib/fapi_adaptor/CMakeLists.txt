@@ -10,6 +10,7 @@ set(PRECODING_SOURCES
         precoding_codebook_mapper.cpp
         precoding_codebook_repository.cpp
         precoding_codebook_generator.cpp
+        digital_beam_table.cpp
         )
 
 set(UCI_SOURCES

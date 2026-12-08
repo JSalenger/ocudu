@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ocudu/fapi/cell_config.h"
+#include "ocudu/fapi_adaptor/digital_beam_table.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_repository.h"
 #include "ocudu/fapi_adaptor/uci_part2_correspondence_repository.h"
 #include "ocudu/ocudulog/logger.h"
@@ -78,6 +79,8 @@ struct phy_fapi_p7_sector_fastpath_adaptor_dependencies {
   const uplink_pdu_validator& ul_pdu_validator;
   /// Precoding codebook repository.
   std::unique_ptr<precoding_codebook_repository> pm_repo;
+  /// Digital beam table.
+  std::unique_ptr<digital_beam_table> dbt;
   /// UCI Part2 correspondence repository.
   std::unique_ptr<uci_part2_correspondence_repository> part2_repo;
 };

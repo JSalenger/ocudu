@@ -21,6 +21,7 @@
 #include "ocudu/phy/upper/uplink_pdu_validator.h"
 #include "ocudu/phy/upper/uplink_request_processor.h"
 #include "ocudu/phy/upper/upper_phy_timing_context.h"
+#include "ocudu/ran/beamforming/beam_weights_codebook_generator.h"
 #include "ocudu/support/executors/manual_task_worker.h"
 #include <gtest/gtest.h>
 
@@ -271,6 +272,7 @@ protected:
       ul_pdu_validator,
       std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
           generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+      std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
       std::move(std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))};
   fapi_to_phy_fastpath_translator translator;
 
@@ -477,6 +479,7 @@ TEST_F(fapi_to_phy_translator_fixture, empty_ul_tti_generates_request_when_allow
        ul_pdu_validator,
        std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
            generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
 
@@ -607,6 +610,7 @@ TEST_F(fapi_to_phy_translator_fixture, ntn_k_mac_pusch_pdu_carries_the_uplink_sl
        ul_pdu_validator,
        std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
            generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
   ntn_translator.set_error_indication_notifier(error_notifier_spy);
@@ -649,6 +653,7 @@ TEST_F(fapi_to_phy_translator_fixture, terrestrial_pusch_pdu_slot_offset_is_zero
        ul_pdu_validator,
        std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
            generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
   terr_translator.set_error_indication_notifier(error_notifier_spy);
@@ -746,6 +751,7 @@ TEST_F(fapi_to_phy_translator_fixture, ntn_k_mac_pucch_config_slot_is_shifted_to
        ul_pdu_validator,
        std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
            generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
   ntn_translator.set_error_indication_notifier(error_notifier_spy);
@@ -790,6 +796,7 @@ TEST_F(fapi_to_phy_translator_fixture, terrestrial_pucch_config_slot_offset_is_z
        ul_pdu_validator,
        std::move(std::get<std::unique_ptr<precoding_codebook_repository>>(
            generate_precoding_codebooks(pmi_codebook_one_port{}, antenna_topology::one_port, 0))),
+       std::make_unique<digital_beam_table>(generate_beam_weights_codebook(antenna_topology::one_port)),
        std::move(
            std::get<std::unique_ptr<uci_part2_correspondence_repository>>(generate_uci_part2_correspondence(1)))});
   terr_translator.set_error_indication_notifier(error_notifier_spy);

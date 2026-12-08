@@ -36,6 +36,7 @@ generate_fapi_to_phy_translator_dependencies(phy_fapi_p7_sector_fastpath_adaptor
           .ul_pdu_repository    = dependencies.ul_pdu_repository,
           .ul_pdu_validator     = dependencies.ul_pdu_validator,
           .pm_repo              = std::move(dependencies.pm_repo),
+          .dbt                  = std::move(dependencies.dbt),
           .part2_repo           = std::move(dependencies.part2_repo)};
 }
 

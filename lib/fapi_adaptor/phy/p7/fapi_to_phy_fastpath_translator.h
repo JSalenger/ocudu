@@ -13,6 +13,7 @@
 #include "ocudu/fapi/p7/messages/ul_tti_request.h"
 #include "ocudu/fapi/p7/p7_last_request_notifier.h"
 #include "ocudu/fapi/p7/p7_requests_gateway.h"
+#include "ocudu/fapi_adaptor/digital_beam_table.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_repository.h"
 #include "ocudu/fapi_adaptor/uci_part2_correspondence_repository.h"
 #include "ocudu/ocudulog/logger.h"
@@ -72,6 +73,8 @@ struct fapi_to_phy_fastpath_translator_dependencies {
   const uplink_pdu_validator& ul_pdu_validator;
   /// Precoding codebook repository.
   std::unique_ptr<precoding_codebook_repository> pm_repo;
+  /// Digital beam table.
+  std::unique_ptr<digital_beam_table> dbt;
   /// UCI Part2 correspondence repository.
   std::unique_ptr<uci_part2_correspondence_repository> part2_repo;
 };
@@ -263,6 +266,8 @@ private:
   slot_based_upper_phy_controller_manager slot_controller_mngr;
   /// Precoding codebook repository.
   std::unique_ptr<precoding_codebook_repository> pm_repo;
+  /// Digital beam table.
+  std::unique_ptr<digital_beam_table> dbt;
   /// UCI Part2 correspondence repository.
   std::unique_ptr<uci_part2_correspondence_repository> part2_repo;
   /// Error indication notifier.

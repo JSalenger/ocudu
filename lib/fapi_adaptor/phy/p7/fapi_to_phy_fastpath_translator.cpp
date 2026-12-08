@@ -63,6 +63,7 @@ fapi_to_phy_fastpath_translator::fapi_to_phy_fastpath_translator(
                        config.nof_slots_request_headroom,
                        logger),
   pm_repo(std::move(dependencies.pm_repo)),
+  dbt(std::move(dependencies.dbt)),
   part2_repo(std::move(dependencies.part2_repo)),
   error_notifier(&dummy_error_notifier),
   scs_common(config.scs_common),
@@ -72,6 +73,7 @@ fapi_to_phy_fastpath_translator::fapi_to_phy_fastpath_translator(
   ntn_k_mac_slots(config.ntn_k_mac_slots)
 {
   ocudu_assert(pm_repo, "Invalid precoding codebook repository");
+  ocudu_assert(dbt, "Invalid digital beam table");
   ocudu_assert(part2_repo, "Invalid UCI Part2 repository");
   ocudu_assert(!prach_ports.empty(), "The PRACH ports must not be empty.");
 }

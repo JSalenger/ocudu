@@ -2,7 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+#include "ocudu/fapi_adaptor/digital_beam_table.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_generator.h"
+#include "ocudu/ran/beamforming/beam_identifier_helpers.h"
+#include "ocudu/ran/beamforming/beam_weights_codebook.h"
+#include "ocudu/ran/beamforming/beam_weights_codebook_generator.h"
 #include "ocudu/ran/csi_report/csi_report_formatters.h"
 #include "ocudu/ran/precoding/precoding_codebook_configuration.h"
 #include "ocudu/ran/precoding/precoding_codebook_type1_helpers.h"
@@ -227,6 +231,37 @@ INSTANTIATE_TEST_SUITE_P(BeamGridTopologies,
                          ::testing::Values(antenna_topology::single_panel_two_one,
                                            antenna_topology::single_panel_two_two,
                                            antenna_topology::single_panel_four_one),
+                         [](const ::testing::TestParamInfo<antenna_topology>& param_info) {
+                           return std::string(to_string(param_info.param));
+                         });
+
+class digital_beam_table_fixture : public ::testing::TestWithParam<antenna_topology>
+{};
+
+// The table holds the codebook weights of every beam, contiguous per beam.
+TEST_P(digital_beam_table_fixture, matches_beam_weights_codebook)
+{
+  antenna_topology            topology = GetParam();
+  const beam_weights_codebook codebook = generate_beam_weights_codebook(topology);
+  const digital_beam_table    dbt(codebook);
+
+  ASSERT_EQ(dbt.get_nof_beams(), codebook.get_nof_beams());
+  ASSERT_EQ(dbt.get_nof_antennas(), codebook.get_nof_antennas());
+  ASSERT_EQ(dbt.get_nof_antennas(), get_total_nof_ports(topology));
+  ASSERT_EQ(dbt.get_nof_beams(), get_total_nof_beams(topology));
+  for (unsigned i_beam = 0, nof_beams = dbt.get_nof_beams(); i_beam != nof_beams; ++i_beam) {
+    span<const cf_t> weights = dbt.get_weights(to_beam_id(i_beam));
+    ASSERT_EQ(weights.size(), dbt.get_nof_antennas());
+    for (unsigned i_antenna = 0, nof_antennas = dbt.get_nof_antennas(); i_antenna != nof_antennas; ++i_antenna) {
+      ASSERT_EQ(weights[i_antenna], codebook.get_coefficient(to_beam_id(i_beam), i_antenna))
+          << fmt::format("beam={} antenna={}", i_beam, i_antenna);
+    }
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(AllTopologies,
+                         digital_beam_table_fixture,
+                         ::testing::ValuesIn(all_antenna_topologies),
                          [](const ::testing::TestParamInfo<antenna_topology>& param_info) {
                            return std::string(to_string(param_info.param));
                          });
