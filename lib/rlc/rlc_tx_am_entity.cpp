@@ -490,6 +490,13 @@ size_t rlc_tx_am_entity::build_continued_sdu_segment(span<uint8_t> rlc_pdu_buf, 
     si = rlc_si_field::last_segment;
   }
 
+  // Release SN under segmentation before the polling bit check so get_polling_bit() sees
+  // the post-transmission buffer state (empty when this is the last segment).
+  if (si == rlc_si_field::last_segment) {
+    sn_under_segmentation = INVALID_RLC_SN;
+    tx_bs.sdu_segment.num_bytes.store(0, std::memory_order_release);
+  }
+
   // Prepare header
   rlc_am_pdu_header hdr = {};
   hdr.dc                = rlc_dc_field::data;
@@ -512,6 +519,12 @@ size_t rlc_tx_am_entity::build_continued_sdu_segment(span<uint8_t> rlc_pdu_buf, 
   if (payload_len == 0 || payload_len != segment_payload_len) {
     logger.log_error(
         "Could not write PDU payload. {} payload_len={} grant_len={}", hdr, sdu_info.sdu.length(), grant_len);
+    // Undo the early segmentation release on pack failure
+    if (si == rlc_si_field::last_segment) {
+      sn_under_segmentation = st.tx_next;
+      tx_bs.sdu_segment.num_bytes.store(sdu_info.sdu.length() - sdu_info.next_so + head_max_size,
+                                        std::memory_order_release);
+    }
     return 0;
   }
 
@@ -523,10 +536,7 @@ size_t rlc_tx_am_entity::build_continued_sdu_segment(span<uint8_t> rlc_pdu_buf, 
 
   // Update TX Next (when segmentation has finished)
   if (si == rlc_si_field::last_segment) {
-    // Release SN of SDU under segmentation
-    sn_under_segmentation = INVALID_RLC_SN;
-    tx_bs.sdu_segment.num_bytes.store(0, std::memory_order_release);
-
+    // sn_under_segmentation and tx_bs.sdu_segment already cleared above
     auto latency = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() -
                                                                         sdu_info.time_of_arrival);
     metrics_low.metrics_add_sdu_latency_us(latency.count() / 1000);
