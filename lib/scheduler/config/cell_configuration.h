@@ -54,6 +54,8 @@ public:
   const unsigned csi_report_trigger_size;
   /// Initial BWP configuration for this cell.
   const sched_bwp_config& init_bwp;
+  /// Minimum time between 2 aperiodic SRS of a UE. Set only if the cell uses aperiodic SRS.
+  const std::optional<srs_periodicity> aperiodic_srs_prohibit_time;
   /// List of BWP config resources handled by this cell.
   slotted_id_vector<bwp_id_t, bwp_config_res_pool> bwp_res;
 

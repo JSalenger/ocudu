@@ -35,6 +35,9 @@ cell_configuration::cell_configuration(const scheduler_expert_config&           
   csi_report_trigger_size(
       params.init_bwp.csi.has_value() ? csi_helper::get_csi_report_trigger_size(*params.init_bwp.csi) : 0),
   init_bwp(init_bwp_),
+  aperiodic_srs_prohibit_time(params.init_bwp.srs_cfg.srs_type_enabled == srs_type::aperiodic
+                                  ? std::optional<srs_periodicity>(params.init_bwp.srs_cfg.srs_period_prohib_time)
+                                  : std::nullopt),
   // NTN parameters.
   ntn_cs_koffset(get_ntn_cs_koffset_slots(params.ntn_params, scs_common())),
   ntn_k_mac_slots(get_ntn_k_mac_slots(params.ntn_params, scs_common())),

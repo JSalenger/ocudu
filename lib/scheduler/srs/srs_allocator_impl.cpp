@@ -58,11 +58,10 @@ static grant_info get_srs_res_grid_grant(const bwp_configuration&        ul_bwp_
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-srs_allocator_impl::srs_allocator_impl(const cell_configuration&      cell_cfg_,
-                                       std::optional<srs_periodicity> prohibit_window) :
+srs_allocator_impl::srs_allocator_impl(const cell_configuration& cell_cfg_) :
   cell_cfg(cell_cfg_),
-  srs_prohibit_time(prohibit_window.has_value()
-                        ? std::optional<unsigned>(static_cast<unsigned>(prohibit_window.value()))
+  srs_prohibit_time(cell_cfg_.aperiodic_srs_prohibit_time.has_value()
+                        ? std::optional<unsigned>(static_cast<unsigned>(*cell_cfg_.aperiodic_srs_prohibit_time))
                         : std::nullopt),
   srs_allocation_ring(
       get_allocator_ring_size_gt_min(get_max_slot_ul_alloc_delay(cell_cfg_.ntn_ul_alloc_delay_slots()) + 1),
