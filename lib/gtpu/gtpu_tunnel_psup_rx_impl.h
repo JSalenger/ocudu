@@ -151,6 +151,7 @@ protected:
         deliver_all_sdus(pdu_session_info.qos_flow_id);
       }
       lower_dn.on_end_marker_received(pdu_session_info.qos_flow_id);
+      // TODO: notify parent manager to initiate removal of this tunnel.
       return;
     }
 

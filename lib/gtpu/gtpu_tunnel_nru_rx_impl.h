@@ -36,6 +36,14 @@ protected:
   // domain-specific PDU handler
   void handle_pdu(gtpu_dissected_pdu&& pdu, const sockaddr_storage& src_addr) final
   {
+    // Handle End-Marker if received.
+    if (pdu.hdr.message_type == GTPU_MSG_END_MARKER) {
+      logger.log_info("Received GTP-U end marker");
+      // TODO: notify lower_dn.on_end_marker_received();
+      // TODO: notify parent manager to initiate removal of this tunnel.
+      return;
+    }
+
     size_t pdu_len = pdu.buf.length();
     // gtpu_teid_t      teid                  = pdu.hdr.teid;
     bool             have_nr_ran_container = false;
