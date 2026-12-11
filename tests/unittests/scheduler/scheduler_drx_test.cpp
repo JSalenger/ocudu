@@ -25,11 +25,17 @@ struct drx_test_params {
   unsigned k_mac_ms;
   /// Whether the UE stays in fallback mode, so that the fallback scheduler serves it.
   bool fallback;
+  /// Whether every UL HARQ process is in HARQ mode B.
+  bool ul_mode_b;
 };
 
 void PrintTo(const drx_test_params& value, ::std::ostream* os)
 {
-  *os << fmt::format("koffset={} k_mac={} fallback={}", value.koffset_ms, value.k_mac_ms, value.fallback);
+  *os << fmt::format("koffset={} k_mac={} fallback={} ul_mode_b={}",
+                     value.koffset_ms,
+                     value.k_mac_ms,
+                     value.fallback,
+                     value.ul_mode_b);
 }
 
 /// drx-LongCycle, drx-onDurationTimer and drx-RetransmissionTimerDL/UL. drx-InactivityTimer is 0, so that only the
@@ -53,6 +59,7 @@ protected:
       if (GetParam().k_mac_ms != 0) {
         cell_req.ran.ntn_params->ntn_cfg.k_mac = std::chrono::milliseconds{GetParam().k_mac_ms};
       }
+      cell_req.ran.ntn_params->ul_harq_mode_b = GetParam().ul_mode_b;
     }
     add_cell(cell_req);
 
@@ -67,6 +74,19 @@ protected:
                                     retx_slots,
                                     retx_slots};
     add_ue(ue_cfg, /*wait_notification=*/true);
+
+    if (GetParam().ul_mode_b) {
+      // The HARQ modes apply from a reconfiguration of the UE, as in the DU.
+      (*ue_cfg.cfg.cells)[0].ded->rrm.pusch.harq_mode.reset();
+      sched_ue_reconfiguration_message reconf;
+      reconf.ue_index = ue_idx;
+      reconf.crnti    = ue_rnti;
+      reconf.cfg      = ue_cfg.cfg;
+      sched->handle_ue_reconfiguration_request(reconf);
+      run_slot();
+      sched->handle_ue_config_applied(ue_idx);
+      run_slot();
+    }
   }
 
   lcid_t data_lcid() const { return GetParam().fallback ? LCID_SRB1 : drb_lcid; }
@@ -141,10 +161,12 @@ protected:
       if (ul_win[h].retx_pending) {
         ++nof_ul_retxs;
       }
-      // "  2> if the PDCCH indicates a UL transmission: 3> stop the drx-RetransmissionTimerUL [...]". It starts after
-      // the PUSCH; drx-HARQ-RTT-TimerUL is 0 and the PUSCH slot holds the UE-gNB RTT.
-      ul_win[h]       = {};
-      ul_win[h].start = sl + td_list[td_idx].k2 + ul_delay() + 1;
+      // "  2> if the PDCCH indicates a UL transmission: 3> stop the drx-RetransmissionTimerUL [...]". A mode A process
+      // starts it after the PUSCH; drx-HARQ-RTT-TimerUL is 0 and the PUSCH slot holds the UE-gNB RTT.
+      ul_win[h] = {};
+      if (not GetParam().ul_mode_b) {
+        ul_win[h].start = sl + td_list[td_idx].k2 + ul_delay() + 1;
+      }
     }
 
     // HARQ-ACK on PUCCH or PUSCH: the first report of a process is a NACK when nack_first_tx is set.
@@ -194,7 +216,7 @@ protected:
       const unsigned h  = pusch.pusch_cfg.harq_id;
       const bool     ko = nack_first_tx and pusch.pusch_cfg.new_data;
       if (ko) {
-        ul_win[h].retx_pending = true;
+        ul_win[h].retx_pending = not GetParam().ul_mode_b;
       }
       ul_crc_pdu_indication crc = test_helper::create_crc_pdu_indication(pusch);
       crc.tb_crc_success        = not ko;
@@ -245,7 +267,9 @@ TEST_P(scheduler_drx_test, ul_retx_is_sent_inside_the_retx_window_and_no_pdcch_o
     }
     step();
   }
-  ASSERT_GE(nof_ul_retxs, 5U) << "Too few UL retransmissions to verify the retx windows";
+  if (not GetParam().ul_mode_b) {
+    ASSERT_GE(nof_ul_retxs, 5U) << "Too few UL retransmissions to verify the retx windows";
+  }
 }
 
 TEST_P(scheduler_drx_test, dl_data_waits_for_active_time_between_a_ul_grant_and_its_pusch)
@@ -273,11 +297,14 @@ TEST_P(scheduler_drx_test, dl_data_waits_for_active_time_between_a_ul_grant_and_
   ASSERT_GE(nof_ul_dci, 5U);
 }
 
-// A terrestrial cell, a LEO Koffset, and a Koffset with k_mac, served by the main and by the fallback scheduler.
+// A terrestrial cell, a LEO Koffset, and a Koffset with k_mac, served by the main and by the fallback scheduler, and
+// every UL HARQ process in mode B.
 INSTANTIATE_TEST_SUITE_P(scheduler_drx_test,
                          scheduler_drx_test,
-                         ::testing::Values(drx_test_params{0, 0, false},
-                                           drx_test_params{16, 0, false},
-                                           drx_test_params{16, 19, false},
-                                           drx_test_params{0, 0, true},
-                                           drx_test_params{16, 19, true}));
+                         ::testing::Values(drx_test_params{0, 0, false, false},
+                                           drx_test_params{16, 0, false, false},
+                                           drx_test_params{16, 19, false, false},
+                                           drx_test_params{0, 0, true, false},
+                                           drx_test_params{16, 19, true, false},
+                                           drx_test_params{16, 0, false, true},
+                                           drx_test_params{16, 19, false, true}));

@@ -1485,7 +1485,11 @@ void ue_fallback_scheduler::fill_ul_srb_grant(ue&                               
   }
 
   // Update DRX controller state.
-  u.drx_controller().on_new_ul_pdcch_alloc(pdcch_slot, h_ul->pusch_slot(), u.get_pcell().drx_retx_timers, h_ul->id());
+  u.drx_controller().on_new_ul_pdcch_alloc(pdcch_slot,
+                                           h_ul->pusch_slot(),
+                                           u.get_pcell().drx_retx_timers,
+                                           h_ul->id(),
+                                           harq_utils::to_ul_harq_mode(h_ul->mode()));
 
   // The retxs of a first-PUSCH grant of a RACH-less handover use RV 0: the UE may transmit the PUSCH for the first time
   // in one, and only RV 0 carries all the systematic bits.

@@ -81,8 +81,11 @@ public:
   void on_new_dl_pdcch_alloc(slot_point pdcch_slot);
 
   /// Update DRX active time based on new UL PDCCH allocations.
-  void
-  on_new_ul_pdcch_alloc(slot_point pdcch_slot, slot_point pusch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id);
+  void on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
+                             slot_point          pusch_slot,
+                             ue_drx_retx_timers& cell_timers,
+                             harq_id_t           h_id,
+                             ul_harq_mode        mode);
 
   /// Update DRX active time based on a PUCCH HARQ NACK.
   void on_dl_harq_nack(slot_point uci_slot);

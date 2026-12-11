@@ -254,7 +254,7 @@ TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_sent_then_on_duration_extended
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
 
     bool enabled = drx.is_pdcch_enabled();
@@ -267,6 +267,29 @@ TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_sent_then_on_duration_extended
       ASSERT_FALSE(enabled) << fmt::format(
           "Failed inactive window detection at slot_mod={}, window=[{},{})", i, offset_slot, active_end);
     }
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_sent_for_harq_mode_b_then_retx_timer_ul_does_not_start)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  static constexpr unsigned k2 = 4;
+  // The PUSCH ends close enough to the end of drx-onDurationTimer for a retransmission timer to outlive it.
+  const unsigned pusch_idx  = offset_slot + on_dur_slots - 1;
+  const unsigned pdcch_idx  = pusch_idx - k2;
+  const unsigned active_end = offset_slot + on_dur_slots;
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0), ul_harq_mode::mode_b);
+    }
+
+    const bool enabled = drx.is_pdcch_enabled();
+    ASSERT_EQ(enabled, i >= offset_slot and i < active_end)
+        << fmt::format("Failed window detection at slot_mod={}, window=[{},{})", i, offset_slot, active_end);
   }
 }
 
@@ -287,7 +310,7 @@ TEST_F(ue_drx_controller_retx_ul_test, when_pusch_is_far_from_pdcch_then_ue_is_i
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
 
     ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or retx_win.contains(i))
@@ -313,10 +336,10 @@ TEST_F(ue_drx_controller_retx_ul_test, when_harq_process_is_granted_again_then_i
     tick();
 
     if (i == first_pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + first_ul_delay, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + first_ul_delay, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
     if (i == second_pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + second_ul_delay, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + second_ul_delay, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
 
     ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or retx_win.contains(i))
@@ -343,10 +366,10 @@ TEST_F(ue_drx_controller_retx_ul_test, when_another_cell_grants_the_same_harq_id
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
     if (i == pdcch_idx + 1) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, scell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, scell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
 
     ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or pcell_win.contains(i) or scell_win.contains(i))
@@ -376,7 +399,7 @@ TEST_F(ue_drx_controller_retx_ul_test, when_cell_is_removed_then_its_retx_timer_
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, scell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, scell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
     if (i == rem_idx) {
       scells.clear();
@@ -403,7 +426,7 @@ TEST_F(ue_drx_controller_retx_ul_test, when_retx_timer_ul_crosses_the_slot_point
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
 
     ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or win.contains(i))
@@ -427,7 +450,7 @@ TEST_F(ue_drx_controller_retx_ul_test, when_drx_is_reconfigured_then_running_ret
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
     if (i == reconf_idx) {
       drx.reconfigure(drx_config{msec{80}, msec{20}, msec{20}, msec{0}, 0, 10});
@@ -458,13 +481,13 @@ TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_stops_the_only_running_retx_ti
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
     }
     if (i == retx_idx) {
       ASSERT_FALSE(on_dur.contains(i));
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0), ul_harq_mode::mode_a);
       ASSERT_TRUE(drx.is_pdcch_enabled());
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + h1_k2, cell_timers, to_harq_id(1));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + h1_k2, cell_timers, to_harq_id(1), ul_harq_mode::mode_a);
     }
 
     const bool in_first_win = i >= pdcch_idx + k2 + 1 and i <= retx_idx;

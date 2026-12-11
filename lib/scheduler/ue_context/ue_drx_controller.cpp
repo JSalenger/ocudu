@@ -186,7 +186,8 @@ void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot)
 void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
                                               slot_point          pusch_slot,
                                               ue_drx_retx_timers& cell_timers,
-                                              harq_id_t           h_id)
+                                              harq_id_t           h_id,
+                                              ul_harq_mode        mode)
 {
   if (not drx_cfg.has_value()) {
     return;
@@ -206,8 +207,8 @@ void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
   cell_timers.ul.stop(h_id);
 
   // [Implementation defined] drx-HARQ-RTT-TimerUL is always 0. In NTN, the UE adds the UE-gNB RTT, which the PUSCH
-  // slot on the gNB DL clock already includes (TS 38.321, Section 5.7).
-  if (drx_cfg->retx_timer_ul != 0) {
+  // slot on the gNB DL clock already includes (TS 38.321, Section 5.7). A HARQ mode B process starts no timer.
+  if (drx_cfg->retx_timer_ul != 0 and mode == ul_harq_mode::mode_a) {
     // "1> if a drx-HARQ-RTT-TimerUL expires:
     // "  2> start the drx-RetransmissionTimerUL for the corresponding HARQ process in the first symbol after the
     //       expiry of drx-HARQ-RTT-TimerUL.

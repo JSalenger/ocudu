@@ -70,6 +70,12 @@ inline dl_harq_feedback to_dl_harq_feedback(harq_mode_t mode)
   return mode == harq_mode_t::normal ? dl_harq_feedback::enabled : dl_harq_feedback::disabled;
 }
 
+/// Returns the UL HARQ mode of a process in the given mode.
+inline ul_harq_mode to_ul_harq_mode(harq_mode_t mode)
+{
+  return mode == harq_mode_t::normal ? ul_harq_mode::mode_a : ul_harq_mode::mode_b;
+}
+
 /// \brief Returns the mode a process has to operate in to carry the given DL HARQ feedback.
 ///
 /// An unset feedback leaves the transport block unrestricted, which the feedback disabled mode serves.
