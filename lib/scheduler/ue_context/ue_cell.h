@@ -101,6 +101,9 @@ public:
 
   unique_ue_harq_entity harqs;
 
+  /// DRX retransmission timers of the HARQ processes of this cell.
+  ue_drx_retx_timers drx_retx_timers;
+
   rnti_t rnti() const { return crnti_; }
 
   bwp_id_t                active_bwp_id() const { return to_bwp_id(0); }

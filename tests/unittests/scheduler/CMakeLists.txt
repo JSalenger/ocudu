@@ -37,6 +37,7 @@ add_test(pdcch_resource_allocator_test pdcch_resource_allocator_test)
 
 add_executable(scheduler_test
         scheduler_retx_test.cpp
+        scheduler_drx_test.cpp
         scheduler_ue_removal_test.cpp
         scheduler_tdd_test.cpp
         scheduler_pdsch_repetition_test.cpp

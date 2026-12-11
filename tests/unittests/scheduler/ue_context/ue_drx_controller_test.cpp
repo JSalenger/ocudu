@@ -27,7 +27,12 @@ protected:
 
   void tick()
   {
-    drx.slot_indication(next_slot);
+    // As the UE does, every serving cell ticks its timers before the DRX controller.
+    bool retx_timer_running = drx.expire_retx_timers(next_slot, cell_timers);
+    for (ue_drx_retx_timers* scell : scells) {
+      retx_timer_running |= drx.expire_retx_timers(next_slot, *scell);
+    }
+    drx.slot_indication(next_slot, retx_timer_running);
     cur_slot = next_slot;
     ++next_slot;
   }
@@ -41,6 +46,9 @@ protected:
   slot_point                      ul_ccch_slot{to_numerology_value(scs), 0};
   ocudulog::basic_logger&         logger = ocudulog::fetch_basic_logger("SCHED");
   ue_drx_controller               drx{scs, conres_timer, drx_cfg, ue_lc_chs.view(), ul_ccch_slot, logger};
+  ue_drx_retx_timers              cell_timers;
+  // Timers of the SCells of the UE.
+  std::vector<ue_drx_retx_timers*> scells;
 
   const unsigned period_slots = drx_cfg.has_value() ? drx_cfg->long_cycle.count() * get_nof_slots_per_subframe(scs) : 0;
   const unsigned offset_slot =
@@ -239,13 +247,14 @@ TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_sent_then_on_duration_extended
                                                              offset_slot + on_dur_slots - 1);
   const unsigned pdcch_idx = pusch_idx - k2;
   ASSERT_TRUE(pdcch_idx > offset_slot);
-  const unsigned active_end = pusch_idx + drx_cfg->retx_timer_ul;
+  // drx-RetransmissionTimerUL covers the PDCCHs of the retx_timer_ul slots after the PUSCH.
+  const unsigned active_end = pusch_idx + 1 + drx_cfg->retx_timer_ul;
 
   for (unsigned i = 0; i != period_slots; ++i) {
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2);
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
     }
 
     bool enabled = drx.is_pdcch_enabled();
@@ -258,6 +267,210 @@ TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_sent_then_on_duration_extended
       ASSERT_FALSE(enabled) << fmt::format(
           "Failed inactive window detection at slot_mod={}, window=[{},{})", i, offset_slot, active_end);
     }
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_pusch_is_far_from_pdcch_then_ue_is_inactive_until_retx_timer_ul_starts)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // An NTN Koffset and k_mac push the PUSCH past the end of drx-onDurationTimer.
+  static constexpr unsigned ul_delay  = 60;
+  const unsigned            pdcch_idx = offset_slot + 5;
+  const unsigned            pusch_idx = pdcch_idx + ul_delay;
+  const interval<unsigned>  on_dur{offset_slot, offset_slot + on_dur_slots};
+  const interval<unsigned>  retx_win{pusch_idx + 1, pusch_idx + 1 + drx_cfg->retx_timer_ul};
+  ASSERT_GT(retx_win.start(), on_dur.stop());
+  ASSERT_LT(retx_win.stop(), period_slots);
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, cell_timers, to_harq_id(0));
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or retx_win.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}, retx_win={}", i, on_dur, retx_win);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_harq_process_is_granted_again_then_its_retx_timer_ul_restarts)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  static constexpr unsigned first_ul_delay   = 60;
+  static constexpr unsigned second_ul_delay  = 30;
+  const unsigned            first_pdcch_idx  = offset_slot + 5;
+  const unsigned            second_pdcch_idx = first_pdcch_idx + 5;
+  const interval<unsigned>  on_dur{offset_slot, offset_slot + on_dur_slots};
+  // The second grant stops the timer of the first one, as per TS 38.321, Section 5.7.
+  const unsigned           second_pusch_idx = second_pdcch_idx + second_ul_delay;
+  const interval<unsigned> retx_win{second_pusch_idx + 1, second_pusch_idx + 1 + drx_cfg->retx_timer_ul};
+  ASSERT_GT(first_pdcch_idx + first_ul_delay + 1, retx_win.stop());
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == first_pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + first_ul_delay, cell_timers, to_harq_id(0));
+    }
+    if (i == second_pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + second_ul_delay, cell_timers, to_harq_id(0));
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or retx_win.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}, retx_win={}", i, on_dur, retx_win);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_another_cell_grants_the_same_harq_id_then_the_retx_timer_ul_keeps_running)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // A HARQ process ID is only unique within a serving cell.
+  ue_drx_retx_timers scell_timers;
+  scells.push_back(&scell_timers);
+
+  static constexpr unsigned ul_delay  = 60;
+  const unsigned            pdcch_idx = offset_slot + 5;
+  const interval<unsigned>  on_dur{offset_slot, offset_slot + on_dur_slots};
+  const interval<unsigned>  pcell_win{pdcch_idx + ul_delay + 1, pdcch_idx + ul_delay + 1 + drx_cfg->retx_timer_ul};
+  const interval<unsigned>  scell_win{pdcch_idx + 1 + ul_delay + 1,
+                                     pdcch_idx + 1 + ul_delay + 1 + drx_cfg->retx_timer_ul};
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, cell_timers, to_harq_id(0));
+    }
+    if (i == pdcch_idx + 1) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, scell_timers, to_harq_id(0));
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or pcell_win.contains(i) or scell_win.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}, pcell_win={}, scell_win={}",
+                       i,
+                       on_dur,
+                       pcell_win,
+                       scell_win);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_cell_is_removed_then_its_retx_timer_ul_no_longer_counts)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  ue_drx_retx_timers scell_timers;
+  scells.push_back(&scell_timers);
+
+  // The SCell's window would outlive drx-onDurationTimer, but the SCell is removed before it starts.
+  static constexpr unsigned ul_delay  = 60;
+  const unsigned            pdcch_idx = offset_slot + 5;
+  const unsigned            rem_idx   = pdcch_idx + 1;
+  const interval<unsigned>  on_dur{offset_slot, offset_slot + on_dur_slots};
+  ASSERT_GT(pdcch_idx + ul_delay + 1 + drx_cfg->retx_timer_ul, on_dur.stop());
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + ul_delay, scell_timers, to_harq_id(0));
+    }
+    if (i == rem_idx) {
+      scells.clear();
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}", i, on_dur);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_retx_timer_ul_crosses_the_slot_point_wrap_then_its_window_is_respected)
+{
+  // drx-onDurationTimer ends 10 slots before the slot counter wraps, and the window of a PDCCH at its last slot
+  // crosses the wrap.
+  drx.reconfigure(drx_config{msec{80}, msec{70}, msec{5}, msec{0}, 0, 20});
+  next_slot = slot_point{to_numerology_value(scs), 0} - 12;
+
+  static constexpr unsigned k2        = 4;
+  static constexpr unsigned pdcch_idx = 1;
+  const interval<unsigned>  on_dur{0, pdcch_idx + 1};
+  const interval<unsigned>  win{pdcch_idx + k2 + 1, pdcch_idx + k2 + 1 + 20};
+
+  for (unsigned i = 0; i != win.stop() + 10; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or win.contains(i))
+        << fmt::format("Failed window detection at i={} slot={}, on_dur={}, win={}", i, cur_slot, on_dur, win);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_drx_is_reconfigured_then_running_retx_timer_ul_keeps_its_length)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // The window outlives drx-onDurationTimer, and new DRX parameters shorten drx-RetransmissionTimerUL while it runs.
+  static constexpr unsigned k2         = 4;
+  const unsigned            pdcch_idx  = offset_slot + on_dur_slots - k2 - 2;
+  const unsigned            reconf_idx = pdcch_idx + k2 + 2;
+  const interval<unsigned>  on_dur{offset_slot, offset_slot + on_dur_slots};
+  const interval<unsigned>  win{pdcch_idx + k2 + 1, pdcch_idx + k2 + 1 + drx_cfg->retx_timer_ul};
+  ASSERT_GT(win.stop(), on_dur.stop());
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+    }
+    if (i == reconf_idx) {
+      drx.reconfigure(drx_config{msec{80}, msec{20}, msec{20}, msec{0}, 0, 10});
+    }
+
+    // "apply the new value for timers when the timer is (re)started"
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or win.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}, win={}", i, on_dur, win);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_ul_test, when_pdcch_stops_the_only_running_retx_timer_ul_then_the_slot_stays_active)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // After drx-onDurationTimer, only HARQ 0's window keeps the UE in Active Time. Its retransmission grant stops it,
+  // but the UE monitors the whole slot, so a second grant in that slot is still received.
+  static constexpr unsigned k2        = 4;
+  const unsigned            pdcch_idx = offset_slot + on_dur_slots - k2 - 1;
+  const unsigned            retx_idx  = offset_slot + on_dur_slots + 2;
+  const interval<unsigned>  on_dur{offset_slot, offset_slot + on_dur_slots};
+  const interval<unsigned>  h0_win{retx_idx + k2 + 1, retx_idx + k2 + 1 + drx_cfg->retx_timer_ul};
+  // HARQ 1's PUSCH is later, so its window outlasts HARQ 0's.
+  static constexpr unsigned h1_k2 = k2 + 3;
+  const interval<unsigned>  h1_win{retx_idx + h1_k2 + 1, retx_idx + h1_k2 + 1 + drx_cfg->retx_timer_ul};
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+    }
+    if (i == retx_idx) {
+      ASSERT_FALSE(on_dur.contains(i));
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + k2, cell_timers, to_harq_id(0));
+      ASSERT_TRUE(drx.is_pdcch_enabled());
+      drx.on_new_ul_pdcch_alloc(cur_slot, cur_slot + h1_k2, cell_timers, to_harq_id(1));
+    }
+
+    const bool in_first_win = i >= pdcch_idx + k2 + 1 and i <= retx_idx;
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or in_first_win or h0_win.contains(i) or h1_win.contains(i))
+        << fmt::format(
+               "Failed window detection at slot_mod={}, on_dur={}, h0_win={}, h1_win={}", i, on_dur, h0_win, h1_win);
   }
 }
 

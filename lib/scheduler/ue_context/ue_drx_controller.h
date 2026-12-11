@@ -8,13 +8,48 @@
 #include "logical_channel_system.h"
 #include "ocudu/ocudulog/logger.h"
 #include "ocudu/ran/drx_config.h"
+#include "ocudu/ran/harq_id.h"
 #include "ocudu/ran/slot_point.h"
+#include <array>
 #include <optional>
 
 namespace ocudu {
 
 class cell_configuration;
 class ue_cell_configuration;
+
+/// drx-RetransmissionTimerUL of the HARQ processes of one UE serving cell.
+class drx_retx_timer_list
+{
+public:
+  /// \brief Starts the timer of a HARQ process at the given slot, for \c duration slots.
+  ///
+  /// The timer keeps its length when DRX is reconfigured, as per TS 38.321, Section 5.11.
+  void start(harq_id_t h_id, slot_point start_slot, unsigned duration);
+  /// Stops the timer of a HARQ process.
+  void stop(harq_id_t h_id);
+  /// Stops every timer.
+  void reset();
+  /// Stops the timers that ended by the given slot.
+  void expire(slot_point sl);
+  /// Whether a timer runs at the given slot.
+  bool is_running(slot_point sl) const;
+
+private:
+  // First slot of the timer of each HARQ process. Invalid when the timer is not pending.
+  std::array<slot_point, MAX_NOF_HARQS> start_slots;
+  // Slot after the last slot of the timer of each HARQ process.
+  std::array<slot_point, MAX_NOF_HARQS> end_slots;
+  // Number of valid entries in start_slots.
+  unsigned nof_pending = 0;
+};
+
+/// \brief DRX retransmission timers of a UE serving cell.
+///
+/// A HARQ process ID is only unique within a serving cell, so each serving cell holds its own timers.
+struct ue_drx_retx_timers {
+  drx_retx_timer_list ul;
+};
 
 /// Class that determines UE DRX active time.
 class ue_drx_controller
@@ -30,8 +65,14 @@ public:
   /// Update UE DRX configuration.
   void reconfigure(const std::optional<drx_config>& new_drx_cfg);
 
-  /// Update DRX controller state.
-  void slot_indication(slot_point dl_slot);
+  /// \brief Stops the expired retransmission timers of a UE serving cell, and returns whether one runs at the given
+  /// slot. Without DRX, it stops every timer of the cell.
+  bool expire_retx_timers(slot_point sl, ue_drx_retx_timers& cell_timers) const;
+
+  /// \brief Update DRX controller state.
+  ///
+  /// \param retx_timer_running Whether a retransmission timer runs at \c dl_slot on any serving cell of the UE.
+  void slot_indication(slot_point dl_slot, bool retx_timer_running);
 
   /// Determines whether the PDCCH can be allocated for a given slot.
   bool is_pdcch_enabled() const;
@@ -40,7 +81,8 @@ public:
   void on_new_dl_pdcch_alloc(slot_point pdcch_slot);
 
   /// Update DRX active time based on new UL PDCCH allocations.
-  void on_new_ul_pdcch_alloc(slot_point pdcch_slot, slot_point pusch_slot);
+  void
+  on_new_ul_pdcch_alloc(slot_point pdcch_slot, slot_point pusch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id);
 
   /// Update DRX active time based on a PUCCH HARQ NACK.
   void on_dl_harq_nack(slot_point uci_slot);
@@ -69,6 +111,9 @@ private:
 
   // End slot for the active window. When invalid, the UE is not in active window.
   slot_point active_time_end;
+
+  // Whether a retransmission timer runs on a serving cell of the UE at the slot of the last slot_indication.
+  bool retx_timer_running = false;
 };
 
 } // namespace ocudu

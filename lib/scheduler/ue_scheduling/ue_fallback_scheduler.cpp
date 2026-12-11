@@ -1421,9 +1421,6 @@ ue_fallback_scheduler::schedule_ul_srb(ue&                                      
   // Update the number of PRBs used in the PUSCH allocation.
   u.get_pcell().get_pusch_power_controller().update_pusch_pw_ctrl_state(pusch_alloc.slot, ue_grant_crbs.length());
 
-  // Update DRX controller state.
-  u.drx_controller().on_new_ul_pdcch_alloc(pdcch_alloc.slot, pusch_alloc.slot);
-
   // Room was checked before the PDCCH was allocated and the PUCCH removed.
   ul_sched_info* msg = pusch_alloc.result_builder().ul().puschs().emplace_back();
   ocudu_assert(msg != nullptr, "rnti={}: No space available in scheduler PUSCH outputs", u.crnti);
@@ -1486,6 +1483,9 @@ void ue_fallback_scheduler::fill_ul_srb_grant(ue&                               
       last_rach_less_ho_grant_slots[u.ue_index] = pdcch_slot;
     }
   }
+
+  // Update DRX controller state.
+  u.drx_controller().on_new_ul_pdcch_alloc(pdcch_slot, h_ul->pusch_slot(), u.get_pcell().drx_retx_timers, h_ul->id());
 
   // The retxs of a first-PUSCH grant of a RACH-less handover use RV 0: the UE may transmit the PUSCH for the first time
   // in one, and only RV 0 carries all the systematic bits.

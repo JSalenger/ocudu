@@ -8,6 +8,52 @@
 
 using namespace ocudu;
 
+void drx_retx_timer_list::start(harq_id_t h_id, slot_point start_slot, unsigned duration)
+{
+  stop(h_id);
+  start_slots[h_id] = start_slot;
+  end_slots[h_id]   = start_slot + duration;
+  ++nof_pending;
+}
+
+void drx_retx_timer_list::stop(harq_id_t h_id)
+{
+  if (start_slots[h_id].valid()) {
+    start_slots[h_id] = {};
+    --nof_pending;
+  }
+}
+
+void drx_retx_timer_list::reset()
+{
+  if (nof_pending != 0) {
+    start_slots.fill({});
+    nof_pending = 0;
+  }
+}
+
+void drx_retx_timer_list::expire(slot_point sl)
+{
+  // Expired timers are stopped before slot_point wraparound could make them look current again.
+  for (unsigned i = 0, e = start_slots.size(); i != e and nof_pending != 0; ++i) {
+    if (start_slots[i].valid() and sl >= end_slots[i]) {
+      start_slots[i] = {};
+      --nof_pending;
+    }
+  }
+}
+
+bool drx_retx_timer_list::is_running(slot_point sl) const
+{
+  // Expired timers were already stopped, so a timer runs once its first slot is reached.
+  for (unsigned i = 0, e = start_slots.size(); i != e and nof_pending != 0; ++i) {
+    if (start_slots[i].valid() and sl >= start_slots[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 ue_drx_controller::ue_drx_controller(subcarrier_spacing                 scs_common_,
                                      std::chrono::milliseconds          conres_timer_,
                                      const std::optional<drx_config>&   drx_cfg_,
@@ -46,8 +92,21 @@ void ue_drx_controller::reconfigure(const std::optional<drx_config>& new_drx_cfg
   inactivity_dur       = drx_cfg.value().inactivity_timer.count() * nof_slots_per_sf;
 }
 
-void ue_drx_controller::slot_indication(slot_point dl_slot)
+bool ue_drx_controller::expire_retx_timers(slot_point sl, ue_drx_retx_timers& cell_timers) const
 {
+  if (not drx_cfg.has_value()) {
+    // Timers left from a released DRX config would look current once the slot counter wraps.
+    cell_timers.ul.reset();
+    return false;
+  }
+
+  cell_timers.ul.expire(sl);
+  return cell_timers.ul.is_running(sl);
+}
+
+void ue_drx_controller::slot_indication(slot_point dl_slot, bool retx_timer_running_)
+{
+  retx_timer_running = retx_timer_running_;
   if (not drx_cfg.has_value()) {
     return;
   }
@@ -93,7 +152,9 @@ bool ue_drx_controller::is_active_time() const
     return true;
   }
 
-  return false;
+  // Active Time includes a running drx-RetransmissionTimerUL on any serving cell of the DRX group, as per TS 38.321,
+  // Section 5.7.
+  return retx_timer_running;
 }
 void ue_drx_controller::update_inactivity_timer(slot_point pdcch_slot)
 {
@@ -122,7 +183,10 @@ void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot)
   update_inactivity_timer(pdcch_slot);
 }
 
-void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point pdcch_slot, slot_point pusch_slot)
+void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
+                                              slot_point          pusch_slot,
+                                              ue_drx_retx_timers& cell_timers,
+                                              harq_id_t           h_id)
 {
   if (not drx_cfg.has_value()) {
     return;
@@ -138,16 +202,17 @@ void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point pdcch_slot, slot_point 
   // "  2> if the PDCCH indicates a UL transmission:
   // "    3> start the drx-HARQ-RTT-TimerUL for the corresponding HARQ process in the first symbol after the end of
   //         the first transmission (within a bundle) of the corresponding PUSCH transmission;
-  // [Implementation defined] drx-HARQ-RTT-TimerUL is always 0.
+  // "    3> stop the drx-RetransmissionTimerUL for the corresponding HARQ process.
+  cell_timers.ul.stop(h_id);
+
+  // [Implementation defined] drx-HARQ-RTT-TimerUL is always 0. In NTN, the UE adds the UE-gNB RTT, which the PUSCH
+  // slot on the gNB DL clock already includes (TS 38.321, Section 5.7).
   if (drx_cfg->retx_timer_ul != 0) {
     // "1> if a drx-HARQ-RTT-TimerUL expires:
     // "  2> start the drx-RetransmissionTimerUL for the corresponding HARQ process in the first symbol after the
     //       expiry of drx-HARQ-RTT-TimerUL.
-    slot_point retx_timer_end_slot = pusch_slot + drx_cfg->retx_timer_ul;
-
-    if (not active_time_end.valid() or active_time_end < retx_timer_end_slot) {
-      active_time_end = retx_timer_end_slot;
-    }
+    // The timer starts after the last PUSCH symbol, so it covers the PDCCHs of the retx_timer_ul slots that follow.
+    cell_timers.ul.start(h_id, pusch_slot + 1, drx_cfg->retx_timer_ul);
   }
 }
 
@@ -160,7 +225,8 @@ void ue_drx_controller::on_dl_harq_nack(slot_point uci_slot)
   // "  2> if the PDCCH indicates a DL transmission:
   // "    3> start the drx-HARQ-RTT-TimerDL for the corresponding HARQ process in the first symbol after the end of the
   // "       corresponding transmission carrying the DL HARQ feedback;
-  // [Implementation defined] drx-HARQ-TimerDL is always 0.
+  // [Implementation defined] drx-HARQ-RTT-TimerDL is always 0. In NTN, the UE adds the UE-gNB RTT, which the UCI
+  // slot on the gNB DL clock already includes (TS 38.321, Section 5.7).
   if (drx_cfg->retx_timer_dl != 0) {
     // "1> if a drx-HARQ-RTT-TimerDL expires:
     // "  2> if the data of the corresponding HARQ process was not successfully decoded:
@@ -185,6 +251,8 @@ void ue_drx_controller::on_con_res_start()
 
   const unsigned conres_slots = conres_timer.count() * get_nof_slots_per_subframe(scs_common);
 
+  // In NTN, the UE starts the timer after the Msg3 plus the UE-gNB RTT, which is the Msg3 slot on the gNB DL clock
+  // (TS 38.321, Section 5.1.5).
   slot_point new_time_end = ul_ccch_slot_rx.value() + conres_slots;
 
   if (not active_time_end.valid() or active_time_end < new_time_end) {

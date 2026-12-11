@@ -1385,7 +1385,7 @@ ue_cell_grid_allocator::set_pusch_params(ul_grant_info& grant, const vrb_interva
   u.logical_channels().handle_ul_grant(grant.h_ul.get_grant_params().tbs);
 
   // Update DRX state given the new allocation.
-  u.drx_controller().on_new_ul_pdcch_alloc(pdcch_alloc.slot, pusch_alloc.slot);
+  u.drx_controller().on_new_ul_pdcch_alloc(pdcch_alloc.slot, pusch_alloc.slot, ue_cc.drx_retx_timers, grant.h_ul.id());
 
   // Update the number of PRBs used in the PUSCH allocation.
   ue_cc.get_pusch_power_controller().update_pusch_pw_ctrl_state(pusch_alloc.slot, vrbs.length());
