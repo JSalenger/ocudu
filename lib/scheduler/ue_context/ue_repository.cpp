@@ -242,9 +242,16 @@ void ue_repository::reconfigure_ue(const ue_configuration& new_cfg, sched_ue_con
   // Configure Logical Channels.
   lc_mng.configure(new_cfg.logical_channels());
 
-  // DRX config.
-  if (new_cfg.drx_cfg().has_value()) {
+  // DRX config. Only an RRC procedure changes the UE DRX, and it carries the full DRX config, so an absent one releases
+  // DRX, which also stops the retransmission timers of the serving cells.
+  if (cause != sched_ue_config_request::causes::not_rrc_proc) {
     u.drx_controller().reconfigure(new_cfg.drx_cfg());
+    if (not new_cfg.drx_cfg().has_value()) {
+      for (ue_cell* ue_cc : ue_cell_lookups[new_cfg.ue_index].ue_cells) {
+        ue_cc->drx_retx_timers.dl.reset();
+        ue_cc->drx_retx_timers.ul.reset();
+      }
+    }
   }
 
   // The UE re-acquires its uplink timing through the random access that precedes a reestablishment, so a T_TA reported

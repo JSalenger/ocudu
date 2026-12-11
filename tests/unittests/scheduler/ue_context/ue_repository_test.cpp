@@ -396,6 +396,107 @@ TEST_F(cfra_ue_repository_test, reestablishment_returns_the_ue_to_the_cell_speci
   ASSERT_FALSE(ue_db[ue_idx].koffset_tracker().has_pending_ce());
 }
 
+TEST_F(cfra_ue_repository_test, when_reconfiguration_removes_drx_then_pdcch_is_always_enabled)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  const du_ue_index_t               ue_idx = add_ue(false, false);
+  sched_ue_creation_request_message ue_req = sched_config_helper::create_default_sched_ue_creation_request(
+      cell_cfg.params, std::array<lcid_t, 3>{lcid_t::LCID_SRB1, lcid_t::LCID_SRB2, lcid_t::LCID_MIN_DRB});
+  auto reconfigure = [&](const std::optional<drx_config>& drx) {
+    ue_req.cfg.drx_cfg        = drx;
+    ue_config_update_event ev = cfg_mng.update_ue(sched_ue_reconfiguration_message{ue_idx, ue_req.crnti, ue_req.cfg});
+    ASSERT_TRUE(ev.valid());
+    ue_db.reconfigure_ue(ev.next_config(), ue_req.cfg.cause);
+    ev.notify_completion();
+  };
+
+  // Before any slot indication, no DRX timer runs, so a UE with DRX is not in Active Time.
+  reconfigure(drx_config{std::chrono::milliseconds{80},
+                         std::chrono::milliseconds{0},
+                         std::chrono::milliseconds{10},
+                         std::chrono::milliseconds{0},
+                         8,
+                         8});
+  ASSERT_FALSE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+
+  // A reconfiguration without DRX config releases DRX.
+  reconfigure(std::nullopt);
+  ASSERT_TRUE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+}
+
+TEST_F(cfra_ue_repository_test, when_drx_is_released_then_retx_timers_do_not_survive_a_reenable_in_the_same_slot)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  const du_ue_index_t               ue_idx = add_ue(false, false);
+  sched_ue_creation_request_message ue_req = sched_config_helper::create_default_sched_ue_creation_request(
+      cell_cfg.params, std::array<lcid_t, 3>{lcid_t::LCID_SRB1, lcid_t::LCID_SRB2, lcid_t::LCID_MIN_DRB});
+  auto reconfigure = [&](const std::optional<drx_config>& drx) {
+    ue_req.cfg.drx_cfg        = drx;
+    ue_config_update_event ev = cfg_mng.update_ue(sched_ue_reconfiguration_message{ue_idx, ue_req.crnti, ue_req.cfg});
+    ASSERT_TRUE(ev.valid());
+    ue_db.reconfigure_ue(ev.next_config(), ue_req.cfg.cause);
+    ev.notify_completion();
+  };
+  const drx_config drx{std::chrono::milliseconds{80},
+                       std::chrono::milliseconds{0},
+                       std::chrono::milliseconds{10},
+                       std::chrono::milliseconds{0},
+                       8,
+                       8};
+
+  // A drx-RetransmissionTimerUL runs at a slot outside the on-duration.
+  const slot_point sl_tx{cell_cfg.scs_common(), 40 * get_nof_slots_per_subframe(cell_cfg.scs_common())};
+  reconfigure(drx);
+  ue_db[ue_idx].get_pcell().drx_retx_timers.ul.start(to_harq_id(0), sl_tx, 8);
+  ue_db[ue_idx].slot_indication(sl_tx);
+  ASSERT_TRUE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+
+  // Releasing DRX stops the timer, so DRX enabled again in the same slot starts without it.
+  reconfigure(std::nullopt);
+  reconfigure(drx);
+  ue_db[ue_idx].slot_indication(sl_tx);
+  ASSERT_FALSE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+}
+
+TEST_F(cfra_ue_repository_test, when_reconfiguration_is_not_from_rrc_then_drx_is_kept)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  const du_ue_index_t               ue_idx = add_ue(false, false);
+  sched_ue_creation_request_message ue_req = sched_config_helper::create_default_sched_ue_creation_request(
+      cell_cfg.params, std::array<lcid_t, 3>{lcid_t::LCID_SRB1, lcid_t::LCID_SRB2, lcid_t::LCID_MIN_DRB});
+  auto reconfigure = [&](const sched_ue_config_request& cfg) {
+    ue_config_update_event ev = cfg_mng.update_ue(sched_ue_reconfiguration_message{ue_idx, ue_req.crnti, cfg});
+    ASSERT_TRUE(ev.valid());
+    ue_db.reconfigure_ue(ev.next_config(), cfg.cause);
+    ev.notify_completion();
+  };
+
+  // A drx-RetransmissionTimerUL runs at a slot outside the on-duration.
+  ue_req.cfg.drx_cfg = drx_config{std::chrono::milliseconds{80},
+                                  std::chrono::milliseconds{0},
+                                  std::chrono::milliseconds{10},
+                                  std::chrono::milliseconds{0},
+                                  8,
+                                  8};
+  reconfigure(ue_req.cfg);
+  const slot_point sl_tx{cell_cfg.scs_common(), 40 * get_nof_slots_per_subframe(cell_cfg.scs_common())};
+  ue_db[ue_idx].get_pcell().drx_retx_timers.ul.start(to_harq_id(0), sl_tx, 8);
+
+  // A RIC control request carries no DRX config, and the UE keeps its DRX, as no RRC message reaches it.
+  sched_ue_config_request ric_cfg;
+  ric_cfg.cause = sched_ue_config_request::causes::not_rrc_proc;
+  ric_cfg.res_alloc_cfg.emplace();
+  reconfigure(ric_cfg);
+  ASSERT_FALSE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+  ue_db[ue_idx].slot_indication(sl_tx);
+  ASSERT_TRUE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+  ue_db[ue_idx].slot_indication(sl_tx + 8);
+  ASSERT_FALSE(ue_db[ue_idx].drx_controller().is_pdcch_enabled());
+}
+
 TEST_F(cfra_ue_repository_test, cfra_ue_starts_in_pending_cfra_state)
 {
   du_ue_index_t         ue_idx   = add_ue(true, true);

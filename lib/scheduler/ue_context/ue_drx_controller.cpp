@@ -76,8 +76,10 @@ void ue_drx_controller::reconfigure(const std::optional<drx_config>& new_drx_cfg
     return;
   }
   if (not new_drx_cfg.has_value()) {
-    // DRX is disabled.
+    // DRX is disabled. Clear the Active Time state, so that DRX enabled again starts from none. The UE repository
+    // stops the retransmission timers of the serving cells.
     drx_cfg.reset();
+    active_time_end = {};
     return;
   }
 
@@ -95,9 +97,6 @@ void ue_drx_controller::reconfigure(const std::optional<drx_config>& new_drx_cfg
 bool ue_drx_controller::expire_retx_timers(slot_point sl, ue_drx_retx_timers& cell_timers) const
 {
   if (not drx_cfg.has_value()) {
-    // Timers left from a released DRX config would look current once the slot counter wraps.
-    cell_timers.dl.reset();
-    cell_timers.ul.reset();
     return false;
   }
 

@@ -173,6 +173,33 @@ TEST_F(ue_drx_controller_test, when_conres_timer_is_running_then_drx_is_active)
   }
 }
 
+TEST_F(ue_drx_controller_test, when_drx_is_released_and_enabled_again_then_inactivity_timer_is_not_running)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // The PDCCH starts drx-InactivityTimer past drx-onDurationTimer. Releasing DRX drops it.
+  const unsigned           pdcch_idx   = offset_slot + on_dur_slots - 1;
+  const unsigned           release_idx = pdcch_idx + 1;
+  const interval<unsigned> on_dur{offset_slot, offset_slot + on_dur_slots};
+
+  for (unsigned i = 0; i != 2 * period_slots; ++i) {
+    tick();
+
+    if (i == pdcch_idx) {
+      drx.on_new_dl_pdcch_alloc(cur_slot, cell_timers, to_harq_id(0));
+    }
+    if (i == release_idx) {
+      const drx_config cfg = *drx_cfg;
+      drx.reconfigure(std::nullopt);
+      ASSERT_TRUE(drx.is_pdcch_enabled());
+      drx.reconfigure(cfg);
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i % period_slots))
+        << fmt::format("Failed window detection at i={}, on_dur={}", i, on_dur);
+  }
+}
+
 // Use
 class ue_drx_controller_slot_point_limit_test : public base_ue_drx_controller_test, public testing::Test
 {

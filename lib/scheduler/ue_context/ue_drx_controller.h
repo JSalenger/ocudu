@@ -66,8 +66,8 @@ public:
   /// Update UE DRX configuration.
   void reconfigure(const std::optional<drx_config>& new_drx_cfg);
 
-  /// \brief Stops the expired retransmission timers of a UE serving cell, and returns whether one runs at the given
-  /// slot. Without DRX, it stops every timer of the cell.
+  /// Stops the expired retransmission timers of a UE serving cell, and returns whether one runs at the given
+  /// slot. Without DRX, no timer runs.
   bool expire_retx_timers(slot_point sl, ue_drx_retx_timers& cell_timers) const;
 
   /// \brief Update DRX controller state.
