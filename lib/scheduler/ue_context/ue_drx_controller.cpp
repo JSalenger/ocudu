@@ -5,51 +5,77 @@
 
 #include "ue_drx_controller.h"
 #include "../ue_context/logical_channel_system.h"
+#include "ocudu/support/ocudu_assert.h"
 
 using namespace ocudu;
 
 void drx_retx_timer_list::start(harq_id_t h_id, slot_point start_slot, unsigned duration)
 {
-  stop(h_id);
-  start_slots[h_id] = start_slot;
-  end_slots[h_id]   = start_slot + duration;
-  ++nof_pending;
+  // A restart leaves the previous window of the process stopped.
+  pending.set(h_id);
+  ++generations[h_id];
+  if (count == MAX_NOF_HARQS) {
+    drop_stopped();
+    ocudu_assert(count < MAX_NOF_HARQS, "DRX retransmission timer queue holds more than one timer per HARQ process");
+  }
+
+  // Windows mostly arrive in start order, so the new one usually goes at the back.
+  unsigned pos = count;
+  while (pos != 0 and start_slot < at(pos - 1).start) {
+    at(pos) = at(pos - 1);
+    --pos;
+  }
+  at(pos) = window{start_slot, static_cast<uint16_t>(duration), static_cast<uint8_t>(h_id), generations[h_id]};
+  ++count;
 }
 
 void drx_retx_timer_list::stop(harq_id_t h_id)
 {
-  if (start_slots[h_id].valid()) {
-    start_slots[h_id] = {};
-    --nof_pending;
-  }
+  pending.reset(h_id);
 }
 
 void drx_retx_timer_list::reset()
 {
-  if (nof_pending != 0) {
-    start_slots.fill({});
-    nof_pending = 0;
-  }
+  pending.reset();
+  head  = 0;
+  count = 0;
 }
 
-void drx_retx_timer_list::expire(slot_point sl)
+void drx_retx_timer_list::pop_front()
 {
-  // Expired timers are stopped before slot_point wraparound could make them look current again.
-  for (unsigned i = 0, e = start_slots.size(); i != e and nof_pending != 0; ++i) {
-    if (start_slots[i].valid() and sl >= end_slots[i]) {
-      start_slots[i] = {};
-      --nof_pending;
-    }
-  }
+  head = (head + 1U) % MAX_NOF_HARQS;
+  --count;
 }
 
-bool drx_retx_timer_list::is_running(slot_point sl) const
+void drx_retx_timer_list::drop_stopped()
 {
-  // Expired timers were already stopped, so a timer runs once its first slot is reached.
-  for (unsigned i = 0, e = start_slots.size(); i != e and nof_pending != 0; ++i) {
-    if (start_slots[i].valid() and sl >= start_slots[i]) {
-      return true;
+  unsigned kept = 0;
+  for (unsigned i = 0; i != count; ++i) {
+    if (is_live(at(i))) {
+      at(kept++) = at(i);
     }
+  }
+  count = kept;
+}
+
+bool drx_retx_timer_list::update(slot_point sl)
+{
+  // Ended and stopped timers leave the front. An ended timer is dropped before slot_point wraparound could make it
+  // look current again.
+  while (count != 0) {
+    const window& front = at(0);
+    if (not is_live(front)) {
+      pop_front();
+      continue;
+    }
+    const int elapsed = sl - front.start;
+    if (elapsed >= static_cast<int>(front.duration)) {
+      pending.reset(front.h_id);
+      pop_front();
+      continue;
+    }
+    // The other windows start no earlier, so a timer runs only if the front one has started.
+    return elapsed >= 0;
   }
   return false;
 }
@@ -100,9 +126,10 @@ bool ue_drx_controller::expire_retx_timers(slot_point sl, ue_drx_retx_timers& ce
     return false;
   }
 
-  cell_timers.dl.expire(sl);
-  cell_timers.ul.expire(sl);
-  return cell_timers.dl.is_running(sl) or cell_timers.ul.is_running(sl);
+  // Both lists are updated, so neither keeps an expired timer.
+  const bool dl_running = cell_timers.dl.update(sl);
+  const bool ul_running = cell_timers.ul.update(sl);
+  return dl_running or ul_running;
 }
 
 void ue_drx_controller::slot_indication(slot_point dl_slot, bool retx_timer_running_)

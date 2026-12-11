@@ -15,3 +15,7 @@ add_test(scheduler_no_ues_benchmark scheduler_no_ues_benchmark)
 add_executable(scheduler_multi_ue_benchmark scheduler_multi_ue_benchmark.cpp)
 target_link_libraries(scheduler_multi_ue_benchmark ocudu_sched sched_test_doubles sched_rrm ocudulog sched_config)
 add_test(scheduler_multi_ue_benchmark scheduler_multi_ue_benchmark)
+
+add_executable(ue_drx_controller_benchmark ue_drx_controller_benchmark.cpp)
+target_link_libraries(ue_drx_controller_benchmark ocudu_sched ocudulog)
+add_test(ue_drx_controller_benchmark ue_drx_controller_benchmark -R 100)

@@ -695,3 +695,74 @@ TEST_F(ue_drx_controller_retx_dl_test, when_another_cell_grants_the_same_harq_id
         << fmt::format("Failed window detection at slot_mod={}, on_dur={}, pcell_win={}", i, on_dur, pcell_win);
   }
 }
+
+TEST(drx_retx_timer_list_test, full_queue_drops_the_stopped_timers_only)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  drx_retx_timer_list timers;
+  const slot_point    sl0{to_numerology_value(subcarrier_spacing::kHz30), 0};
+
+  // A front timer that has not started yet keeps every later window in the queue.
+  timers.start(to_harq_id(1), sl0 + 300, 1);
+  for (unsigned h = 2; h != MAX_NOF_HARQS; ++h) {
+    timers.start(to_harq_id(h), sl0 + 700, 10);
+  }
+
+  for (unsigned i = 0; i != 800; ++i) {
+    const bool expected = i == 300 or i == 579 or (i >= 700 and i < 710);
+    ASSERT_EQ(timers.update(sl0 + i), expected) << fmt::format("slot {}", i);
+    // Each restart of process 0 leaves a stopped window behind the front, so the queue fills and is compacted on
+    // every restart. There are more restarts than the 8-bit start count holds.
+    if (i < 280) {
+      timers.start(to_harq_id(0), sl0 + 300 + i, 1);
+    }
+  }
+}
+
+TEST(drx_retx_timer_list_test, update_matches_a_scan_of_every_timer)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  // Reference: every timer as a [start, end) window, scanned at each slot.
+  struct window {
+    bool       pending = false;
+    slot_point start;
+    slot_point end;
+  };
+  std::array<window, MAX_NOF_HARQS> ref;
+  drx_retx_timer_list               timers;
+
+  slot_point sl = test_helper::generate_random_slot_point(subcarrier_spacing::kHz30);
+  for (unsigned i = 0; i != 20000; ++i, ++sl) {
+    bool ref_running = false;
+    for (window& w : ref) {
+      w.pending   = w.pending and sl < w.end;
+      ref_running = ref_running or (w.pending and sl >= w.start);
+    }
+    ASSERT_EQ(timers.update(sl), ref_running) << fmt::format("slot {}", sl);
+
+    // Grants and NACKs of the slot. A NACK may start its timer at a slot that is already reached.
+    for (unsigned n = test_rng::uniform_int<unsigned>(0, 3); n != 0; --n) {
+      const harq_id_t h = to_harq_id(test_rng::uniform_int<unsigned>(0, MAX_NOF_HARQS - 1));
+      switch (test_rng::uniform_int<unsigned>(0, 9)) {
+        case 0:
+          timers.stop(h);
+          ref[h].pending = false;
+          break;
+        case 1:
+          if (test_rng::uniform_int<unsigned>(0, 49) == 0) {
+            timers.reset();
+            ref = {};
+          }
+          break;
+        default: {
+          const slot_point start    = sl - 3 + test_rng::uniform_int<unsigned>(0, 30);
+          const unsigned   duration = test_rng::uniform_int<unsigned>(1, 20);
+          timers.start(h, start, duration);
+          ref[h] = {true, start, start + duration};
+        }
+      }
+    }
+  }
+}

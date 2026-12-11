@@ -6,6 +6,7 @@
 #pragma once
 
 #include "logical_channel_system.h"
+#include "ocudu/adt/fixed_bitset.h"
 #include "ocudu/ocudulog/logger.h"
 #include "ocudu/ran/drx_config.h"
 #include "ocudu/ran/harq_id.h"
@@ -30,18 +31,36 @@ public:
   void stop(harq_id_t h_id);
   /// Stops every timer.
   void reset();
-  /// Stops the timers that ended by the given slot.
-  void expire(slot_point sl);
-  /// Whether a timer runs at the given slot.
-  bool is_running(slot_point sl) const;
+  /// \brief Stops the timers that ended by the given slot, and returns whether a timer runs at it.
+  ///
+  /// Called once per slot, with slots that do not go back.
+  bool update(slot_point sl);
 
 private:
-  // First slot of the timer of each HARQ process. Invalid when the timer is not pending.
-  std::array<slot_point, MAX_NOF_HARQS> start_slots;
-  // Slot after the last slot of the timer of each HARQ process.
-  std::array<slot_point, MAX_NOF_HARQS> end_slots;
-  // Number of valid entries in start_slots.
-  unsigned nof_pending = 0;
+  // Timer of one HARQ process, for duration slots from start.
+  struct window {
+    slot_point start;
+    uint16_t   duration;
+    uint8_t    h_id;
+    // Start count of the process when the window was added. A window whose count is stale is a stopped timer.
+    uint8_t generation;
+  };
+
+  bool    is_live(const window& w) const { return pending.test(w.h_id) and generations[w.h_id] == w.generation; }
+  window& at(unsigned i) { return queue[(head + i) % MAX_NOF_HARQS]; }
+  void    pop_front();
+  void    drop_stopped();
+
+  // Members read by every update() come first.
+  uint8_t head  = 0;
+  uint8_t count = 0;
+  // HARQ processes whose timer is pending: started, and not yet stopped or ended.
+  fixed_size_bitset<MAX_NOF_HARQS> pending;
+  // Number of starts of each HARQ process, modulo 256.
+  std::array<uint8_t, MAX_NOF_HARQS> generations = {};
+  // Windows in the order of their start. Stopped timers stay until they reach the front, or the queue is full. A
+  // HARQ process has at most one live window, so a full queue always holds stopped timers to drop.
+  std::array<window, MAX_NOF_HARQS> queue;
 };
 
 /// \brief DRX retransmission timers of a UE serving cell.
@@ -77,6 +96,9 @@ public:
 
   /// Determines whether the PDCCH can be allocated for a given slot.
   bool is_pdcch_enabled() const;
+
+  /// Whether the UE has a DRX configuration.
+  bool is_drx_configured() const { return drx_cfg.has_value(); }
 
   /// \brief Update DRX active time based on new DL PDCCH allocations.
   ///

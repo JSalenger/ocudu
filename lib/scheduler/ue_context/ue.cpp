@@ -36,8 +36,10 @@ void ue::slot_indication(slot_point sl_tx)
   // Active Time includes a running retransmission timer on any serving cell of the DRX group (TS 38.321, Section 5.7).
   // Each serving cell holds the timers of its HARQ processes, and every one of them is ticked.
   bool retx_timer_running = false;
-  for (ue_cell* ue_cc : cells.ue_cells) {
-    retx_timer_running |= drx.expire_retx_timers(sl_tx, ue_cc->drx_retx_timers);
+  if (drx.is_drx_configured()) {
+    for (ue_cell* ue_cc : cells.ue_cells) {
+      retx_timer_running |= drx.expire_retx_timers(sl_tx, ue_cc->drx_retx_timers);
+    }
   }
   drx.slot_indication(sl_tx, retx_timer_running);
   // Only an NTN cell signals a Differential Koffset, so elsewhere the tracker holds nothing to update.
