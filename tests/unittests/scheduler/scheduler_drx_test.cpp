@@ -146,6 +146,10 @@ protected:
       if (dl_win[h].retx_pending) {
         ++nof_dl_retxs;
       }
+      if (dl_dtx_pending[h]) {
+        ++nof_dl_dtx_retxs;
+        dl_dtx_pending[h] = false;
+      }
       dl_win[h] = {};
       dl_pending_ack.push_back(h);
     }
@@ -169,7 +173,8 @@ protected:
       }
     }
 
-    // HARQ-ACK on PUCCH or PUSCH: the first report of a process is a NACK when nack_first_tx is set.
+    // HARQ-ACK on PUCCH or PUSCH: the first report of a process is a NACK when nack_first_tx is set, or a DTX when
+    // dtx_first_tx is set.
     uci_indication uci_ind;
     uci_ind.cell_index  = to_du_cell_index(0);
     uci_ind.slot_rx     = sl;
@@ -180,8 +185,14 @@ protected:
       }
       const unsigned h    = dl_pending_ack.front();
       const bool     nack = nack_first_tx and not dl_nacked[h];
+      const bool     dtx  = dtx_first_tx and not dl_nacked[h];
       dl_pending_ack.erase(dl_pending_ack.begin());
-      dl_nacked[h] = nack;
+      dl_nacked[h] = nack or dtx;
+      if (dtx) {
+        // A UE that missed the PDCCH starts no drx-HARQ-RTT-TimerDL, so no window opens.
+        dl_dtx_pending[h] = true;
+        return mac_harq_ack_report_status::dtx;
+      }
       if (nack) {
         // "3> start the drx-HARQ-RTT-TimerDL [...]" with drx-HARQ-RTT-TimerDL 0: the window opens after the UCI.
         dl_win[h].start        = sl + 1;
@@ -234,6 +245,7 @@ protected:
   bool dl_idle() const
   {
     return dl_pending_ack.empty() and
+           std::none_of(dl_dtx_pending.begin(), dl_dtx_pending.end(), [](bool p) { return p; }) and
            std::none_of(dl_win.begin(), dl_win.end(), [](const retx_window& w) { return w.retx_pending; });
   }
 
@@ -242,6 +254,9 @@ protected:
   const lcid_t        drb_lcid = LCID_MIN_DRB;
 
   bool                                   nack_first_tx = true;
+  bool                                   dtx_first_tx  = false;
+  std::array<bool, MAX_NOF_HARQS>        dl_dtx_pending{};
+  unsigned                               nof_dl_dtx_retxs = 0;
   std::array<retx_window, MAX_NOF_HARQS> dl_win{};
   std::array<retx_window, MAX_NOF_HARQS> ul_win{};
   std::array<bool, MAX_NOF_HARQS>        dl_nacked{};
@@ -295,6 +310,38 @@ TEST_P(scheduler_drx_test, dl_data_waits_for_active_time_between_a_ul_grant_and_
     }
   }
   ASSERT_GE(nof_ul_dci, 5U);
+}
+
+TEST_P(scheduler_drx_test, dl_retx_is_sent_inside_the_retx_window_and_no_pdcch_outside_active_time)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  // A small DL buffer whenever the previous one completed: one PDSCH, its HARQ-ACK is a NACK, and the retransmission
+  // has to fit the window.
+  for (unsigned i = 0; i != 10 * cycle_slots and not ::testing::Test::HasFatalFailure(); ++i) {
+    if (dl_idle()) {
+      push_dl_buffer_state(dl_buffer_state_indication_message{ue_idx, data_lcid(), 100});
+    }
+    step();
+  }
+  ASSERT_GE(nof_dl_retxs, 5U) << "Too few DL retransmissions to verify the retx windows";
+}
+
+TEST_P(scheduler_drx_test, dl_retx_after_dtx_waits_for_active_time)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  // The first HARQ-ACK of each PDSCH is a DTX. It opens no retx window, so the retransmission waits for the next
+  // drx-onDurationTimer, which the per-slot check verifies.
+  nack_first_tx = false;
+  dtx_first_tx  = true;
+  for (unsigned i = 0; i != 20 * cycle_slots and not ::testing::Test::HasFatalFailure(); ++i) {
+    if (dl_idle()) {
+      push_dl_buffer_state(dl_buffer_state_indication_message{ue_idx, data_lcid(), 100});
+    }
+    step();
+  }
+  ASSERT_GE(nof_dl_dtx_retxs, 5U) << "Too few DL retransmissions after a DTX";
 }
 
 // A terrestrial cell, a LEO Koffset, and a Koffset with k_mac, served by the main and by the fallback scheduler, and

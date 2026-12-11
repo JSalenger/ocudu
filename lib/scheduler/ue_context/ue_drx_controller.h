@@ -18,7 +18,7 @@ namespace ocudu {
 class cell_configuration;
 class ue_cell_configuration;
 
-/// drx-RetransmissionTimerUL of the HARQ processes of one UE serving cell.
+/// drx-RetransmissionTimerDL or drx-RetransmissionTimerUL of the HARQ processes of one UE serving cell.
 class drx_retx_timer_list
 {
 public:
@@ -48,6 +48,7 @@ private:
 ///
 /// A HARQ process ID is only unique within a serving cell, so each serving cell holds its own timers.
 struct ue_drx_retx_timers {
+  drx_retx_timer_list dl;
   drx_retx_timer_list ul;
 };
 
@@ -78,7 +79,7 @@ public:
   bool is_pdcch_enabled() const;
 
   /// Update DRX active time based on new DL PDCCH allocations.
-  void on_new_dl_pdcch_alloc(slot_point pdcch_slot);
+  void on_new_dl_pdcch_alloc(slot_point pdcch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id);
 
   /// Update DRX active time based on new UL PDCCH allocations.
   void on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
@@ -88,7 +89,7 @@ public:
                              ul_harq_mode        mode);
 
   /// Update DRX active time based on a PUCCH HARQ NACK.
-  void on_dl_harq_nack(slot_point uci_slot);
+  void on_dl_harq_nack(slot_point uci_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id);
 
   /// Update DRX active time based on ContentionResolutionTimer.
   void on_con_res_start();

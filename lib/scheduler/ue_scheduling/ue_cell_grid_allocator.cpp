@@ -656,7 +656,7 @@ ue_cell_grid_allocator::set_pdsch_params(dl_grant_info& grant, const vrb_alloc& 
   }
 
   // Update DRX state given the new allocation.
-  u.drx_controller().on_new_dl_pdcch_alloc(pdcch_alloc.slot);
+  u.drx_controller().on_new_dl_pdcch_alloc(pdcch_alloc.slot, ue_cc.drx_retx_timers, grant.h_dl.id());
   return committed_repetition_slots;
 }
 

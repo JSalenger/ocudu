@@ -96,12 +96,14 @@ bool ue_drx_controller::expire_retx_timers(slot_point sl, ue_drx_retx_timers& ce
 {
   if (not drx_cfg.has_value()) {
     // Timers left from a released DRX config would look current once the slot counter wraps.
+    cell_timers.dl.reset();
     cell_timers.ul.reset();
     return false;
   }
 
+  cell_timers.dl.expire(sl);
   cell_timers.ul.expire(sl);
-  return cell_timers.ul.is_running(sl);
+  return cell_timers.dl.is_running(sl) or cell_timers.ul.is_running(sl);
 }
 
 void ue_drx_controller::slot_indication(slot_point dl_slot, bool retx_timer_running_)
@@ -152,8 +154,8 @@ bool ue_drx_controller::is_active_time() const
     return true;
   }
 
-  // Active Time includes a running drx-RetransmissionTimerUL on any serving cell of the DRX group, as per TS 38.321,
-  // Section 5.7.
+  // Active Time includes a running drx-RetransmissionTimerDL or drx-RetransmissionTimerUL on any serving cell of the
+  // DRX group, as per TS 38.321, Section 5.7.
   return retx_timer_running;
 }
 void ue_drx_controller::update_inactivity_timer(slot_point pdcch_slot)
@@ -169,7 +171,7 @@ void ue_drx_controller::update_inactivity_timer(slot_point pdcch_slot)
   }
 }
 
-void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot)
+void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id)
 {
   if (not drx_cfg.has_value()) {
     return;
@@ -181,6 +183,10 @@ void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot)
   }
 
   update_inactivity_timer(pdcch_slot);
+
+  // "  2> if the PDCCH indicates a DL transmission:
+  // "    3> stop the drx-RetransmissionTimerDL for the corresponding HARQ process(es) whose HARQ feedback is reported;
+  cell_timers.dl.stop(h_id);
 }
 
 void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
@@ -217,7 +223,7 @@ void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
   }
 }
 
-void ue_drx_controller::on_dl_harq_nack(slot_point uci_slot)
+void ue_drx_controller::on_dl_harq_nack(slot_point uci_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id)
 {
   if (not drx_cfg.has_value()) {
     return;
@@ -233,10 +239,8 @@ void ue_drx_controller::on_dl_harq_nack(slot_point uci_slot)
     // "  2> if the data of the corresponding HARQ process was not successfully decoded:
     // "    3> start the drx-RetransmissionTimerDL for the corresponding HARQ process in the first symbol after the
     // "       expiry of drx-HARQ-RTT-TimerDL.
-    slot_point new_end = uci_slot + drx_cfg->retx_timer_dl;
-    if (not active_time_end.valid() or active_time_end < new_end) {
-      active_time_end = new_end;
-    }
+    // The timer starts after the last PUCCH symbol, so it covers the PDCCHs of the retx_timer_dl slots that follow.
+    cell_timers.dl.start(h_id, uci_slot + 1, drx_cfg->retx_timer_dl);
   }
 }
 

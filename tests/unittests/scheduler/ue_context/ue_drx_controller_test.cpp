@@ -110,7 +110,7 @@ TEST_F(ue_drx_controller_test, when_pdcch_sent_then_on_duration_extended_by_inac
 
     if (i == pdcch_idx) {
       // Note: for DL PDCCH grants `pxsch_slot` is ignored.
-      drx.on_new_dl_pdcch_alloc(cur_slot);
+      drx.on_new_dl_pdcch_alloc(cur_slot, cell_timers, to_harq_id(0));
     }
 
     bool enabled = drx.is_pdcch_enabled();
@@ -221,7 +221,7 @@ TEST_F(ue_drx_controller_no_inactivity_test, when_pdcch_received_then_activity_i
     if (in_active_window) {
       // New PDCCH took place but it has no effect in active time.
       // Note: for DL PDCCH grants `pxsch_slot` is ignored.
-      this->drx.on_new_dl_pdcch_alloc(cur_slot);
+      this->drx.on_new_dl_pdcch_alloc(cur_slot, cell_timers, to_harq_id(0));
     }
 
     ASSERT_EQ(enabled, in_active_window);
@@ -519,17 +519,18 @@ TEST_F(ue_drx_controller_retx_dl_test,
                                                              offset_slot + on_dur_slots - 1);
   const unsigned pdcch_idx = pucch_idx - (k0 + k1);
   ASSERT_TRUE(pdcch_idx > offset_slot);
-  const unsigned active_end = pucch_idx + drx_cfg->retx_timer_dl;
+  // drx-RetransmissionTimerDL covers the PDCCHs of the retx_timer_dl slots after the PUCCH.
+  const unsigned active_end = pucch_idx + 1 + drx_cfg->retx_timer_dl;
 
   for (unsigned i = 0; i != period_slots; ++i) {
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_dl_pdcch_alloc(cur_slot);
+      drx.on_new_dl_pdcch_alloc(cur_slot, cell_timers, to_harq_id(0));
     }
 
     if (i == pucch_idx) {
-      drx.on_dl_harq_nack(cur_slot);
+      drx.on_dl_harq_nack(cur_slot, cell_timers, to_harq_id(0));
     }
 
     bool enabled = drx.is_pdcch_enabled();
@@ -564,7 +565,7 @@ TEST_F(ue_drx_controller_retx_dl_test,
     tick();
 
     if (i == pdcch_idx) {
-      drx.on_new_dl_pdcch_alloc(cur_slot);
+      drx.on_new_dl_pdcch_alloc(cur_slot, cell_timers, to_harq_id(0));
     }
 
     bool enabled = drx.is_pdcch_enabled();
@@ -577,5 +578,57 @@ TEST_F(ue_drx_controller_retx_dl_test,
       ASSERT_FALSE(enabled) << fmt::format(
           "Failed inactive window detection at slot_mod={}, window=[{},{})", i, offset_slot, active_end);
     }
+  }
+}
+
+TEST_F(ue_drx_controller_retx_dl_test, when_harq_process_is_granted_again_then_its_retx_timer_dl_stops)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // The NACK starts a timer that outlives drx-onDurationTimer, and the retransmission grant stops it.
+  const unsigned           pucch_idx = offset_slot + on_dur_slots - 2;
+  const unsigned           retx_idx  = pucch_idx + 1;
+  const interval<unsigned> on_dur{offset_slot, offset_slot + on_dur_slots};
+  ASSERT_GT(pucch_idx + 1 + drx_cfg->retx_timer_dl, on_dur.stop());
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pucch_idx) {
+      drx.on_dl_harq_nack(cur_slot, cell_timers, to_harq_id(0));
+    }
+    if (i == retx_idx) {
+      drx.on_new_dl_pdcch_alloc(cur_slot, cell_timers, to_harq_id(0));
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}", i, on_dur);
+  }
+}
+
+TEST_F(ue_drx_controller_retx_dl_test, when_another_cell_grants_the_same_harq_id_then_the_retx_timer_dl_keeps_running)
+{
+  next_slot = slot_point{to_numerology_value(scs), 0};
+
+  // A HARQ process ID is only unique within a serving cell.
+  ue_drx_retx_timers scell_timers;
+  scells.push_back(&scell_timers);
+
+  const unsigned           pucch_idx = offset_slot + on_dur_slots - 2;
+  const interval<unsigned> on_dur{offset_slot, offset_slot + on_dur_slots};
+  const interval<unsigned> pcell_win{pucch_idx + 1, pucch_idx + 1 + drx_cfg->retx_timer_dl};
+
+  for (unsigned i = 0; i != period_slots; ++i) {
+    tick();
+
+    if (i == pucch_idx) {
+      drx.on_dl_harq_nack(cur_slot, cell_timers, to_harq_id(0));
+    }
+    if (i == pucch_idx + 1) {
+      drx.on_new_dl_pdcch_alloc(cur_slot, scell_timers, to_harq_id(0));
+    }
+
+    ASSERT_EQ(drx.is_pdcch_enabled(), on_dur.contains(i) or pcell_win.contains(i))
+        << fmt::format("Failed window detection at slot_mod={}, on_dur={}, pcell_win={}", i, on_dur, pcell_win);
   }
 }

@@ -139,11 +139,13 @@ std::optional<dl_harq_process_handle> ue_cell::handle_dl_ack_info(slot_point    
     }
   }
 
-  // In case of NACK/DTX, extend DRX window, if needed. As per TS 38.321, Section 5.7, the drx-HARQ-RTT-TimerDL starts
+  // In case of NACK, extend DRX window, if needed. As per TS 38.321, Section 5.7, the drx-HARQ-RTT-TimerDL starts
   // after the end of the transmission carrying the DL HARQ feedback, which, for a PUCCH with repetitions, is the last
-  // repetition of the burst.
-  if (ack_value != mac_harq_ack_report_status::ack) {
-    shared_ctx.drx_ctrl.on_dl_harq_nack(h_dl->last_uci_slot());
+  // repetition of the burst. A DTX opens no window, as the gNB cannot tell:
+  // - a missed grant or a lost ACK, where the UE starts no timer and sleeps;
+  // - a lost NACK, where the UE timer runs, and the retx waits for the next Active Time.
+  if (ack_value == mac_harq_ack_report_status::nack) {
+    shared_ctx.drx_ctrl.on_dl_harq_nack(h_dl->last_uci_slot(), drx_retx_timers, h_dl->id());
   }
 
   // If the HARQ report was DTX, do not forward the feeback to the link adaptation controller, as the issue is not

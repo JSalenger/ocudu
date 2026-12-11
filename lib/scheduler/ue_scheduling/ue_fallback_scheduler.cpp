@@ -853,28 +853,29 @@ ue_fallback_scheduler::alloc_grant(ue&                                   u,
   // Mark resources as occupied in the ResourceGrid.
   pdsch_alloc.dl_res_grid.fill(grant_info{scs, pdsch_td_cfg.symbols, ue_grant_crbs});
 
-  // Update DRX controller state.
-  u.drx_controller().on_new_dl_pdcch_alloc(pdcch_alloc.slot);
-
   // Room was checked before the PDCCH and PUCCH were allocated.
   dl_msg_alloc* msg = pdsch_alloc.result_builder().dl().ue_grants().emplace_back();
   ocudu_assert(msg != nullptr, "rnti={}: No space available in scheduler PDSCH outputs", u.crnti);
 
   // Fill ConRes and/or SRB grant.
-  return fill_dl_srb_grant(u,
-                           pdcch_alloc.slot,
-                           pdsch_alloc.slot,
-                           h_dl_retx,
-                           *pdcch,
-                           dci_type,
-                           *msg,
-                           uci.value(),
-                           pdsch_time_res,
-                           mcs_idx,
-                           ue_grant_crbs,
-                           pdsch_cfg,
-                           prbs_tbs.tbs_bytes.value(),
-                           is_retx);
+  dl_harq_process_handle h_dl = fill_dl_srb_grant(u,
+                                                  pdcch_alloc.slot,
+                                                  pdsch_alloc.slot,
+                                                  h_dl_retx,
+                                                  *pdcch,
+                                                  dci_type,
+                                                  *msg,
+                                                  uci.value(),
+                                                  pdsch_time_res,
+                                                  mcs_idx,
+                                                  ue_grant_crbs,
+                                                  pdsch_cfg,
+                                                  prbs_tbs.tbs_bytes.value(),
+                                                  is_retx);
+
+  // Update DRX controller state.
+  u.drx_controller().on_new_dl_pdcch_alloc(pdcch_alloc.slot, ue_pcell.drx_retx_timers, h_dl.id());
+  return h_dl;
 }
 
 std::tuple<unsigned, sch_mcs_index, units::bytes>
