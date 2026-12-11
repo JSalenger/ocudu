@@ -2700,11 +2700,11 @@ static void calculate_pusch_serving_cell_cfg_diff(asn1::rrc_nr::pusch_serving_ce
     out.nrof_harq_processes_for_pusch_r17_present = true;
   }
 
-  if (not dest.harq_mode.all()) {
+  if (not dest.harq_mode.all() or dest.harq_mode_signalled) {
     out.ul_harq_mode_r17.set_present();
     auto& ul_harq_mode_b = out.ul_harq_mode_r17->set_setup();
     ul_harq_mode_b.from_number(dest.harq_mode.to_uint64());
-  } else if (not src.harq_mode.all()) {
+  } else if (not src.harq_mode.all() or src.harq_mode_signalled) {
     out.ul_harq_mode_r17.set_present();
     out.ul_harq_mode_r17->set_release();
   } else {
@@ -2717,7 +2717,8 @@ static void calculate_pusch_serving_cell_cfg_diff(asn1::rrc_nr::pusch_serving_ce
 static bool pusch_serving_cell_cfg_changed(const ue_rrm_config* src_rrm, const ue_rrm_config& dest_rrm)
 {
   return src_rrm == nullptr or src_rrm->pusch.nof_harqs != dest_rrm.pusch.nof_harqs or
-         src_rrm->pusch.harq_mode != dest_rrm.pusch.harq_mode;
+         src_rrm->pusch.harq_mode != dest_rrm.pusch.harq_mode or
+         src_rrm->pusch.harq_mode_signalled != dest_rrm.pusch.harq_mode_signalled;
 }
 
 static bool calculate_uplink_config_diff(asn1::rrc_nr::ul_cfg_s& out,
@@ -2754,6 +2755,7 @@ static bool pdsch_serving_cell_cfg_changed(const ue_rrm_config* src_rrm, const u
 {
   return src_rrm == nullptr or src_rrm->pdsch.nof_harqs != dest_rrm.pdsch.nof_harqs or
          src_rrm->pdsch.harq_feedback_disabled != dest_rrm.pdsch.harq_feedback_disabled or
+         src_rrm->pdsch.harq_feedback_disabled_signalled != dest_rrm.pdsch.harq_feedback_disabled_signalled or
          src_rrm->pdsch.max_nof_layers != dest_rrm.pdsch.max_nof_layers;
 }
 
@@ -2809,13 +2811,15 @@ static void calculate_pdsch_serving_cell_cfg_diff(asn1::rrc_nr::pdsch_serving_ce
     }
   }
 
-  if (dest.harq_feedback_disabled.any()) {
-    if (src.harq_feedback_disabled != dest.harq_feedback_disabled) {
+  const bool src_feedback_signalled  = src.harq_feedback_disabled.any() or src.harq_feedback_disabled_signalled;
+  const bool dest_feedback_signalled = dest.harq_feedback_disabled.any() or dest.harq_feedback_disabled_signalled;
+  if (dest_feedback_signalled) {
+    if (not src_feedback_signalled or src.harq_feedback_disabled != dest.harq_feedback_disabled) {
       out.dl_harq_feedback_disabled_r17.set_present();
       auto& dl_harq_feedback_disabled = out.dl_harq_feedback_disabled_r17->set_setup();
       dl_harq_feedback_disabled.from_number(dest.harq_feedback_disabled.to_uint64());
     }
-  } else if (src.harq_feedback_disabled.any()) {
+  } else if (src_feedback_signalled) {
     out.dl_harq_feedback_disabled_r17.set_present();
     out.dl_harq_feedback_disabled_r17->set_release();
   } else {

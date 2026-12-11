@@ -91,6 +91,7 @@ struct formatter<ocudu::ue_capability_summary> {
     helper.format_always(ctx, "ntn_supported={}", params.ntn_supported);
     helper.format_always(ctx, "disabled_dl_harq_feedback_supported={}", params.disabled_dl_harq_feedback_supported);
     helper.format_always(ctx, "ul_harq_mode_b_supported={}", params.ul_harq_mode_b_supported);
+    helper.format_always(ctx, "ntn_long_drx_cycle_supported={}", params.ntn_long_drx_cycle_supported);
     helper.format_always(ctx, "supported_gap_patterns={}", params.supported_meas_gaps.bits());
     helper.format_always(ctx, "pucch_repeat_f1_3_4_supported={}", params.pucch_repeat_f1_3_4_supported);
     helper.format_always(

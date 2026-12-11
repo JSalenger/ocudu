@@ -65,6 +65,8 @@ struct ue_pdsch_rrm_config {
   /// A bit set to 1 indicates a DL HARQ process with disabled HARQ feedback. See TS 38.331, \c
   /// downlinkHARQ-FeedbackDisabled.
   harq_dl_feedback_disabled_mask harq_feedback_disabled = harq_dl_feedback_disabled_mask(MAX_NOF_HARQS);
+  /// Whether \c downlinkHARQ-FeedbackDisabled is signalled even with feedback enabled for every process.
+  bool harq_feedback_disabled_signalled = false;
   /// Maximum number of PDSCH layers of the UE in the cell. See TS 38.331, \c maxMIMO-Layers. Absent if only the cell
   /// limits the number of layers.
   std::optional<uint8_t> max_nof_layers;
@@ -83,6 +85,7 @@ struct ue_pdsch_rrm_config {
   bool operator==(const ue_pdsch_rrm_config& other) const
   {
     return nof_harqs == other.nof_harqs and harq_feedback_disabled == other.harq_feedback_disabled and
+           harq_feedback_disabled_signalled == other.harq_feedback_disabled_signalled and
            max_nof_layers == other.max_nof_layers and mcs_table == other.mcs_table and
            interleaving == other.interleaving and res_alloc == other.res_alloc and
            dci_harq_field_size == other.dci_harq_field_size and max_nof_repetitions == other.max_nof_repetitions;
@@ -96,6 +99,8 @@ struct ue_pusch_rrm_config {
   /// A bit set to 1 indicates a UL HARQ process in mode A, and a bit set to 0 a process in mode B. See TS 38.331, \c
   /// uplinkHARQ-mode.
   harq_ul_mode_mask harq_mode = ~harq_ul_mode_mask(MAX_NOF_HARQS);
+  /// Whether \c uplinkHARQ-mode is signalled even with every process in mode A.
+  bool harq_mode_signalled = false;
   /// MCS table of the PUSCH. See TS 38.214, Table 6.1.4.1-[1-2].
   pusch_mcs_table mcs_table = pusch_mcs_table::qam64;
   /// Codebook-based transmission of the PUSCH, with the maximum rank and the codebook subset of the UE.
@@ -109,7 +114,8 @@ struct ue_pusch_rrm_config {
 
   bool operator==(const ue_pusch_rrm_config& other) const
   {
-    return nof_harqs == other.nof_harqs and harq_mode == other.harq_mode and mcs_table == other.mcs_table and
+    return nof_harqs == other.nof_harqs and harq_mode == other.harq_mode and
+           harq_mode_signalled == other.harq_mode_signalled and mcs_table == other.mcs_table and
            tx_cfg == other.tx_cfg and res_alloc == other.res_alloc and
            dci_harq_field_size == other.dci_harq_field_size and max_nof_repetitions == other.max_nof_repetitions;
   }

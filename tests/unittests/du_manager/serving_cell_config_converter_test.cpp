@@ -247,6 +247,40 @@ TEST(serving_cell_config_converter_test, test_pdsch_cfg_conversion_of_ue_values)
   ASSERT_EQ(rrc_pdsch.harq_process_num_size_dci_1_2_v1700, 5);
 }
 
+TEST(serving_cell_config_converter_test, test_signalled_harq_modes_are_sent_with_every_process_in_mode_a)
+{
+  OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
+
+  auto           dest_cfg                         = make_initial_du_ue_resource_config();
+  ue_rrm_config& dest_rrm                         = dest_cfg.cell_group.cells.at(SERVING_PCELL_IDX).rrm;
+  dest_rrm.pusch.harq_mode_signalled              = true;
+  dest_rrm.pdsch.harq_feedback_disabled_signalled = true;
+
+  asn1::rrc_nr::cell_group_cfg_s rrc_cell_grp_cfg;
+  odu::calculate_cell_group_config_diff(rrc_cell_grp_cfg, {}, dest_cfg, default_cell_rrm());
+
+  const auto& rrc_serv_cell = rrc_cell_grp_cfg.sp_cell_cfg.sp_cell_cfg_ded;
+  ASSERT_TRUE(rrc_serv_cell.ul_cfg.pusch_serving_cell_cfg.setup().ul_harq_mode_r17.is_present());
+  ASSERT_TRUE(rrc_serv_cell.ul_cfg.pusch_serving_cell_cfg.setup().ul_harq_mode_r17->is_setup());
+  // A bit set to one identifies a HARQ process in HARQ mode A (TS 38.331, PUSCH-ServingCellConfig).
+  ASSERT_EQ(rrc_serv_cell.ul_cfg.pusch_serving_cell_cfg.setup().ul_harq_mode_r17->setup().to_number(), 0xffffffffU);
+  ASSERT_TRUE(rrc_serv_cell.pdsch_serving_cell_cfg.setup().dl_harq_feedback_disabled_r17.is_present());
+  ASSERT_TRUE(rrc_serv_cell.pdsch_serving_cell_cfg.setup().dl_harq_feedback_disabled_r17->is_setup());
+  ASSERT_EQ(rrc_serv_cell.pdsch_serving_cell_cfg.setup().dl_harq_feedback_disabled_r17->setup().to_number(), 0);
+
+  // Once the signalling stops, both fields are released.
+  auto src_cfg                                    = dest_cfg;
+  dest_rrm.pusch.harq_mode_signalled              = false;
+  dest_rrm.pdsch.harq_feedback_disabled_signalled = false;
+  rrc_cell_grp_cfg                                = {};
+  odu::calculate_cell_group_config_diff(rrc_cell_grp_cfg, src_cfg, dest_cfg, default_cell_rrm());
+
+  ASSERT_EQ(rrc_serv_cell.ul_cfg.pusch_serving_cell_cfg.setup().ul_harq_mode_r17->type(),
+            asn1::setup_release_opts::release);
+  ASSERT_EQ(rrc_serv_cell.pdsch_serving_cell_cfg.setup().dl_harq_feedback_disabled_r17->type(),
+            asn1::setup_release_opts::release);
+}
+
 TEST(serving_cell_config_converter_test, test_ue_pdsch_td_alloc_list_r16_conversion)
 {
   auto                       src_cfg = make_initial_du_ue_resource_config();

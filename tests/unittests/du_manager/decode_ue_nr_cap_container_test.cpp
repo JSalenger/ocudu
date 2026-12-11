@@ -519,6 +519,17 @@ struct ntn_caps_builder_params {
   bool ue_specific_k_offset = false;
   /// Sets \e maxHARQ-ProcessNumber-r17 for the band, when present.
   std::optional<asn1::rrc_nr::band_nr_s::max_harq_process_num_r17_e_> max_harq_process_num;
+  /// Sets \e longDRX-Cycle in the TN \e MAC-ParametersXDD-Diff.
+  bool tn_long_drx = false;
+  /// Sets \e longDRX-Cycle in the \e MAC-ParametersXDD-Diff of the TN \e fdd-Add-UE-NR-Capabilities.
+  bool tn_fdd_long_drx = false;
+  /// Sets \e fdd-Add-UE-NR-CapabilitiesNTN-r17 without \e MAC-ParametersXDD-Diff.
+  bool ntn_fdd_without_mac = false;
+  /// Sets the \e MAC-ParametersXDD-Diff of \e mac-ParametersNTN-r17, with \e longDRX-Cycle as given, when present.
+  std::optional<bool> ntn_mac_long_drx;
+  /// Sets the \e MAC-ParametersXDD-Diff of \e fdd-Add-UE-NR-CapabilitiesNTN-r17, with \e longDRX-Cycle as given, when
+  /// present.
+  std::optional<bool> ntn_fdd_long_drx;
 };
 
 /// Marks the non-critical extension of an ASN.1 UE-NR-Capability as present, and returns it.
@@ -549,6 +560,17 @@ static byte_buffer pack_ue_cap_with_ntn_caps(const ntn_caps_builder_params& para
   }
   ue_cap.rf_params.supported_band_list_nr.push_back(band);
 
+  if (params.tn_long_drx) {
+    ue_cap.mac_params_present                                    = true;
+    ue_cap.mac_params.mac_params_xdd_diff_present                = true;
+    ue_cap.mac_params.mac_params_xdd_diff.long_drx_cycle_present = true;
+  }
+  if (params.tn_fdd_long_drx) {
+    ue_cap.fdd_add_ue_nr_cap_present                                    = true;
+    ue_cap.fdd_add_ue_nr_cap.mac_params_xdd_diff_present                = true;
+    ue_cap.fdd_add_ue_nr_cap.mac_params_xdd_diff.long_drx_cycle_present = true;
+  }
+
   if (params.ntn) {
     // nonTerrestrialNetwork-r17 lives in UE-NR-Capability-v1700, the tenth non-critical extension.
     auto& v1700 = add_non_crit_ext(add_non_crit_ext(add_non_crit_ext(add_non_crit_ext(add_non_crit_ext(
@@ -561,6 +583,20 @@ static byte_buffer pack_ue_cap_with_ntn_caps(const ntn_caps_builder_params& para
       v1700.ntn_params_r17.mac_params_ntn_r17.mac_params_common_present = true;
       mac_common.harq_feedback_disabled_r17_present                     = params.harq_feedback_disabled;
       mac_common.ul_harq_mode_b_r17_present                             = params.ul_harq_mode_b;
+    }
+    if (params.ntn_mac_long_drx.has_value()) {
+      v1700.ntn_params_r17.mac_params_ntn_r17_present                                    = true;
+      v1700.ntn_params_r17.mac_params_ntn_r17.mac_params_xdd_diff_present                = true;
+      v1700.ntn_params_r17.mac_params_ntn_r17.mac_params_xdd_diff.long_drx_cycle_present = *params.ntn_mac_long_drx;
+    }
+    if (params.ntn_fdd_long_drx.has_value()) {
+      v1700.ntn_params_r17.fdd_add_ue_nr_cap_ntn_r17_present                     = true;
+      v1700.ntn_params_r17.fdd_add_ue_nr_cap_ntn_r17.mac_params_xdd_diff_present = true;
+      v1700.ntn_params_r17.fdd_add_ue_nr_cap_ntn_r17.mac_params_xdd_diff.long_drx_cycle_present =
+          *params.ntn_fdd_long_drx;
+    }
+    if (params.ntn_fdd_without_mac) {
+      v1700.ntn_params_r17.fdd_add_ue_nr_cap_ntn_r17_present = true;
     }
   }
 
@@ -623,8 +659,13 @@ TEST(decode_ue_nr_cap_container_ntn_test, ue_without_uplink_pre_compensation_is_
 {
   OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
 
-  byte_buffer container =
-      pack_ue_cap_with_ntn_caps({.ul_pre_compensation = false, .ul_ta_report = true, .ue_specific_k_offset = true});
+  // The NTN features the UE reports do not count either.
+  byte_buffer container = pack_ue_cap_with_ntn_caps({.harq_feedback_disabled = true,
+                                                     .ul_harq_mode_b         = true,
+                                                     .ul_pre_compensation    = false,
+                                                     .ul_ta_report           = true,
+                                                     .ue_specific_k_offset   = true,
+                                                     .ntn_mac_long_drx       = true});
 
   expected<ue_capability_summary, std::string> caps = decode_ue_nr_cap_container(container);
   ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
@@ -899,4 +940,77 @@ TEST(decode_ue_nr_cap_container_rach_less_ho_test, absent_rach_less_ho_caps_yiel
   expected_caps.bands.emplace(nr_band::n256, ue_capability_summary::supported_band{});
 
   ASSERT_EQ(*caps, expected_caps);
+}
+
+TEST(decode_ue_nr_cap_container_ntn_test, ntn_long_drx_cycle_follows_tn_when_not_reported_for_ntn)
+{
+  OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
+
+  for (const bool tn_long_drx : {false, true}) {
+    expected<ue_capability_summary, std::string> caps =
+        decode_ue_nr_cap_container(pack_ue_cap_with_ntn_caps({.tn_long_drx = tn_long_drx}));
+    ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+    ASSERT_EQ(caps->long_drx_cycle_supported, tn_long_drx);
+    ASSERT_EQ(caps->ntn_long_drx_cycle_supported, tn_long_drx);
+  }
+}
+
+TEST(decode_ue_nr_cap_container_ntn_test, ntn_long_drx_cycle_is_decoded_from_mac_parameters_ntn)
+{
+  OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
+
+  // The UE supports long DRX on TN, but not in NTN.
+  expected<ue_capability_summary, std::string> caps =
+      decode_ue_nr_cap_container(pack_ue_cap_with_ntn_caps({.tn_long_drx = true, .ntn_mac_long_drx = false}));
+  ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+  ASSERT_TRUE(caps->long_drx_cycle_supported);
+  ASSERT_FALSE(caps->ntn_long_drx_cycle_supported);
+}
+
+TEST(decode_ue_nr_cap_container_ntn_test, ntn_long_drx_cycle_combines_mac_parameters_ntn_and_fdd_add_ntn)
+{
+  OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
+
+  // The common NTN container leaves long DRX out, the FDD one reports it: NTN bands are FDD, so it is supported.
+  expected<ue_capability_summary, std::string> caps = decode_ue_nr_cap_container(
+      pack_ue_cap_with_ntn_caps({.tn_long_drx = false, .ntn_mac_long_drx = false, .ntn_fdd_long_drx = true}));
+  ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+  ASSERT_TRUE(caps->ntn_long_drx_cycle_supported);
+}
+
+TEST(decode_ue_nr_cap_container_ntn_test, ntn_long_drx_cycle_is_decoded_from_fdd_add_ue_nr_capabilities_ntn)
+{
+  OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
+
+  // The UE supports long DRX in NTN, but not on TN.
+  expected<ue_capability_summary, std::string> caps =
+      decode_ue_nr_cap_container(pack_ue_cap_with_ntn_caps({.tn_long_drx = false, .ntn_fdd_long_drx = true}));
+  ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+  ASSERT_FALSE(caps->long_drx_cycle_supported);
+  ASSERT_TRUE(caps->ntn_long_drx_cycle_supported);
+}
+
+TEST(decode_ue_nr_cap_container_ntn_test, ntn_long_drx_cycle_ignores_tn_when_mac_parameters_ntn_is_present)
+{
+  OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
+
+  // mac-ParametersNTN carries HARQ mode B only, so long DRX on TN does not apply to NTN (TS 38.331, NTN-Parameters).
+  expected<ue_capability_summary, std::string> caps =
+      decode_ue_nr_cap_container(pack_ue_cap_with_ntn_caps({.ul_harq_mode_b = true, .tn_long_drx = true}));
+  ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+  ASSERT_TRUE(caps->long_drx_cycle_supported);
+  ASSERT_FALSE(caps->ntn_long_drx_cycle_supported);
+}
+
+TEST(decode_ue_nr_cap_container_ntn_test, ntn_long_drx_cycle_follows_tn_fdd_add_only_without_fdd_add_ntn)
+{
+  OCUDU_TEST_REQUIREMENTS("DU-NTN-CAP-1");
+
+  // Without fdd-Add-UE-NR-CapabilitiesNTN, the TN fdd-Add-UE-NR-Capabilities applies to NTN. A present one replaces it.
+  for (const bool ntn_fdd_present : {false, true}) {
+    expected<ue_capability_summary, std::string> caps = decode_ue_nr_cap_container(
+        pack_ue_cap_with_ntn_caps({.tn_fdd_long_drx = true, .ntn_fdd_without_mac = ntn_fdd_present}));
+    ASSERT_TRUE(caps.has_value()) << fmt::format("Failed to decode UE capabilities: {}", caps.error());
+    ASSERT_EQ(caps->ntn_long_drx_cycle_supported, not ntn_fdd_present);
+  }
 }

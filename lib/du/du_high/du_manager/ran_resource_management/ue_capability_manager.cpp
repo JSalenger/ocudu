@@ -248,6 +248,22 @@ static void decode_advanced_ue_nr_ntn_caps(ue_capability_summary&           ue_c
             ntn_params_r17.mac_params_ntn_r17.mac_params_common.ul_harq_mode_b_r17_present;
       }
     }
+
+    // A present NTN container replaces its TN one, which applies only when the NTN one is absent (TS 38.331,
+    // NTN-Parameters). NTN bands are FDD, so a feature reported in the common or in the FDD container is supported
+    // (TS 38.306, Annex B).
+    bool common_long_drx = ue_capability.long_drx_cycle_supported;
+    if (ntn_params_r17.mac_params_ntn_r17_present) {
+      const auto& mac = ntn_params_r17.mac_params_ntn_r17;
+      common_long_drx = mac.mac_params_xdd_diff_present and mac.mac_params_xdd_diff.long_drx_cycle_present;
+    }
+    bool fdd_long_drx = ue_cap.fdd_add_ue_nr_cap_present and ue_cap.fdd_add_ue_nr_cap.mac_params_xdd_diff_present and
+                        ue_cap.fdd_add_ue_nr_cap.mac_params_xdd_diff.long_drx_cycle_present;
+    if (ntn_params_r17.fdd_add_ue_nr_cap_ntn_r17_present) {
+      const auto& fdd = ntn_params_r17.fdd_add_ue_nr_cap_ntn_r17;
+      fdd_long_drx    = fdd.mac_params_xdd_diff_present and fdd.mac_params_xdd_diff.long_drx_cycle_present;
+    }
+    ue_capability.ntn_long_drx_cycle_supported = common_long_drx or fdd_long_drx;
   } else {
     // No NTN support.
     return;
@@ -266,7 +282,11 @@ static void decode_advanced_ue_nr_ntn_caps(ue_capability_summary&           ue_c
     // Support of this feature in NTN bands is mandatory for UE supporting nonTerrestrialNetwork-r17.
     if (not band.ul_pre_compensation_r17_present) {
       band_cap.ul_pre_compensation_supported = false;
-      ue_capability.ntn_supported            = false;
+      // The UE is not NTN capable, thus neither are its NTN features.
+      ue_capability.ntn_supported                       = false;
+      ue_capability.disabled_dl_harq_feedback_supported = false;
+      ue_capability.ul_harq_mode_b_supported            = false;
+      ue_capability.ntn_long_drx_cycle_supported        = false;
       return;
     }
     band_cap.ul_pre_compensation_supported = true;

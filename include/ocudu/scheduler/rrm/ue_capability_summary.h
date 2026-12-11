@@ -158,6 +158,9 @@ struct ue_capability_summary {
   bool disabled_dl_harq_feedback_supported = false;
   /// Indicates whether the UE supports HARQ Mode B and the corresponding LCP restrictions for uplink transmission.
   bool ul_harq_mode_b_supported = false;
+  /// Set to true if Long DRX cycle is supported in NTN. Given by \e mac-ParametersNTN-r17 and
+  /// \e fdd-Add-UE-NR-CapabilitiesNTN-r17, each replaced by its TN container when absent.
+  bool ntn_long_drx_cycle_supported = false;
   /// \brief Indicates whether the UE can raise a Scheduling Request when a Timing Advance Report is triggered and
   /// no UL-SCH resource is available. Given by \e sr-TriggeredBy-TA-Report-r17 in \e MAC-Parameters.
   bool sr_triggered_by_ta_report_supported = false;
@@ -197,6 +200,7 @@ struct ue_capability_summary {
            (ntn_supported == other.ntn_supported) &&
            (disabled_dl_harq_feedback_supported == other.disabled_dl_harq_feedback_supported) &&
            (ul_harq_mode_b_supported == other.ul_harq_mode_b_supported) &&
+           (ntn_long_drx_cycle_supported == other.ntn_long_drx_cycle_supported) &&
            (sr_triggered_by_ta_report_supported == other.sr_triggered_by_ta_report_supported) &&
            (supported_meas_gaps == other.supported_meas_gaps) &&
            (pucch_repeat_f1_3_4_supported == other.pucch_repeat_f1_3_4_supported) &&

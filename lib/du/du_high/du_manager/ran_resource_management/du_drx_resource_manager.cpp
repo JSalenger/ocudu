@@ -71,13 +71,26 @@ void du_drx_resource_manager::handle_ue_creation(cell_group_config& cell_grp_cfg
 void du_drx_resource_manager::handle_ue_cap_update(cell_group_config&                          cell_grp_cfg,
                                                    const std::optional<ue_capability_summary>& ue_caps)
 {
-  const bool                 long_drx_cycle_supported = ue_caps.has_value() and ue_caps->long_drx_cycle_supported;
-  std::optional<drx_config>& current_ue_drx           = cell_grp_cfg.mcg_cfg.drx_cfg;
+  std::optional<drx_config>& current_ue_drx   = cell_grp_cfg.mcg_cfg.drx_cfg;
   const du_cell_index_t      pcell_index      = cell_grp_cfg.cells.at(SERVING_PCELL_IDX).serv_cell_cfg.cell_index;
   const du_cell_config&      pcell_cfg_common = cell_cfg_list[pcell_index];
 
+  // An NTN cell uses the NTN DRX capability of the UE.
+  const bool long_drx_cycle_supported =
+      ue_caps.has_value() and (pcell_cfg_common.ran.ntn_params.has_value() ? ue_caps->ntn_long_drx_cycle_supported
+                                                                           : ue_caps->long_drx_cycle_supported);
+
+  // In NTN, the UE adds the UE-gNB RTT to the DRX HARQ RTT timers only if uplinkHARQ-mode and
+  // downlinkHARQ-FeedbackDisabled are configured (TS 38.321, Section 5.7). The UE needs the capabilities for both, as
+  // the PDSCH and PUSCH resource managers check them.
+  const bool ntn_harq_rtt_supported =
+      not pcell_cfg_common.ran.ntn_params.has_value() or
+      (ue_caps.has_value() and ue_caps->ntn_supported and ue_caps->ul_harq_mode_b_supported and
+       ue_caps->disabled_dl_harq_feedback_supported);
+
   // If both UE and gNB cell are configured to support long DRX cycle.
-  const bool long_drx_cycle_enable_cmd = long_drx_cycle_supported and pcell_cfg_common.mcg_params.drx.has_value() and
+  const bool long_drx_cycle_enable_cmd = long_drx_cycle_supported and ntn_harq_rtt_supported and
+                                         pcell_cfg_common.mcg_params.drx.has_value() and
                                          pcell_cfg_common.mcg_params.drx.value().long_cycle.count() != 0;
   // Previous UE DRX state.
   const bool prev_ue_long_drx_support = current_ue_drx.has_value() and current_ue_drx->long_cycle.count() != 0;
@@ -105,6 +118,12 @@ void du_drx_resource_manager::handle_ue_cap_update(cell_group_config&           
   drx.inactivity_timer  = pcell_cfg_common.mcg_params.drx->inactivity_timer;
   drx.retx_timer_dl     = pcell_cfg_common.mcg_params.drx->retx_timer_dl;
   drx.retx_timer_ul     = pcell_cfg_common.mcg_params.drx->retx_timer_ul;
+
+  if (pcell_cfg_common.ran.ntn_params.has_value()) {
+    ue_rrm_config& rrm                         = cell_grp_cfg.cells.at(SERVING_PCELL_IDX).rrm;
+    rrm.pusch.harq_mode_signalled              = true;
+    rrm.pdsch.harq_feedback_disabled_signalled = true;
+  }
 }
 
 void du_drx_resource_manager::handle_ue_removal(cell_group_config& cell_grp_cfg)
@@ -119,4 +138,7 @@ void du_drx_resource_manager::handle_ue_removal(cell_group_config& cell_grp_cfg)
 
   // Clear DRX config.
   cell_grp_cfg.mcg_cfg.drx_cfg.reset();
+  ue_rrm_config& rrm                         = cell_grp_cfg.cells.at(SERVING_PCELL_IDX).rrm;
+  rrm.pusch.harq_mode_signalled              = false;
+  rrm.pdsch.harq_feedback_disabled_signalled = false;
 }

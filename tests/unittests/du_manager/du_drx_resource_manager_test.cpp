@@ -26,19 +26,22 @@ static std::optional<ue_capability_summary> make_drx_caps(bool long_drx_supporte
   return caps;
 }
 
-static du_cell_config create_du_cell_config(const cell_config_builder_params& params,
-                                            const std::optional<drx_params>&  drx)
+static du_cell_config
+create_du_cell_config(const cell_config_builder_params& params, const std::optional<drx_params>& drx, bool ntn)
 {
   du_cell_config cell = config_helpers::make_default_du_cell_config(params);
   cell.mcg_params.drx = drx;
+  if (ntn) {
+    cell.ran.ntn_params.emplace();
+  }
   return cell;
 }
 
 class base_du_drx_resource_manager_test
 {
 protected:
-  base_du_drx_resource_manager_test(const std::optional<drx_params>& drx_params_) :
-    drx_args(drx_params_), cell_cfg_list({create_du_cell_config(params, drx_args)})
+  base_du_drx_resource_manager_test(const std::optional<drx_params>& drx_params_, bool ntn = false) :
+    drx_args(drx_params_), cell_cfg_list({create_du_cell_config(params, drx_args, ntn)})
   {
     OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-16-6");
   }
@@ -118,12 +121,16 @@ protected:
 
 TEST_F(du_drx_resource_manager_test, when_gnb_and_ue_support_drx_then_drx_config_is_valid)
 {
-  cell_group_config& test_ue = add_ue(to_du_ue_index(0));
+  cell_group_config&   test_ue = add_ue(to_du_ue_index(0));
+  const ue_rrm_config& rrm     = test_ue.cells.at(SERVING_PCELL_IDX).rrm;
 
   // DRX supported.
   drx.handle_ue_cap_update(test_ue, make_drx_caps(true));
   ASSERT_TRUE(test_ue.mcg_cfg.drx_cfg.has_value());
   ASSERT_TRUE(this->is_valid_drx_config(test_ue.mcg_cfg.drx_cfg));
+  // A terrestrial cell does not signal the NTN HARQ modes.
+  ASSERT_FALSE(rrm.pusch.harq_mode_signalled);
+  ASSERT_FALSE(rrm.pdsch.harq_feedback_disabled_signalled);
 
   // Removal of UE should remove DRX config.
   drx.handle_ue_removal(test_ue);
@@ -211,4 +218,76 @@ TEST_F(du_drx_resource_manager_test, when_ue_drx_resources_are_deallocated_then_
   drx.handle_ue_cap_update(u, make_drx_caps(true));
   ASSERT_TRUE(this->is_valid_drx_config(u.mcg_cfg.drx_cfg));
   ASSERT_EQ(u.mcg_cfg.drx_cfg->long_start_offset, selected_offset);
+}
+
+class du_ntn_drx_resource_manager_test : public base_du_drx_resource_manager_test, public ::testing::Test
+{
+protected:
+  du_ntn_drx_resource_manager_test() :
+    base_du_drx_resource_manager_test(
+        drx_params{std::chrono::milliseconds{10}, std::chrono::milliseconds{60}, std::chrono::milliseconds{10}},
+        true)
+  {
+  }
+
+  static std::optional<ue_capability_summary> make_ntn_drx_caps(bool harq_modes_supported)
+  {
+    std::optional<ue_capability_summary> caps = make_drx_caps(true);
+    caps->ntn_supported                       = true;
+    caps->ul_harq_mode_b_supported            = harq_modes_supported;
+    caps->disabled_dl_harq_feedback_supported = harq_modes_supported;
+    caps->ntn_long_drx_cycle_supported        = true;
+    return caps;
+  }
+};
+
+TEST_F(du_ntn_drx_resource_manager_test, when_ue_supports_harq_modes_then_drx_is_set_and_harq_modes_are_signalled)
+{
+  cell_group_config&   test_ue = add_ue(to_du_ue_index(0));
+  const ue_rrm_config& rrm     = test_ue.cells.at(SERVING_PCELL_IDX).rrm;
+
+  drx.handle_ue_cap_update(test_ue, make_ntn_drx_caps(true));
+  ASSERT_TRUE(this->is_valid_drx_config(test_ue.mcg_cfg.drx_cfg));
+  ASSERT_TRUE(rrm.pusch.harq_mode_signalled);
+  ASSERT_TRUE(rrm.pdsch.harq_feedback_disabled_signalled);
+
+  drx.handle_ue_removal(test_ue);
+  ASSERT_FALSE(test_ue.mcg_cfg.drx_cfg.has_value());
+  ASSERT_FALSE(rrm.pusch.harq_mode_signalled);
+  ASSERT_FALSE(rrm.pdsch.harq_feedback_disabled_signalled);
+}
+
+TEST_F(du_ntn_drx_resource_manager_test, when_ue_does_not_support_harq_modes_then_drx_is_not_set)
+{
+  cell_group_config&   test_ue = add_ue(to_du_ue_index(0));
+  const ue_rrm_config& rrm     = test_ue.cells.at(SERVING_PCELL_IDX).rrm;
+
+  drx.handle_ue_cap_update(test_ue, make_ntn_drx_caps(false));
+  ASSERT_FALSE(test_ue.mcg_cfg.drx_cfg.has_value());
+  ASSERT_FALSE(rrm.pusch.harq_mode_signalled);
+  ASSERT_FALSE(rrm.pdsch.harq_feedback_disabled_signalled);
+}
+
+TEST_F(du_ntn_drx_resource_manager_test, when_ue_does_not_support_ntn_then_drx_is_not_set)
+{
+  cell_group_config&   test_ue = add_ue(to_du_ue_index(0));
+  const ue_rrm_config& rrm     = test_ue.cells.at(SERVING_PCELL_IDX).rrm;
+
+  std::optional<ue_capability_summary> caps = make_ntn_drx_caps(true);
+  caps->ntn_supported                       = false;
+  drx.handle_ue_cap_update(test_ue, caps);
+  ASSERT_FALSE(test_ue.mcg_cfg.drx_cfg.has_value());
+  ASSERT_FALSE(rrm.pusch.harq_mode_signalled);
+  ASSERT_FALSE(rrm.pdsch.harq_feedback_disabled_signalled);
+}
+
+TEST_F(du_ntn_drx_resource_manager_test, when_ue_supports_long_drx_only_on_tn_then_drx_is_not_set)
+{
+  cell_group_config& test_ue = add_ue(to_du_ue_index(0));
+
+  std::optional<ue_capability_summary> caps = make_ntn_drx_caps(true);
+  caps->ntn_long_drx_cycle_supported        = false;
+  ASSERT_TRUE(caps->long_drx_cycle_supported);
+  drx.handle_ue_cap_update(test_ue, caps);
+  ASSERT_FALSE(test_ue.mcg_cfg.drx_cfg.has_value());
 }
