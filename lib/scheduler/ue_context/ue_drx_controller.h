@@ -78,15 +78,20 @@ public:
   /// Determines whether the PDCCH can be allocated for a given slot.
   bool is_pdcch_enabled() const;
 
-  /// Update DRX active time based on new DL PDCCH allocations.
-  void on_new_dl_pdcch_alloc(slot_point pdcch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id);
+  /// \brief Update DRX active time based on new DL PDCCH allocations.
+  ///
+  /// \param is_new_tx Whether the PDCCH schedules a new transmission, rather than a retransmission.
+  void on_new_dl_pdcch_alloc(slot_point pdcch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id, bool is_new_tx);
 
-  /// Update DRX active time based on new UL PDCCH allocations.
+  /// \brief Update DRX active time based on new UL PDCCH allocations.
+  ///
+  /// \param is_new_tx Whether the PDCCH schedules a new transmission, rather than a retransmission.
   void on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
                              slot_point          pusch_slot,
                              ue_drx_retx_timers& cell_timers,
                              harq_id_t           h_id,
-                             ul_harq_mode        mode);
+                             ul_harq_mode        mode,
+                             bool                is_new_tx);
 
   /// Update DRX active time based on a PUCCH HARQ NACK.
   void on_dl_harq_nack(slot_point uci_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id);

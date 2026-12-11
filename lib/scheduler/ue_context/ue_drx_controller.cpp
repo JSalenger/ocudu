@@ -161,7 +161,7 @@ void ue_drx_controller::update_inactivity_timer(slot_point pdcch_slot)
 {
   if (inactivity_dur != 0) {
     // "  2> if the PDCCH indicates a new transmission (DL or UL) [...] start or restart drx-InactivityTimer in the
-    //       first symbol after the end of the PDCCH reception."
+    //       first symbol after the end of the PDCCH reception." A retransmission does not.
     slot_point inactivity_timer_end_slot = pdcch_slot + inactivity_dur;
 
     if (not active_time_end.valid() or active_time_end < inactivity_timer_end_slot) {
@@ -170,7 +170,10 @@ void ue_drx_controller::update_inactivity_timer(slot_point pdcch_slot)
   }
 }
 
-void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot, ue_drx_retx_timers& cell_timers, harq_id_t h_id)
+void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point          pdcch_slot,
+                                              ue_drx_retx_timers& cell_timers,
+                                              harq_id_t           h_id,
+                                              bool                is_new_tx)
 {
   if (not drx_cfg.has_value()) {
     return;
@@ -181,7 +184,9 @@ void ue_drx_controller::on_new_dl_pdcch_alloc(slot_point pdcch_slot, ue_drx_retx
     return;
   }
 
-  update_inactivity_timer(pdcch_slot);
+  if (is_new_tx) {
+    update_inactivity_timer(pdcch_slot);
+  }
 
   // "  2> if the PDCCH indicates a DL transmission:
   // "    3> stop the drx-RetransmissionTimerDL for the corresponding HARQ process(es) whose HARQ feedback is reported;
@@ -192,7 +197,8 @@ void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
                                               slot_point          pusch_slot,
                                               ue_drx_retx_timers& cell_timers,
                                               harq_id_t           h_id,
-                                              ul_harq_mode        mode)
+                                              ul_harq_mode        mode,
+                                              bool                is_new_tx)
 {
   if (not drx_cfg.has_value()) {
     return;
@@ -203,7 +209,9 @@ void ue_drx_controller::on_new_ul_pdcch_alloc(slot_point          pdcch_slot,
     return;
   }
 
-  update_inactivity_timer(pdcch_slot);
+  if (is_new_tx) {
+    update_inactivity_timer(pdcch_slot);
+  }
 
   // "  2> if the PDCCH indicates a UL transmission:
   // "    3> start the drx-HARQ-RTT-TimerUL for the corresponding HARQ process in the first symbol after the end of

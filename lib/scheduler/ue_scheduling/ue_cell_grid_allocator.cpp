@@ -656,7 +656,8 @@ ue_cell_grid_allocator::set_pdsch_params(dl_grant_info& grant, const vrb_alloc& 
   }
 
   // Update DRX state given the new allocation.
-  u.drx_controller().on_new_dl_pdcch_alloc(pdcch_alloc.slot, ue_cc.drx_retx_timers, grant.h_dl.id());
+  u.drx_controller().on_new_dl_pdcch_alloc(
+      pdcch_alloc.slot, ue_cc.drx_retx_timers, grant.h_dl.id(), grant.h_dl.nof_retxs() == 0);
   return committed_repetition_slots;
 }
 
@@ -1389,7 +1390,8 @@ ue_cell_grid_allocator::set_pusch_params(ul_grant_info& grant, const vrb_interva
                                            pusch_alloc.slot,
                                            ue_cc.drx_retx_timers,
                                            grant.h_ul.id(),
-                                           harq_utils::to_ul_harq_mode(grant.h_ul.mode()));
+                                           harq_utils::to_ul_harq_mode(grant.h_ul.mode()),
+                                           grant.h_ul.nof_retxs() == 0);
 
   // Update the number of PRBs used in the PUSCH allocation.
   ue_cc.get_pusch_power_controller().update_pusch_pw_ctrl_state(pusch_alloc.slot, vrbs.length());
