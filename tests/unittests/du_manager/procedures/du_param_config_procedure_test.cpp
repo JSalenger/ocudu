@@ -177,11 +177,18 @@ public:
       si_msg_sib4.si_period_radio_frames = 32;
       cfgs.back().si.si_config->si_sched_info.push_back(si_msg_sib4);
 
+      // Add SI message scheduling info for SIB25 (TN coverage areas).
+      si_message_sched_info si_msg_sib25;
+      si_msg_sib25.sib_mapping_info.push_back(sib_type::sib25);
+      si_msg_sib25.si_period_radio_frames = 64;
+      cfgs.back().si.si_config->si_sched_info.push_back(si_msg_sib25);
+
       // Add SIB2, SIB19, SIB3, SIB4 with initial value_tag=0.
       cfgs.back().si.si_config->sibs.push_back(sib_type_info{create_default_sib2(), value_tag_t{0}});
       cfgs.back().si.si_config->sibs.push_back(sib_type_info{create_default_sib19(), value_tag_t{0}});
       cfgs.back().si.si_config->sibs.push_back(sib_type_info{create_default_sib3(), value_tag_t{0}});
       cfgs.back().si.si_config->sibs.push_back(sib_type_info{create_default_sib4(), value_tag_t{0}});
+      cfgs.back().si.si_config->sibs.push_back(sib_type_info{create_sib25(5000), value_tag_t{0}});
 
       return cfgs;
     }())
@@ -284,6 +291,14 @@ public:
     return sib4;
   }
 
+  // Factory for SIB25 with a single TN coverage area.
+  static sib25_info create_sib25(uint16_t distance_radius_m)
+  {
+    sib25_info sib25;
+    sib25.coverage_areas.push_back({tn_area_id_t{1}, reference_location{48.85, 2.35}, distance_radius_m});
+    return sib25;
+  }
+
   // Get current value_tag for a specific SIB type by decoding the SIB1 sent to MAC.
   value_tag_t get_value_tag_for_sib(sib_type type)
   {
@@ -336,6 +351,9 @@ public:
             } else if (type1_r17.value ==
                        asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_e_::sib_type19) {
               asn1_sib_number = 19;
+            } else if (type1_r17.value ==
+                       asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_e_::sib_type25_v1800) {
+              asn1_sib_number = 25;
             }
             if (asn1_sib_number == sib_number) {
               return value_tag_t{sib_type_info_r17.value_tag_r17};
@@ -559,6 +577,30 @@ TEST_F(du_manager_value_tag_test, when_sib4_updated_then_value_tag_increments_in
   // MAC and F1AP were notified.
   ASSERT_TRUE(dependencies.mac.mac_cell.last_cell_recfg_req.has_value());
   ASSERT_TRUE(dependencies.f1ap.last_du_cfg_req.has_value());
+}
+
+TEST_F(du_manager_value_tag_test, when_sib25_updated_then_value_tag_increments_independently)
+{
+  du_param_config_request  req  = make_sib_update_request(create_sib25(8000));
+  du_param_config_response resp = du_mng->get_operation_configurator().handle_sync_operator_config(req);
+
+  dependencies.worker.run_pending_tasks();
+
+  ASSERT_TRUE(resp.success);
+  ASSERT_EQ(get_value_tag_for_sib(sib_type::sib25).value(), 1);
+  ASSERT_EQ(get_value_tag_for_sib(sib_type::sib19).value(), 0);
+  ASSERT_EQ(get_value_tag_for_sib(sib_type::sib4).value(), 0);
+}
+
+TEST_F(du_manager_value_tag_test, when_sib25_coverage_area_list_is_empty_then_rejected)
+{
+  du_param_config_request  req  = make_sib_update_request(sib25_info{});
+  du_param_config_response resp = du_mng->get_operation_configurator().handle_sync_operator_config(req);
+
+  dependencies.worker.run_pending_tasks();
+
+  ASSERT_FALSE(resp.success);
+  ASSERT_FALSE(dependencies.mac.mac_cell.last_cell_recfg_req.has_value());
 }
 
 // ============================================================================================

@@ -8,6 +8,7 @@
 #include "ocudu/adt/bounded_integer.h"
 #include "ocudu/ran/ntn.h"
 #include "ocudu/ran/plmn_identity.h"
+#include "ocudu/ran/reference_location.h"
 #include "ocudu/ran/sib/cell_reselection.h"
 #include "ocudu/ran/sib/sib_constants.h"
 #include "ocudu/ran/sib/sib_type.h"
@@ -203,9 +204,30 @@ struct sib19_info {
   std::optional<sat_switch_with_resync_t>                 sat_switch_with_resync;
 };
 
+/// TN coverage area information SIB contents, as per TS 38.331, Section 6.3.1, \e SIB25.
+struct sib25_info {
+  /// TN coverage area, as per TS 38.331, \e CoverageAreaInfo-r18.
+  struct coverage_area {
+    tn_area_id_t       tn_area_id;
+    reference_location ref_location;
+    /// Radius of the area around \c ref_location, in meters.
+    uint16_t distance_radius_m;
+  };
+  /// TN coverage areas. Max size \c MAX_NOF_TN_AREAS.
+  std::vector<coverage_area> coverage_areas;
+};
+
 /// \brief Variant type that can hold different types of SIBs that go in a SI message.
-using sib_info =
-    std::variant<sib2_info, sib3_info, sib4_info, sib5_info, sib6_info, sib7_info, sib8_info, sib16_info, sib19_info>;
+using sib_info = std::variant<sib2_info,
+                              sib3_info,
+                              sib4_info,
+                              sib5_info,
+                              sib6_info,
+                              sib7_info,
+                              sib8_info,
+                              sib16_info,
+                              sib19_info,
+                              sib25_info>;
 
 inline sib_type get_sib_info_type(const sib_info& sib)
 {
@@ -235,6 +257,9 @@ inline sib_type get_sib_info_type(const sib_info& sib)
   }
   if (std::holds_alternative<sib19_info>(sib)) {
     return sib_type::sib19;
+  }
+  if (std::holds_alternative<sib25_info>(sib)) {
+    return sib_type::sib25;
   }
   return sib_type::sib_invalid;
 }

@@ -37,6 +37,12 @@ static error_type<std::string> validate_new_sys_info(const sib_info& new_sys_inf
                       sib4->inter_freq_carrier_freq_list.size(),
                       MAX_NOF_SIB4_INTER_FREQ_CARRIERS));
     }
+  } else if (const auto* sib25 = std::get_if<sib25_info>(&new_sys_info)) {
+    if (sib25->coverage_areas.empty() or sib25->coverage_areas.size() > MAX_NOF_TN_AREAS) {
+      return make_unexpected(fmt::format("SIB25 'coverage_areas' contains {} entries, outside the range [1, {}]",
+                                         sib25->coverage_areas.size(),
+                                         MAX_NOF_TN_AREAS));
+    }
   }
   return {};
 }

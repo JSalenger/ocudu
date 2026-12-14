@@ -22,6 +22,7 @@ enum class sib_type : uint8_t {
   sib8        = 8,
   sib16       = 16,
   sib19       = 19,
+  sib25       = 25,
   sib_invalid = 255
 };
 

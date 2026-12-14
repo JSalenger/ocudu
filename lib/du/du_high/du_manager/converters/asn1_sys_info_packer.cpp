@@ -13,6 +13,8 @@
 #include "ocudu/asn1/rrc_nr/sys_info.h"
 #include "ocudu/du/du_cell_config.h"
 #include "ocudu/du/du_high/du_manager/cbs/cbs_encoder.h"
+#include "ocudu/lpp/reference_location.h"
+#include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/ran/band_helper.h"
 #include "ocudu/ran/sib/system_info_config.h"
 #include "ocudu/support/enum_utils.h"
@@ -373,6 +375,23 @@ static const sib_type_info* find_sib_content(const si_scheduling_info_config& si
   return it != si_cfg.sibs.end() ? &*it : nullptr;
 }
 
+/// Converts a release 17 or later SIB type into its \e SIB-TypeInfo-v1700 \e type1-r17 value.
+static asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_e_ make_asn1_sib_type_r17(sib_type sib)
+{
+  using type1 = asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts;
+  switch (sib) {
+    case sib_type::sib16:
+      return type1::sib_type16;
+    case sib_type::sib19:
+      return type1::sib_type19;
+    case sib_type::sib25:
+      return type1::sib_type25_v1800;
+    default:
+      ocudu_assertion_failure("SIB{} has no SIB-TypeInfo-v1700 type", sib);
+      return type1::nulltype;
+  }
+}
+
 static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg)
 {
   using namespace asn1::rrc_nr;
@@ -428,7 +447,7 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
         ret                               = asn1::number_to_enum(asn1_si.si_periodicity, cfg_si.si_period_radio_frames);
         ocudu_assert(ret, "Invalid SI period");
 
-        // Prepare a SchedulingInfo2-r17 element. This is used for R17 SIBs (SIB16, SIB19).
+        // Prepare a SchedulingInfo2-r17 element. This is used for R17 and later SIBs (SIB16, SIB19, SIB25).
         sched_info2_r17_s asn1_si_r17;
         asn1_si_r17.si_broadcast_status_r17.value = sched_info2_r17_s::si_broadcast_status_r17_opts::broadcasting;
         ret = asn1::number_to_enum(asn1_si_r17.si_periodicity_r17, cfg_si.si_period_radio_frames);
@@ -466,20 +485,11 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
                 asn1_si.sib_map_info.push_back(type_info);
               }
             } break;
-            case sib_type::sib16: {
+            case sib_type::sib16:
+            case sib_type::sib19:
+            case sib_type::sib25: {
               sib_type_info_v1700_s type_info2;
-              type_info2.sib_type_r17.set_type1_r17().value =
-                  sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type16;
-              if (matching_sib->value_tag.valid()) {
-                type_info2.value_tag_r17_present = true;
-                type_info2.value_tag_r17         = matching_sib->value_tag.value();
-              }
-              asn1_si_r17.sib_map_info_r17.push_back(type_info2);
-            } break;
-            case sib_type::sib19: {
-              sib_type_info_v1700_s type_info2;
-              type_info2.sib_type_r17.set_type1_r17().value =
-                  sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type19;
+              type_info2.sib_type_r17.set_type1_r17() = make_asn1_sib_type_r17(mapping_info);
               if (matching_sib->value_tag.valid()) {
                 type_info2.value_tag_r17_present = true;
                 type_info2.value_tag_r17         = matching_sib->value_tag.value();
@@ -656,6 +666,19 @@ static asn1::rrc_nr::sib4_s make_asn1_rrc_cell_sib4(const sib4_info& sib4_params
     sib4.inter_freq_carrier_freq_list.push_back(asn1_neigh_freq);
   }
 
+  // The v1800 list, when present, has one entry per entry of the base list.
+  const auto& freqs = sib4_params.inter_freq_carrier_freq_list;
+  if (std::any_of(freqs.begin(), freqs.end(), [](const auto& freq) { return not freq.tn_area_ids.empty(); })) {
+    sib4.inter_freq_carrier_freq_list_v1800.set_present();
+    for (const auto& freq : freqs) {
+      sib4.inter_freq_carrier_freq_list_v1800->push_back({});
+      inter_freq_carrier_freq_info_v1800_s& ext = sib4.inter_freq_carrier_freq_list_v1800->back();
+      for (tn_area_id_t id : freq.tn_area_ids) {
+        ext.tn_area_id_list_r18.push_back(id.value());
+      }
+    }
+  }
+
   return sib4;
 }
 
@@ -681,6 +704,19 @@ static asn1::rrc_nr::sib5_s make_asn1_rrc_cell_sib5(const sib5_info& sib5_params
     asn1_eutra_freq.p_max_eutra   = eutra_freq.p_max_eutra.value();
     sib5.carrier_freq_list_eutra.push_back(asn1_eutra_freq);
   }
+
+  // The v1800 list, when present, has one entry per entry of the base list.
+  const auto& freqs = sib5_params.carrier_freq_list_eutra;
+  if (std::any_of(freqs.begin(), freqs.end(), [](const auto& freq) { return not freq.tn_area_ids.empty(); })) {
+    sib5.carrier_freq_list_eutra_v1800.set_present();
+    for (const auto& freq : freqs) {
+      sib5.carrier_freq_list_eutra_v1800->push_back({});
+      carrier_freq_eutra_v1800_s& ext = sib5.carrier_freq_list_eutra_v1800->back();
+      for (tn_area_id_t id : freq.tn_area_ids) {
+        ext.tn_area_id_list_r18.push_back(id.value());
+      }
+    }
+  }
   return sib5;
 }
 
@@ -692,6 +728,19 @@ static asn1::rrc_nr::sib6_s make_asn1_rrc_cell_sib6(const sib6_info& sib6_params
   sib6.serial_num.from_number(sib6_params.serial_number);
   sib6.warning_type.from_number(sib6_params.warning_type);
   return sib6;
+}
+
+static asn1::rrc_nr::sib25_r18_s make_asn1_rrc_cell_sib25(const sib25_info& sib25_params)
+{
+  asn1::rrc_nr::sib25_r18_s sib25;
+  for (const auto& area : sib25_params.coverage_areas) {
+    sib25.coverage_area_info_list_r18.push_back({});
+    asn1::rrc_nr::coverage_area_info_r18_s& out = sib25.coverage_area_info_list_r18.back();
+    out.tn_area_id_r18                          = area.tn_area_id.value();
+    out.tn_ref_location_r18                     = lpp::pack_reference_location(area.ref_location);
+    out.tn_distance_radius_r18                  = area.distance_radius_m;
+  }
+  return sib25;
 }
 
 static asn1::rrc_nr::sib16_r17_s make_asn1_rrc_cell_sib16(const sib16_info& sib16_params)
@@ -1011,12 +1060,19 @@ make_asn1_rrc_sib_item(const sib_info& sib)
       out_sib              = make_asn1_rrc_cell_sib19(cfg);
       break;
     }
+    case sib_type::sib25: {
+      ret.front().set_sib25_v1800() = make_asn1_rrc_cell_sib25(std::get<sib25_info>(sib));
+      break;
+    }
     default:
       ocudu_assertion_failure("Invalid SIB type");
   }
 
   return ret;
 }
+
+/// Maximum size of SIB1 or of an SI message, as per TS 38.331, Section 5.2.1.
+static constexpr units::bits max_si_message_size{2976};
 
 /// Packs an SI message into a byte buffer.
 static void pack_si_message(byte_buffer& buffer, const asn1::rrc_nr::bcch_dl_sch_msg_s& msg)
@@ -1026,6 +1082,12 @@ static void pack_si_message(byte_buffer& buffer, const asn1::rrc_nr::bcch_dl_sch
   asn1::OCUDUASN_CODE ret = asn1::pack(bref, msg);
 
   ocudu_assert(ret == asn1::OCUDUASN_SUCCESS, "Failed to pack SI message");
+
+  const units::bits size{static_cast<unsigned>(bref.distance())};
+  if (size > max_si_message_size) {
+    ocudulog::fetch_basic_logger("DU-MNG").warning(
+        "BCCH-DL-SCH message exceeds the maximum SI message size. size={}bits max={}bits", size, max_si_message_size);
+  }
 }
 
 static std::string bcch_dl_sch_msg_to_json(const asn1::rrc_nr::bcch_dl_sch_msg_s& msg)

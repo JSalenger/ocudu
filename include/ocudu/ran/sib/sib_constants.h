@@ -14,4 +14,7 @@ constexpr unsigned MAX_NOF_SIB3_INTRA_FREQ_CELLS = 16;
 /// Maximum number of entries in \c inter_freq_carrier_freq_list of SIB4. See TS 38.331, \c maxFreq.
 constexpr unsigned MAX_NOF_SIB4_INTER_FREQ_CARRIERS = 8;
 
+/// Maximum number of TN coverage areas, as per TS 38.331, Section 6.4, \e maxTN-AreaInfo-r18.
+constexpr unsigned MAX_NOF_TN_AREAS = 32;
+
 } // namespace ocudu

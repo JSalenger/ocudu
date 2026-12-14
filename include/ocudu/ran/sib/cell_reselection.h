@@ -6,7 +6,9 @@
 #pragma once
 
 #include "ocudu/adt/bounded_integer.h"
+#include "ocudu/adt/static_vector.h"
 #include "ocudu/ran/pci.h"
+#include "ocudu/ran/sib/sib_constants.h"
 #include "ocudu/ran/subcarrier_spacing.h"
 #include <optional>
 
@@ -98,6 +100,12 @@ enum class q_offset_range_t {
   db24  = 24
 };
 
+/// TN coverage area identity, as per TS 38.331, Section 6.3.2, \e TN-AreaId-r18.
+using tn_area_id_t = bounded_integer<uint8_t, 1, MAX_NOF_TN_AREAS>;
+
+/// TN coverage areas of a carrier frequency, as per TS 38.304, Section 5.2.4.7.0, \e tn-AreaIdList.
+using tn_area_id_list = static_vector<tn_area_id_t, MAX_NOF_TN_AREAS>;
+
 /// \brief Intra-frequency neighbor cell information for cell reselection. See "IntraFreqNeighCellInfo" in TS 38.331.
 struct intra_freq_neigh_cell_info {
   /// Physical cell identifier.
@@ -131,6 +139,8 @@ struct inter_freq_carrier_freq_info {
   //
   // Frequency specific offset for equal priority NR frequencies.
   q_offset_range_t q_offset_freq = q_offset_range_t::db0;
+  /// TN coverage areas of this frequency, listed in SIB25.
+  tn_area_id_list tn_area_ids;
 };
 
 /// \brief IE "EUTRA-AllowedMeasBandwidth" in TS 38.331.
@@ -175,6 +185,8 @@ struct carrier_freq_eutra {
   bounded_integer<int8_t, -34, -3> q_qual_min;
   /// The maximum allowed transmission power in dBm on the (uplink) carrier frequency, see TS 36.304.
   bounded_integer<int8_t, -30, 33> p_max_eutra;
+  /// TN coverage areas of this frequency, listed in SIB25.
+  tn_area_id_list tn_area_ids;
 };
 
 } // namespace ocudu
