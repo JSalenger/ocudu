@@ -5,7 +5,8 @@
 
 #pragma once
 
-#include "pcap_executor_mapper.h"
+#include "apps/helpers/pcap/pcap_executor_mapper.h"
+#include "apps/helpers/pcap/pcap_executor_mapper_impl.h"
 #include "worker_manager_config.h"
 #include "ocudu/cu_cp/cu_cp_executor_mapper.h"
 #include "ocudu/cu_up/cu_up_executor_mapper.h"
@@ -18,15 +19,6 @@
 #include "ocudu/support/executors/task_executor.h"
 
 namespace ocudu {
-
-/// Mapper of PCAP executors for the APP.
-class gnb_pcap_executor_mapper : public du_pcap_executor_mapper,
-                                 public cu_cp_pcap_executor_mapper,
-                                 public cu_up_pcap_executor_mapper
-{
-public:
-  virtual ~gnb_pcap_executor_mapper() = default;
-};
 
 /// Manages the workers of the app.
 struct worker_manager {
@@ -131,7 +123,7 @@ private:
   /// Serialized executor used for the FAPI control procedures.
   task_executor* fapi_ctrl_exec = nullptr;
 
-  std::unique_ptr<gnb_pcap_executor_mapper> pcap_exec_mapper;
+  std::unique_ptr<pcap_executor_mapper_impl> pcap_exec_mapper;
 
   /// Dummy RU executor mapper.
   std::unique_ptr<ru_dummy_executor_mapper> dummy_exec_mapper;
@@ -189,7 +181,7 @@ private:
 
   void create_support_strands(const worker_manager_config& config);
 
-  void add_pcap_strands(const worker_manager_config::pcap_config& config);
+  void add_pcap_strands(const pcap_executor_mapper_config& config);
 
   /// Helper method that creates the CU-CP executors.
   void create_cu_cp_executors(const worker_manager_config::cu_cp_config& config, timer_manager& timers);

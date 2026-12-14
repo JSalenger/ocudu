@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "apps/services/worker_manager/pcap_executor_mapper.h"
+#include "apps/helpers/pcap/pcap_executor_mapper.h"
 #include "apps/units/o_cu_cp/o_cu_cp_unit_config.h"
 #include "ocudu/pcap/dlt_pcap.h"
 #include "ocudu/support/signal_observer.h"

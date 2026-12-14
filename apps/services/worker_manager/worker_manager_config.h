@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "apps/helpers/pcap/pcap_executor_mapper_config.h"
 #include "os_sched_affinity_manager.h"
 
 namespace ocudu {
@@ -102,20 +103,6 @@ struct worker_manager_config {
   /// CU-CP executor configuration.
   struct cu_cp_config {};
 
-  /// PCAP worker configuration.
-  struct pcap_config {
-    bool is_f1ap_enabled = false;
-    bool is_ngap_enabled = false;
-    bool is_e1ap_enabled = false;
-    bool is_xnap_enabled = false;
-    bool is_e2ap_enabled = false;
-    bool is_ngu_enabled  = false;
-    bool is_f1u_enabled  = false;
-    bool is_xnu_enabled  = false;
-    bool is_mac_enabled  = false;
-    bool is_rlc_enabled  = false;
-  };
-
   /// Size, in number of threads, of the main thread pool.
   std::optional<unsigned> nof_main_pool_threads;
   /// Main thread pool task queue size.
@@ -125,7 +112,7 @@ struct worker_manager_config {
   /// Main thread pool CPU bitmasks.
   os_sched_affinity_config main_pool_affinity_cfg;
   /// PCAP configuration.
-  pcap_config pcap_cfg;
+  pcap_executor_mapper_config pcap_cfg;
   /// Timer config.
   timer_manager* app_timers = nullptr;
   /// Vector of affinities mask indexed by cell.

@@ -8,6 +8,7 @@ add_subdirectory(metrics)
 set(SOURCES
         fapi_dummy/fapi_dummy_o_du_factory.cpp
         fapi_dummy/fapi_dummy_o_du_impl.cpp
+        du_low_cell_params.cpp
         flexible_o_du_factory.cpp
         flexible_o_du_impl.cpp
         flexible_o_du_metrics_aggregator.cpp

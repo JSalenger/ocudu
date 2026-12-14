@@ -4,6 +4,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "worker_manager.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
 #include "ocudu/adt/byte_buffer.h"
 #include "ocudu/adt/mpmc_queue.h"
 #include "ocudu/ocudulog/ocudulog.h"
@@ -14,8 +15,6 @@
 #include "ocudu/support/executors/strand_executor.h"
 
 using namespace ocudu;
-
-static const uint32_t task_worker_queue_size = 2048;
 
 namespace {
 
@@ -38,56 +37,6 @@ public:
 
 private:
   timer_manager& timers;
-};
-
-class pcap_executor_mapper_impl final : public gnb_pcap_executor_mapper
-{
-public:
-  pcap_executor_mapper_impl(const worker_manager_config::pcap_config& config, task_executor& pool_task_exec)
-  {
-    // These layers have very low throughput, so no point in instantiating more than one strand.
-    // This means that there is no parallelization in pcap writing across these layers.
-    if (config.is_f1ap_enabled or config.is_ngap_enabled or config.is_xnap_enabled or config.is_e1ap_enabled or
-        config.is_e2ap_enabled) {
-      common_exec =
-          make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(pool_task_exec, task_worker_queue_size);
-    }
-
-    if (config.is_ngu_enabled) {
-      ngu_exec = make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(pool_task_exec, task_worker_queue_size);
-    }
-    if (config.is_f1u_enabled) {
-      f1u_exec = make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(pool_task_exec, task_worker_queue_size);
-    }
-    if (config.is_xnu_enabled) {
-      xnu_exec = make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(pool_task_exec, task_worker_queue_size);
-    }
-    if (config.is_mac_enabled) {
-      mac_exec = make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(pool_task_exec, task_worker_queue_size);
-    }
-    if (config.is_rlc_enabled) {
-      rlc_exec = make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(pool_task_exec, task_worker_queue_size);
-    }
-  }
-
-  task_executor& get_f1ap_executor() override { return *common_exec; }
-  task_executor& get_ngap_executor() override { return *common_exec; }
-  task_executor& get_xnap_executor() override { return *common_exec; }
-  task_executor& get_e1ap_executor() override { return *common_exec; }
-  task_executor& get_e2ap_executor() override { return *common_exec; }
-  task_executor& get_ngu_executor() override { return *ngu_exec; }
-  task_executor& get_f1u_executor() override { return *f1u_exec; }
-  task_executor& get_xnu_executor() override { return *xnu_exec; }
-  task_executor& get_mac_executor() override { return *mac_exec; }
-  task_executor& get_rlc_executor() override { return *rlc_exec; }
-
-private:
-  std::unique_ptr<task_executor> common_exec;
-  std::unique_ptr<task_executor> ngu_exec;
-  std::unique_ptr<task_executor> f1u_exec;
-  std::unique_ptr<task_executor> xnu_exec;
-  std::unique_ptr<task_executor> mac_exec;
-  std::unique_ptr<task_executor> rlc_exec;
 };
 
 } // namespace
@@ -219,7 +168,7 @@ void worker_manager::create_prio_worker(const std::string&                      
   }
 }
 
-void worker_manager::add_pcap_strands(const worker_manager_config::pcap_config& config)
+void worker_manager::add_pcap_strands(const pcap_executor_mapper_config& config)
 {
   using namespace execution_config_helper;
 
@@ -240,7 +189,7 @@ void worker_manager::create_cu_up_executors(const worker_manager_config::cu_up_c
 
   cu_up_exec_mapper =
       ocuup::make_cu_up_executor_mapper(ocuup::strand_based_executor_config{config.max_nof_ue_strands,
-                                                                            task_worker_queue_size,
+                                                                            default_task_queue_size,
                                                                             config.dl_ue_executor_queue_size,
                                                                             config.ul_ue_executor_queue_size,
                                                                             config.ctrl_ue_executor_queue_size,
@@ -260,17 +209,17 @@ void worker_manager::create_du_high_executors(const worker_manager_config::du_hi
 
   odu::du_high_executor_config::strand_based_worker_pool pool_desc;
   pool_desc.nof_cells                  = du_hi.nof_cells;
-  pool_desc.default_task_queue_size    = task_worker_queue_size;
+  pool_desc.default_task_queue_size    = default_task_queue_size;
   pool_desc.pool_executors             = {rt_hi_prio_exec};
   cfg.cell_executors                   = pool_desc;
   cfg.ue_executors.policy              = odu::du_high_executor_config::ue_executor_config::map_policy::per_cell;
   cfg.ue_executors.max_nof_strands     = 1;
-  cfg.ue_executors.ctrl_queue_size     = task_worker_queue_size;
+  cfg.ue_executors.ctrl_queue_size     = default_task_queue_size;
   cfg.ue_executors.pdu_queue_size      = du_hi.ue_data_tasks_queue_size;
   cfg.ue_executors.pool_executor       = non_rt_medium_prio_exec;
   cfg.ue_executors.f1u_reader_executor = non_rt_low_prio_exec;
   cfg.ue_executors.rlc_shared_low_prio_executor = non_rt_low_prio_exec;
-  cfg.ctrl_executors.task_queue_size            = task_worker_queue_size;
+  cfg.ctrl_executors.task_queue_size            = default_task_queue_size;
   cfg.ctrl_executors.pool_executor              = non_rt_hi_prio_exec;
   cfg.is_rt_mode_enabled                        = du_hi.is_rt_mode_enabled;
   cfg.trace_exec_tasks                          = du_hi.executor_tracing_enable;
@@ -280,7 +229,7 @@ void worker_manager::create_du_high_executors(const worker_manager_config::du_hi
 
   // FAPI control strand configuration and instantiation.
   auto fapi_ctrl_strand =
-      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_medium_prio_exec, task_worker_queue_size);
+      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_medium_prio_exec, default_task_queue_size);
   fapi_ctrl_exec = fapi_ctrl_strand.get();
   executor_decorators_exec.push_back(std::move(fapi_ctrl_strand));
 }
@@ -473,13 +422,13 @@ void worker_manager::create_support_strands(const worker_manager_config& worker_
 
   // Metrics strand configuration and instantiation.
   auto metric_strand =
-      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_medium_prio_exec, task_worker_queue_size);
+      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_medium_prio_exec, default_task_queue_size);
   metrics_exec = metric_strand.get();
   executor_decorators_exec.push_back(std::move(metric_strand));
 
   // Timer source strand configuration and instantiation.
   auto timer_source_strand =
-      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_hi_prio_exec, task_worker_queue_size);
+      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_hi_prio_exec, default_task_queue_size);
   timer_source_exec = timer_source_strand.get();
   executor_decorators_exec.push_back(std::move(timer_source_strand));
 }
@@ -498,7 +447,7 @@ void worker_manager::create_du_low_executors(const worker_manager_config::du_low
     // The PHY worker is not pinned, as it only runs in non realtime mode.
     create_prio_worker("phy_worker",
                        "phy_exec",
-                       task_worker_queue_size,
+                       default_task_queue_size,
                        concurrent_queue_policy::locking_mpsc,
                        std::nullopt,
                        {},
@@ -580,7 +529,7 @@ void worker_manager::create_ofh_executors(const worker_manager_config::ru_ofh_co
       const std::string exec_name = "ru_txrx_exec_#" + std::to_string(i);
 
       const single_worker ru_worker{name,
-                                    {exec_name, concurrent_queue_policy::lockfree_mpmc, task_worker_queue_size},
+                                    {exec_name, concurrent_queue_policy::lockfree_mpmc, default_task_queue_size},
                                     std::chrono::microseconds{1},
                                     os_thread_realtime_priority::max() - 1,
                                     ru_txrx_affinity_masks[i]};
@@ -605,7 +554,7 @@ void worker_manager::create_split6_executors()
   const std::string exec_name = "split6_exec";
 
   const single_worker split6_worker{name,
-                                    {exec_name, concurrent_queue_policy::lockfree_mpmc, task_worker_queue_size},
+                                    {exec_name, concurrent_queue_policy::lockfree_mpmc, default_task_queue_size},
                                     std::chrono::microseconds{10},
                                     os_thread_realtime_priority::max() - 1};
   if (!exec_mng.add_execution_context(create_execution_context(split6_worker))) {
@@ -626,7 +575,7 @@ void worker_manager::create_split6_executors()
 
   // Split6 control executor.
   auto split6_ctrl_strand =
-      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_medium_prio_exec, task_worker_queue_size);
+      make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(non_rt_medium_prio_exec, default_task_queue_size);
   if (exec_metrics_channel_registry) {
     execution_decoration_config cfg;
     cfg.metrics.emplace("split6_ctrl_exec", *exec_metrics_channel_registry, false);
@@ -646,7 +595,7 @@ void worker_manager::create_lower_phy_executors(const worker_manager_config::ru_
   // Radio Unit worker and executor. As the radio is unique per application, use the first cell of the affinity manager.
   create_prio_worker("radio",
                      "radio_exec",
-                     task_worker_queue_size,
+                     default_task_queue_size,
                      concurrent_queue_policy::lockfree_mpmc,
                      std::chrono::microseconds{50},
                      affinity_mng.front().calcute_affinity_mask(sched_affinity_mask_types::ru));
@@ -811,7 +760,7 @@ void worker_manager::create_fapi_dummy_executors(const worker_manager_config::fa
 
   for (unsigned i_cell = 0; i_cell != config.nof_cells; ++i_cell) {
     auto sector_strand =
-        make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(rt_hi_prio_exec, task_worker_queue_size);
+        make_task_strand_ptr<concurrent_queue_policy::lockfree_mpmc>(rt_hi_prio_exec, default_task_queue_size);
     if (exec_metrics_channel_registry) {
       execution_decoration_config cfg;
       cfg.metrics.emplace(fmt::format("fapi_dummy_sector_exec#{}", i_cell), *exec_metrics_channel_registry, false);
