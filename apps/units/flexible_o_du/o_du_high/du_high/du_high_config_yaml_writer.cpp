@@ -247,6 +247,9 @@ static YAML::Node build_du_high_sib4_section(const du_high_unit_sib_config::sib4
     carrier_node["thresh_x_high_p"]            = carrier.thresh_x_high_p;
     carrier_node["thresh_x_low_p"]             = carrier.thresh_x_low_p;
     carrier_node["q_offset_freq"]              = carrier.q_offset_freq;
+    if (!carrier.tn_area_id_list.empty()) {
+      carrier_node["tn_area_id_list"] = carrier.tn_area_id_list;
+    }
     node["inter_freq_carrier_freq_list"].push_back(carrier_node);
   }
 
@@ -271,7 +274,26 @@ static YAML::Node build_du_high_sib5_section(const du_high_unit_sib_config::sib5
     carrier_node["q_rx_lev_min"]  = carrier.q_rx_lev_min;
     carrier_node["q_qual_min"]    = carrier.q_qual_min;
     carrier_node["p_max_eutra"]   = carrier.p_max_eutra;
+    if (!carrier.tn_area_id_list.empty()) {
+      carrier_node["tn_area_id_list"] = carrier.tn_area_id_list;
+    }
     node["carrier_freq_list_eutra"].push_back(carrier_node);
+  }
+
+  return node;
+}
+
+static YAML::Node build_du_high_sib25_section(const du_high_unit_sib_config::sib25_config& config)
+{
+  YAML::Node node;
+
+  for (const auto& area : config.coverage_area_info_list) {
+    YAML::Node area_node;
+    area_node["tn_area_id"]      = area.tn_area_id;
+    area_node["latitude"]        = area.latitude;
+    area_node["longitude"]       = area.longitude;
+    area_node["distance_radius"] = area.distance_radius_m;
+    node["coverage_area_info_list"].push_back(area_node);
   }
 
   return node;
@@ -346,6 +368,9 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   }
   if (config.sib16_cfg.has_value()) {
     node["sib16"] = build_du_high_sib16_section(config.sib16_cfg.value());
+  }
+  if (config.sib25_cfg.has_value()) {
+    node["sib25"] = build_du_high_sib25_section(config.sib25_cfg.value());
   }
 
   if (config.etws_cfg.has_value()) {

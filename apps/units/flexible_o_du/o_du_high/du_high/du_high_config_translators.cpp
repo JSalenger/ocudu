@@ -244,6 +244,15 @@ static sib3_info create_sib3_info(const du_high_unit_sib_config::sib3_config& co
   return sib3;
 }
 
+static tn_area_id_list create_tn_area_id_list(span<const unsigned> ids)
+{
+  tn_area_id_list list;
+  for (unsigned id : ids) {
+    list.push_back(tn_area_id_t{static_cast<uint8_t>(id)});
+  }
+  return list;
+}
+
 static sib4_info create_sib4_info(const du_high_unit_sib_config::sib4_config& config)
 {
   sib4_info sib4;
@@ -256,6 +265,7 @@ static sib4_info create_sib4_info(const du_high_unit_sib_config::sib4_config& co
     info.thresh_x_high_p            = carrier.thresh_x_high_p / 2;
     info.thresh_x_low_p             = carrier.thresh_x_low_p / 2;
     info.q_offset_freq              = static_cast<q_offset_range_t>(carrier.q_offset_freq);
+    info.tn_area_ids                = create_tn_area_id_list(carrier.tn_area_id_list);
     sib4.inter_freq_carrier_freq_list.push_back(info);
   }
   return sib4;
@@ -276,9 +286,21 @@ static sib5_info create_sib5_info(const du_high_unit_sib_config::sib5_config& co
     info.q_rx_lev_min              = carrier.q_rx_lev_min / 2;
     info.q_qual_min                = carrier.q_qual_min;
     info.p_max_eutra               = carrier.p_max_eutra;
+    info.tn_area_ids               = create_tn_area_id_list(carrier.tn_area_id_list);
     sib5.carrier_freq_list_eutra.push_back(info);
   }
   return sib5;
+}
+
+static sib25_info create_sib25_info(const du_high_unit_sib_config::sib25_config& config)
+{
+  sib25_info sib25;
+  for (const auto& area : config.coverage_area_info_list) {
+    sib25.coverage_areas.push_back({tn_area_id_t{static_cast<uint8_t>(area.tn_area_id)},
+                                    reference_location{area.latitude, area.longitude},
+                                    static_cast<uint16_t>(area.distance_radius_m)});
+  }
+  return sib25;
 }
 
 static sib6_info create_sib6_info(const du_high_unit_sib_config::etws_config::test_config& cfg)
@@ -631,6 +653,13 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
                        "the si_sched_info list\n");
         }
         item = create_sib19_info(cell_cfg.ntn_cfg.value());
+      } break;
+      case 25: {
+        if (!sib_cfg.sib25_cfg.has_value()) {
+          report_error("SIB-25 cannot be scheduled without SIB25 config. Set the SIB25 config or remove SIB-25 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib25_info(sib_cfg.sib25_cfg.value());
       } break;
       default:
         report_error("SIB{} not supported\n", sib_id);

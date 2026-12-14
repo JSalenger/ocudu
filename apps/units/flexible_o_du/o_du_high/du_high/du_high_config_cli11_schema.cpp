@@ -1688,7 +1688,7 @@ static void configure_cli11_si_sched_info(CLI::App& app, du_high_unit_sib_config
              "Mapping of SIB types to SI-messages. SIB numbers should not be repeated")
       ->default_function(get_vector_default_function(span<const uint8_t>(si_sched_info.sib_mapping_info)))
       ->capture_default_str()
-      ->enum_values({2, 3, 4, 5, 6, 7, 8, 16, 19});
+      ->enum_values({2, 3, 4, 5, 6, 7, 8, 16, 19, 25});
   add_option(
       app, "--si_window_position", si_sched_info.si_window_position, "SI window position of the associated SI-message")
       ->capture_default_str()
@@ -2018,6 +2018,8 @@ static void configure_cli11_inter_freq_carrier_freq_info_args(
       ->capture_default_str()
       ->enum_values({-24, -22, -20, -18, -16, -14, -12, -10, -8, -6, -5, -4, -3, -2, -1, 0,
                      1,   2,   3,   4,   5,   6,   8,   10,  12, 14, 16, 18, 20, 22, 24});
+  add_option(app, "--tn_area_id_list", config.tn_area_id_list, "SIB25 TN areas that cover this frequency")
+      ->check(CLI::Range(1U, MAX_NOF_TN_AREAS));
 }
 
 static void configure_cli11_sib4_config_args(CLI::App& app, du_high_unit_sib_config::sib4_config& sib4_cfg)
@@ -2075,6 +2077,8 @@ configure_cli11_carrier_freq_eutra_args(CLI::App&                               
              "Maximum allowed transmission power in dBm on the (uplink) carrier frequency.")
       ->capture_default_str()
       ->range(-30, 33);
+  add_option(app, "--tn_area_id_list", config.tn_area_id_list, "SIB25 TN areas that cover this frequency")
+      ->check(CLI::Range(1U, MAX_NOF_TN_AREAS));
 }
 
 static void configure_cli11_sib5_config_args(CLI::App& app, du_high_unit_sib_config::sib5_config& sib5_cfg)
@@ -2090,6 +2094,31 @@ static void configure_cli11_sib5_config_args(CLI::App& app, du_high_unit_sib_con
       sib5_cfg.carrier_freq_list_eutra,
       configure_cli11_carrier_freq_eutra_args,
       "EUTRA carrier frequency list");
+}
+
+static void configure_cli11_sib25_coverage_area_args(CLI::App&                                                    app,
+                                                     du_high_unit_sib_config::sib25_config::coverage_area_config& area)
+{
+  add_option(app, "--tn_area_id", area.tn_area_id, "TN area identity")->required()->range(1U, MAX_NOF_TN_AREAS);
+  add_option(app, "--latitude", area.latitude, "Latitude of the area reference location in degrees")
+      ->required()
+      ->range(-90.0, 90.0);
+  add_option(app, "--longitude", area.longitude, "Longitude of the area reference location in degrees")
+      ->required()
+      ->range(-180.0, 180.0);
+  add_option(app, "--distance_radius", area.distance_radius_m, "Radius of the area in meters")
+      ->required()
+      ->range(0U, 65535U);
+}
+
+static void configure_cli11_sib25_config_args(CLI::App& app, du_high_unit_sib_config::sib25_config& sib25_cfg)
+{
+  add_option_object_list<du_high_unit_sib_config::sib25_config::coverage_area_config>(
+      app,
+      "--coverage_area_info_list",
+      sib25_cfg.coverage_area_info_list,
+      configure_cli11_sib25_coverage_area_args,
+      "TN coverage areas");
 }
 
 static void configure_cli11_sib16_slice_info_args(CLI::App&                                                 app,
@@ -2316,6 +2345,18 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     CLI::App* sub_cmd = app.get_subcommand("sib16");
     if (sub_cmd->count() != 0) {
       sib_params.sib16_cfg.emplace(*sib16_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib25_subcmd = add_subcommand(app, "sib25", "SIB25 parameters");
+  auto      sib25_cfg    = std::make_shared<du_high_unit_sib_config::sib25_config>();
+  configure_cli11_sib25_config_args(*sib25_subcmd, *sib25_cfg);
+  sib25_subcmd->parse_complete_callback([&app, &sib_params, sib25_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib25");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib25_cfg.emplace(*sib25_cfg);
     } else {
       sub_cmd->disabled();
     }

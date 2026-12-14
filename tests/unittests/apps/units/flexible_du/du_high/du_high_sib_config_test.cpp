@@ -375,3 +375,80 @@ TEST(du_high_sib_config_test, rlm_resource_type_survives_yaml_serialization)
     EXPECT_EQ(roundtrip.cells_cfg[1].cell.rlm_cfg.resource_type, rlm_resource_type::default_type);
   }
 }
+
+/// Cell broadcasting SIB4 and SIB25, with one SIB4 frequency in TN area 3.
+static constexpr const char* sib25_cell_yaml = R"(
+cell_cfg:
+  dl_arfcn: 642024
+  channel_bandwidth_MHz: 20
+  common_scs: 30
+  sib:
+    si_sched_info:
+      - sib_mapping: [4]
+        si_period: 16
+      - sib_mapping: [25]
+        si_period: 32
+        si_window_position: 2
+    sib4:
+      inter_freq_carrier_freq_list:
+        - arfcn: 649632
+          tn_area_id_list: [3]
+    sib25:
+      coverage_area_info_list:
+        - tn_area_id: 3
+          latitude: 48.85
+          longitude: 2.35
+          distance_radius: 5000
+)";
+
+TEST(du_high_sib_config_test, sib25_settings_survive_yaml_serialization_and_translation)
+{
+  du_high_parsed_config parsed;
+  parsed.config = parse_config(sib25_cell_yaml);
+  ASSERT_TRUE(validate_du_high_config(parsed.config));
+
+  YAML::Node node;
+  fill_du_high_config_in_yaml_schema(node, parsed);
+  const si_scheduling_info_config si_config = si_config_of(parse_config(YAML::Dump(node)));
+
+  ASSERT_TRUE(has_content_for(si_config, sib_type::sib25));
+  for (const sib_type_info& entry : si_config.sibs) {
+    if (const auto* sib25 = std::get_if<sib25_info>(&entry.content)) {
+      ASSERT_EQ(sib25->coverage_areas.size(), 1);
+      EXPECT_EQ(sib25->coverage_areas[0].tn_area_id.value(), 3);
+      EXPECT_DOUBLE_EQ(sib25->coverage_areas[0].ref_location.latitude, 48.85);
+      EXPECT_DOUBLE_EQ(sib25->coverage_areas[0].ref_location.longitude, 2.35);
+      EXPECT_EQ(sib25->coverage_areas[0].distance_radius_m, 5000);
+    }
+    if (const auto* sib4 = std::get_if<sib4_info>(&entry.content)) {
+      ASSERT_EQ(sib4->inter_freq_carrier_freq_list.size(), 1);
+      ASSERT_EQ(sib4->inter_freq_carrier_freq_list[0].tn_area_ids.size(), 1);
+      EXPECT_EQ(sib4->inter_freq_carrier_freq_list[0].tn_area_ids[0].value(), 3);
+    }
+  }
+}
+
+TEST(du_high_sib_config_test, tn_area_not_listed_in_sib25_is_rejected)
+{
+  du_high_unit_config cfg = parse_config(sib25_cell_yaml);
+  cfg.cells_cfg[0].cell.sib_cfg.sib4_cfg->inter_freq_carrier_freq_list[0].tn_area_id_list = {3, 4};
+
+  EXPECT_FALSE(validate_du_high_config(cfg));
+}
+
+TEST(du_high_sib_config_test, tn_area_listed_twice_in_sib25_is_rejected)
+{
+  du_high_unit_config cfg   = parse_config(sib25_cell_yaml);
+  auto&               areas = cfg.cells_cfg[0].cell.sib_cfg.sib25_cfg->coverage_area_info_list;
+  areas.push_back(areas.front());
+
+  EXPECT_FALSE(validate_du_high_config(cfg));
+}
+
+TEST(du_high_sib_config_test, tn_area_id_list_without_sib25_scheduled_is_rejected)
+{
+  du_high_unit_config cfg = parse_config(sib25_cell_yaml);
+  cfg.cells_cfg[0].cell.sib_cfg.si_sched_info.pop_back();
+
+  EXPECT_FALSE(validate_du_high_config(cfg));
+}

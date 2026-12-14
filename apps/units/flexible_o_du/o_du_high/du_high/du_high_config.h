@@ -939,6 +939,8 @@ struct du_high_unit_sib_config {
       /// Frequency specific offset in dB for equal priority NR frequencies. Values: {-24, ... , 24}.
       /// \remark Not all values in that range are allowed, see \ref q_offset_range_t.
       int q_offset_freq = 0;
+      /// TN areas, listed in SIB25, that cover this frequency. Values: {1, ..., 32}.
+      std::vector<unsigned> tn_area_id_list;
     };
     /// List of neighbouring carrier frequencies and frequency specific cell reselection information.
     std::vector<inter_freq_carrier_freq_config> inter_freq_carrier_freq_list;
@@ -964,6 +966,8 @@ struct du_high_unit_sib_config {
       int q_qual_min = -34;
       /// Maximum allowed transmission power in dBm on the (uplink) carrier frequency. Values: {-30, ..., 33}.
       int p_max_eutra = 33;
+      /// TN areas, listed in SIB25, that cover this frequency. Values: {1, ..., 32}.
+      std::vector<unsigned> tn_area_id_list;
     };
     /// Cell reselection timer value in seconds. Values: {0, ..., 7}.
     unsigned t_reselection_eutra;
@@ -994,6 +998,21 @@ struct du_high_unit_sib_config {
 
     /// Indicates the cell reselection priorities for slicing. Max list size is 9.
     std::vector<freq_priority_slicing_config> freq_prio_list_slicing;
+  };
+
+  struct sib25_config {
+    struct coverage_area_config {
+      /// TN area identity. Values: {1, ..., 32}.
+      unsigned tn_area_id = 1;
+      /// Latitude of the area reference location, in degrees. Values: {-90, ..., 90}.
+      double latitude = 0.0;
+      /// Longitude of the area reference location, in degrees. Values: {-180, ..., 180}.
+      double longitude = 0.0;
+      /// Radius of the area around its reference location, in meters. Values: {0, ..., 65535}.
+      unsigned distance_radius_m = 0;
+    };
+    /// TN coverage areas. Max list size is 32.
+    std::vector<coverage_area_config> coverage_area_info_list;
   };
 
   /// \brief Earthquake and Tsunami Warning System (ETWS) configuration.
@@ -1126,6 +1145,8 @@ struct du_high_unit_sib_config {
   std::optional<sib5_config> sib5_cfg;
   /// SIB16 configuration parameters.
   std::optional<sib16_config> sib16_cfg;
+  /// SIB25 configuration parameters.
+  std::optional<sib25_config> sib25_cfg;
   /// Parameters of the SIB19.
   sib19_info sib19;
   /// ETWS configuration parameters.

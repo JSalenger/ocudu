@@ -19,6 +19,7 @@
 #include "ocudu/ran/pucch/pucch_mapping.h"
 #include "ocudu/ran/pusch/pusch_constants.h"
 #include "ocudu/ran/rb_id.h"
+#include "ocudu/ran/sib/sib_constants.h"
 #include "ocudu/ran/ssb/ssb_mapping.h"
 #include "ocudu/ran/transform_precoding/transform_precoding_helpers.h"
 #include "ocudu/rlc/rlc_config.h"
@@ -1764,6 +1765,82 @@ static bool validate_dl_ul_arfcn_and_band(const du_high_unit_base_cell_config& c
   return true;
 }
 
+/// Validates the TN area identities of a SIB4 or SIB5 frequency against the areas that SIB25 lists.
+static bool validate_freq_tn_area_ids(span<const unsigned>      ids,
+                                      const std::set<unsigned>& sib25_area_ids,
+                                      std::string_view          sib_name,
+                                      unsigned                  arfcn)
+{
+  if (ids.size() > MAX_NOF_TN_AREAS) {
+    fmt::print("{} frequency {} lists more than {} TN areas.\n", sib_name, arfcn, MAX_NOF_TN_AREAS);
+    return false;
+  }
+  std::set<unsigned> seen;
+  for (unsigned id : ids) {
+    if (not seen.insert(id).second) {
+      fmt::print("{} frequency {} lists TN area {} more than once.\n", sib_name, arfcn, id);
+      return false;
+    }
+    if (sib25_area_ids.count(id) == 0) {
+      fmt::print("{} frequency {} refers to TN area {}, which no scheduled SIB25 lists.\n", sib_name, arfcn, id);
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Validates the SIB25 TN coverage areas and the SIB4 and SIB5 frequencies that refer to them.
+static bool validate_cell_tn_area_config(const du_high_unit_base_cell_config& cell_cfg)
+{
+  const du_high_unit_sib_config& sib_cfg = cell_cfg.sib_cfg;
+  const bool                     sib25_scheduled =
+      std::any_of(sib_cfg.si_sched_info.begin(), sib_cfg.si_sched_info.end(), [](const auto& si_msg) {
+        const auto sib25_id = static_cast<uint8_t>(sib_type::sib25);
+        return std::find(si_msg.sib_mapping_info.begin(), si_msg.sib_mapping_info.end(), sib25_id) !=
+               si_msg.sib_mapping_info.end();
+      });
+
+  std::set<unsigned> area_ids;
+  if (sib25_scheduled and sib_cfg.sib25_cfg.has_value()) {
+    const auto& areas = sib_cfg.sib25_cfg->coverage_area_info_list;
+    if (areas.empty() or areas.size() > MAX_NOF_TN_AREAS) {
+      fmt::print("SIB25 must list between 1 and {} TN coverage areas.\n", MAX_NOF_TN_AREAS);
+      return false;
+    }
+    for (const auto& area : areas) {
+      if (not area_ids.insert(area.tn_area_id).second) {
+        fmt::print("SIB25 lists TN area {} more than once.\n", area.tn_area_id);
+        return false;
+      }
+    }
+    if (not cell_cfg.ntn_cfg.has_value() or not cell_cfg.ntn_cfg->serving.has_value()) {
+      fmt::print("Warning: SIB25 is only used by UEs camped on an NTN cell, and this cell is not one.\n");
+    }
+  }
+
+  bool referenced = false;
+  if (sib_cfg.sib4_cfg.has_value()) {
+    for (const auto& freq : sib_cfg.sib4_cfg->inter_freq_carrier_freq_list) {
+      if (not validate_freq_tn_area_ids(freq.tn_area_id_list, area_ids, "SIB4", freq.arfcn)) {
+        return false;
+      }
+      referenced |= not freq.tn_area_id_list.empty();
+    }
+  }
+  if (sib_cfg.sib5_cfg.has_value()) {
+    for (const auto& freq : sib_cfg.sib5_cfg->carrier_freq_list_eutra) {
+      if (not validate_freq_tn_area_ids(freq.tn_area_id_list, area_ids, "SIB5", freq.earfcn)) {
+        return false;
+      }
+      referenced |= not freq.tn_area_id_list.empty();
+    }
+  }
+  if (sib25_scheduled and not referenced) {
+    fmt::print("Warning: SIB25 is scheduled, but no SIB4 or SIB5 frequency refers to its TN areas.\n");
+  }
+  return true;
+}
+
 static bool validate_cell_sib_config(const du_high_unit_base_cell_config& cell_cfg)
 {
   // See TS 38.331, V17.0.0, \c type1-r17 in \c SIB-TypeInfo-v1700.
@@ -2259,7 +2336,7 @@ static bool validate_base_cell_unit_config(const du_high_unit_base_cell_config& 
     return false;
   }
 
-  if (!validate_cell_sib_config(config)) {
+  if (!validate_cell_sib_config(config) or !validate_cell_tn_area_config(config)) {
     return false;
   }
 
