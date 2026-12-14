@@ -21,9 +21,9 @@ class f1u_cu_up_gateway;
 class gtpu_teid_pool;
 class io_broker;
 class timer_manager;
+class worker_manager;
 
 struct o_cu_up_unit_config;
-struct worker_manager;
 
 /// O-RAN CU-UP unit dependencies.
 struct o_cu_up_unit_dependencies {

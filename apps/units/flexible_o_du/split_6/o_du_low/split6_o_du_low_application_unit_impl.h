@@ -15,7 +15,7 @@
 namespace ocudu {
 
 class timer_manager;
-struct worker_manager;
+class worker_manager;
 
 namespace app_services {
 class remote_server_metrics_gateway;

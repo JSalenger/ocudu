@@ -20,7 +20,7 @@ class p7_requests_gateway;
 struct cell_configuration;
 } // namespace fapi
 
-struct worker_manager;
+class worker_manager;
 
 /// Split 6 flexible O-DU low session factory.
 class split6_flexible_o_du_low_session_factory

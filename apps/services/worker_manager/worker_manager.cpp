@@ -13,6 +13,7 @@
 #include "ocudu/support/executors/inline_task_executor.h"
 #include "ocudu/support/executors/metrics/executor_metrics_channel_registry.h"
 #include "ocudu/support/executors/strand_executor.h"
+#include <unordered_set>
 
 using namespace ocudu;
 
@@ -42,7 +43,7 @@ private:
 } // namespace
 
 worker_manager::worker_manager(const worker_manager_config& worker_cfg) :
-  app_logger(ocudulog::fetch_basic_logger("ALL")), main_pool_affinity_mng({worker_cfg.main_pool_affinity_cfg})
+  app_logger(ocudulog::fetch_basic_logger("ALL")), main_pool_affinity_mng({worker_cfg.main_pool.affinity_cfg})
 {
   // Add preinitialization of resources to created threads.
   unique_thread::add_observer(std::make_unique<thread_resource_preinitializer>(*worker_cfg.app_timers));
@@ -78,6 +79,8 @@ worker_manager::worker_manager(const worker_manager_config& worker_cfg) :
   create_main_worker_pool(worker_cfg);
 
   create_support_strands(worker_cfg);
+
+  create_dedicated_workers(worker_cfg.requirements.dedicated_worker_requirements);
 
   if (worker_cfg.is_split6_enabled) {
     create_split6_executors();
@@ -129,6 +132,20 @@ void worker_manager::stop()
     exec_mng.stop();
     app_logger.info("Workers stopped successfully.");
   }
+}
+
+task_executor& worker_manager::get_executor(const std::string& queue_name) const
+{
+  const auto& executors = exec_mng.executors();
+  const auto  it        = executors.find(queue_name);
+  report_fatal_error_if_not(it != executors.end(), "Executor '{}' does not exist", queue_name);
+
+  return *it->second;
+}
+
+void worker_manager::register_executor_mapper(std::unique_ptr<base_executor_mapper> mapper)
+{
+  mappers.emplace_back(std::move(mapper));
 }
 
 void worker_manager::create_worker_pool(const std::string&                    name,
@@ -245,11 +262,11 @@ static unsigned get_nof_main_pool_workers(const worker_manager_config& worker_cf
   // Spare CPUs actually reserved for other tasks.
   unsigned nof_spare_cpus = nof_available_cpus - nof_unreserved_cpus;
 
-  const os_sched_affinity_bitmask& main_pool_mask = worker_cfg.main_pool_affinity_cfg.mask;
+  const os_sched_affinity_bitmask& main_pool_mask = worker_cfg.main_pool.affinity_cfg.mask;
 
   // Respect the configured number of main pool threads, if it was explicitly requested.
-  if (worker_cfg.nof_main_pool_threads.has_value()) {
-    unsigned nof_requested_workers = *worker_cfg.nof_main_pool_threads;
+  if (worker_cfg.main_pool.nof_threads.has_value()) {
+    unsigned nof_requested_workers = *worker_cfg.main_pool.nof_threads;
 
     // No manual thread pool configuration that over-provisions workers should reach the worker manager.
     ocudu_assert(
@@ -284,7 +301,7 @@ static unsigned get_nof_main_pool_workers(const worker_manager_config& worker_cf
 
   // Estimation of the minimum number of workers needed for the application using the formula:
   // nof_workers = nof_cells * (nof_dl_antennas + nof_ul_antennas + 1) + 2
-  unsigned nof_workers = 0;
+  unsigned nof_workers = worker_cfg.requirements.nof_main_pool_workers_hint;
   if (worker_cfg.du_low_cfg.has_value()) {
     for (unsigned i = 0, e = worker_cfg.du_low_cfg->cell_nof_dl_antennas.size(); i != e; ++i) {
       nof_workers += worker_cfg.du_low_cfg->cell_nof_dl_antennas[i] + worker_cfg.du_low_cfg->cell_nof_ul_antennas[i];
@@ -338,7 +355,7 @@ static unsigned get_nof_main_pool_workers(const worker_manager_config& worker_cf
 static unsigned get_nof_prealloc_producers(const worker_manager_config& worker_cfg, unsigned nof_workers_main_pool)
 {
   // +2 to account for epoll broker and main.
-  unsigned nof_producers = nof_workers_main_pool + 2;
+  unsigned nof_producers = nof_workers_main_pool + 2 + worker_cfg.requirements.dedicated_worker_requirements.size();
   if (worker_cfg.ru_ofh_cfg.has_value()) {
     // Include RU timing thread.
     nof_producers += 1;
@@ -368,7 +385,7 @@ void worker_manager::create_main_worker_pool(const worker_manager_config& worker
   // Configure main worker pool.
   nof_workers_general_pool        = get_nof_main_pool_workers(worker_cfg);
   const auto     worker_pool_prio = os_thread_realtime_priority::max() - 2;
-  const unsigned qsize            = worker_cfg.main_pool_task_queue_size;
+  const unsigned qsize            = worker_cfg.main_pool.task_queue_size;
   // Estimation of an upper bound on the number of implicit producers that are required.
   const unsigned nof_producers = get_nof_prealloc_producers(worker_cfg, nof_workers_general_pool);
 
@@ -390,7 +407,7 @@ void worker_manager::create_main_worker_pool(const worker_manager_config& worker
        {"medium_prio_exec", concurrent_queue_policy::moodycamel_lockfree_mpmc, qsize, nof_producers},
        // Used for receiving data from external nodes.
        {"low_prio_exec", concurrent_queue_policy::moodycamel_lockfree_bounded_mpmc, qsize, nof_producers}},
-      worker_cfg.main_pool_backoff_period,
+      worker_cfg.main_pool.backoff_period,
       worker_pool_prio,
       std::move(worker_masks)};
 
@@ -409,7 +426,7 @@ void worker_manager::create_main_worker_pool(const worker_manager_config& worker
                                               main_pool.name,
                                               nof_workers_general_pool,
                                               qsize,
-                                              worker_cfg.main_pool_backoff_period.count(),
+                                              worker_cfg.main_pool.backoff_period.count(),
                                               worker_pool_prio.native());
 }
 
@@ -770,6 +787,29 @@ void worker_manager::create_fapi_dummy_executors(const worker_manager_config::fa
     } else {
       fapi_dummy_sector_execs.push_back(sector_strand.get());
       executor_decorators_exec.push_back(std::move(sector_strand));
+    }
+  }
+}
+
+void worker_manager::create_dedicated_workers(span<const execution_config_helper::single_worker> workers)
+{
+  // Detect duplicated names before creating any thread, as each one would otherwise fail with a generic error.
+  std::unordered_set<std::string> worker_names;
+  std::unordered_set<std::string> exec_names;
+
+  for (const auto& worker : workers) {
+    report_fatal_error_if_not(
+        worker_names.insert(worker.name).second, "Dedicated worker name '{}' is required more than once", worker.name);
+    report_fatal_error_if_not(exec_names.insert(worker.queue.name).second &&
+                                  exec_mng.executors().find(worker.queue.name) == exec_mng.executors().end(),
+                              "Executor name '{}' of dedicated worker '{}' is already in use",
+                              worker.queue.name,
+                              worker.name);
+  }
+
+  for (const auto& worker : workers) {
+    if (!exec_mng.add_execution_context(create_execution_context(worker))) {
+      report_fatal_error("Failed to instantiate {} execution context", worker.name);
     }
   }
 }

@@ -30,10 +30,10 @@ class e2_du_metrics_connector;
 class e2_du_metrics_notifier;
 class e2_du_metrics_interface;
 class mac_pcap;
+class mac_clock_controller;
 class rlc_pcap;
 class timer_manager;
-struct worker_manager;
-class mac_clock_controller;
+class worker_manager;
 
 /// O-DU unit.
 struct o_du_unit {

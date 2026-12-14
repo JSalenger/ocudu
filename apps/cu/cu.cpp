@@ -11,7 +11,6 @@
 #include "apps/helpers/f1u/f1u_appconfig.h"
 #include "apps/helpers/metrics/metrics_helpers.h"
 #include "apps/helpers/network/dtls_config_translators.h"
-#include "apps/helpers/network/sctp_config_translators.h"
 #include "apps/helpers/network/udp_gateway_metrics.h"
 #include "apps/services/app_execution_metrics/executor_metrics_manager.h"
 #include "apps/services/app_resource_usage/app_resource_usage.h"
@@ -31,6 +30,8 @@
 #include "apps/units/o_cu_up/o_cu_up_application_unit.h"
 #include "apps/units/o_cu_up/o_cu_up_unit_config.h"
 #include "apps/units/o_cu_up/pcap_factory.h"
+#include "apps/units/worker_manager_config_builder.h"
+#include "apps/units/worker_manager_executor_mapper_builder.h"
 #include "cu_appconfig.h"
 #include "cu_appconfig_validator.h"
 #include "cu_appconfig_yaml_writer.h"
@@ -42,9 +43,7 @@
 #include "ocudu/e1ap/gateways/e1_local_connector_factory.h"
 #include "ocudu/f1ap/gateways/f1c_network_server_factory.h"
 #include "ocudu/f1u/cu_up/f1u_gateway.h"
-#include "ocudu/f1u/cu_up/split_connector/f1u_split_connector_factory.h"
 #include "ocudu/f1u/split_connector/f1u_five_qi_gw_maps.h"
-#include "ocudu/gateways/udp_network_gateway.h"
 #include "ocudu/gtpu/gtpu_demux_factory.h"
 #include "ocudu/gtpu/gtpu_gateway.h"
 #include "ocudu/gtpu/gtpu_teid_pool_factory.h"
@@ -59,7 +58,6 @@
 #include "ocudu/support/signal_observer.h"
 #include "ocudu/support/sysinfo.h"
 #include "ocudu/support/timers.h"
-#include "ocudu/support/tracing/event_tracing.h"
 #include "ocudu/support/versioning/build_info.h"
 #include "ocudu/support/versioning/version.h"
 #include "ocudu/xnap/gateways/xnc_network_gateway_factory.h"
@@ -158,15 +156,6 @@ static void register_app_logs(const cu_appconfig&       cu_cfg,
   // Register units logs.
   cu_cp_app_unit.on_loggers_registration();
   cu_up_app_unit.on_loggers_registration();
-}
-
-static void fill_cu_worker_manager_config(worker_manager_config& config, const cu_appconfig& app_cfg)
-{
-  config.nof_main_pool_threads     = app_cfg.expert_execution_cfg.threads.main_pool.nof_threads;
-  config.main_pool_task_queue_size = app_cfg.expert_execution_cfg.threads.main_pool.task_queue_size;
-  config.main_pool_backoff_period =
-      std::chrono::microseconds{app_cfg.expert_execution_cfg.threads.main_pool.backoff_period};
-  config.main_pool_affinity_cfg = app_cfg.expert_execution_cfg.affinities.main_pool_cpu_cfg;
 }
 
 static void autoderive_cu_up_parameters_after_parsing(cu_appconfig&            cu_config,
@@ -339,14 +328,17 @@ int main(int argc, char** argv)
   app_services::executor_metrics_service_and_metrics exec_metrics_service = build_executor_metrics_service(
       metrics_configs, app_timers, cu_cfg.metrics_cfg.executors_metrics_cfg, remote_server_gateway);
 
+  auto units = std::array<std::reference_wrapper<application_unit>, 2>{*o_cu_cp_app_unit, *o_cu_up_app_unit};
+
   // Create worker manager.
-  worker_manager_config worker_manager_cfg;
-  fill_cu_worker_manager_config(worker_manager_cfg, cu_cfg);
-  o_cu_cp_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  o_cu_up_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  worker_manager_cfg.app_timers                    = &app_timers;
-  worker_manager_cfg.exec_metrics_channel_registry = exec_metrics_service.channel_registry;
-  worker_manager workers{worker_manager_cfg};
+  worker_manager workers{build_worker_manager_config(
+      cu_cfg.expert_execution_cfg, &app_timers, exec_metrics_service.channel_registry, units)};
+
+  build_executor_mappers(
+      executor_mapper_dependencies{.workers                       = workers,
+                                   .timers                        = app_timers,
+                                   .exec_metrics_channel_registry = exec_metrics_service.channel_registry},
+      units);
 
   // Create IO broker.
   io_broker_config           io_broker_cfg(os_thread_realtime_priority::min() + 5,

@@ -15,8 +15,17 @@ class App;
 
 namespace ocudu {
 
+class executor_metrics_channel_registry;
+class timer_manager;
+class worker_manager;
 struct worker_manager_config;
-struct os_sched_affinity_bitmask;
+
+/// Holds the executor mapper dependencies.
+struct executor_mapper_dependencies {
+  worker_manager&                    workers;
+  timer_manager&                     timers;
+  executor_metrics_channel_registry* exec_metrics_channel_registry = nullptr;
+};
 
 /// \brief Application unit interface.
 ///
@@ -45,6 +54,11 @@ public:
 
   /// Fills the given worker manager configuration with the application unit parameters.
   virtual void fill_worker_manager_config(worker_manager_config& config) = 0;
+
+  /// Creates the executor mappers of the application unit. Executors required in fill_worker_manager_config() exist.
+  /// The application unit owns the mappers until it creates its unit, when it registers them in the worker manager.
+  // Temporary default: becomes pure virtual once every unit owns its mappers.
+  virtual void create_executor_mappers(const executor_mapper_dependencies& dependencies) {}
 };
 
 } // namespace ocudu

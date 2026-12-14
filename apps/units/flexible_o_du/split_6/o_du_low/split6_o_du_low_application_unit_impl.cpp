@@ -136,14 +136,16 @@ split6_o_du_low_unit split6_o_du_low_application_unit_impl::create_flexible_o_du
   // Split 6 flexible O-DU low manager dependencies.
   split6_flexible_o_du_low_dependencies dependencies;
   dependencies.phy_p5_adaptor = std::make_unique<fapi_adaptor::phy_fapi_p5_sector_operation_request_adaptor>(logger);
-  dependencies.mac_p5_adaptor = plugin->create_fapi_p5_sector_adaptor(
-      dependencies.phy_p5_adaptor->get_p5_requests_gateway(), *workers.split6_exec, *workers.split6_crtl_exec);
+  dependencies.mac_p5_adaptor =
+      plugin->create_fapi_p5_sector_adaptor(dependencies.phy_p5_adaptor->get_p5_requests_gateway(),
+                                            workers.get_split6_exec(),
+                                            workers.get_split6_crtl_exec());
   dependencies.odu_low_session_factory = std::make_unique<split6_flexible_o_du_low_session_factory>(
       unit_cfg,
       workers,
       timers,
       notifier,
-      plugin->create_fapi_p7_sector_adaptor_factory(*workers.split6_exec, *workers.split6_crtl_exec));
+      plugin->create_fapi_p7_sector_adaptor_factory(workers.get_split6_exec(), workers.get_split6_crtl_exec()));
 
   auto odu_low = std::make_unique<split6_flexible_o_du_low>(std::move(dependencies));
 

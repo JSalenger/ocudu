@@ -28,9 +28,10 @@
 #include "apps/units/o_cu_up/o_cu_up_application_unit.h"
 #include "apps/units/o_cu_up/o_cu_up_unit_config.h"
 #include "apps/units/o_cu_up/pcap_factory.h"
+#include "apps/units/worker_manager_config_builder.h"
+#include "apps/units/worker_manager_executor_mapper_builder.h"
 #include "gnb_appconfig.h"
 #include "gnb_appconfig_cli11_schema.h"
-#include "gnb_appconfig_translators.h"
 #include "gnb_appconfig_validators.h"
 #include "gnb_appconfig_yaml_writer.h"
 #include "ocudu/adt/format.h"
@@ -379,15 +380,18 @@ int main(int argc, char** argv)
   app_services::executor_metrics_service_and_metrics exec_metrics_service = build_executor_metrics_service(
       metrics_configs, app_timers, gnb_cfg.metrics_cfg.executors_metrics_cfg, remote_server_gateway);
 
+  auto units =
+      std::array<std::reference_wrapper<application_unit>, 3>{*o_cu_cp_app_unit, *o_cu_up_app_unit, *o_du_app_unit};
+
   // Instantiate worker manager.
-  worker_manager_config worker_manager_cfg;
-  o_cu_cp_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  o_cu_up_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  o_du_app_unit->fill_worker_manager_config(worker_manager_cfg);
-  fill_gnb_worker_manager_config(worker_manager_cfg, gnb_cfg);
-  worker_manager_cfg.app_timers                    = &app_timers;
-  worker_manager_cfg.exec_metrics_channel_registry = exec_metrics_service.channel_registry;
-  worker_manager workers{worker_manager_cfg};
+  worker_manager workers{build_worker_manager_config(
+      gnb_cfg.expert_execution_cfg, &app_timers, exec_metrics_service.channel_registry, units)};
+
+  build_executor_mappers(
+      executor_mapper_dependencies{.workers                       = workers,
+                                   .timers                        = app_timers,
+                                   .exec_metrics_channel_registry = exec_metrics_service.channel_registry},
+      units);
 
   // Create IO broker.
   io_broker_config           io_broker_cfg(os_thread_realtime_priority::min() + 5,

@@ -9,12 +9,14 @@
 #include "pcap_executor_mapper.h"
 #include "pcap_executor_mapper_config.h"
 #include "ocudu/adt/mpmc_queue.h"
+#include "ocudu/support/base_executor_mapper.h"
 #include "ocudu/support/executors/strand_executor.h"
 
 namespace ocudu {
 
 /// PCAP executor mapper that creates one strand on the given pool executor for each enabled PCAP.
-class pcap_executor_mapper_impl final : public du_pcap_executor_mapper,
+class pcap_executor_mapper_impl final : public base_executor_mapper,
+                                        public du_pcap_executor_mapper,
                                         public cu_cp_pcap_executor_mapper,
                                         public cu_up_pcap_executor_mapper
 {

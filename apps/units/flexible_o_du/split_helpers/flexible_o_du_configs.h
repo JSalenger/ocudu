@@ -17,7 +17,7 @@ namespace ocudu {
 class ru_error_notifier;
 class ru_timing_notifier;
 class ru_uplink_plane_rx_symbol_notifier;
-struct worker_manager;
+class worker_manager;
 
 namespace odu {
 struct du_cell_config;

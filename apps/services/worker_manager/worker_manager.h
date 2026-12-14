@@ -15,20 +15,18 @@
 #include "ocudu/ru/dummy/ru_dummy_executor_mapper.h"
 #include "ocudu/ru/ofh/ru_ofh_executor_mapper.h"
 #include "ocudu/ru/sdr/ru_sdr_executor_mapper.h"
+#include "ocudu/support/base_executor_mapper.h"
 #include "ocudu/support/executors/task_execution_manager.h"
 #include "ocudu/support/executors/task_executor.h"
 
 namespace ocudu {
 
 /// Manages the workers of the app.
-struct worker_manager {
+class worker_manager
+{
+public:
   worker_manager(const worker_manager_config& config);
   ~worker_manager();
-
-  void stop();
-
-  task_executor* split6_exec      = nullptr;
-  task_executor* split6_crtl_exec = nullptr;
 
   odu::du_high_executor_mapper& get_du_high_executor_mapper()
   {
@@ -96,12 +94,61 @@ struct worker_manager {
   }
   task_executor& get_trace_executor() const { return *non_rt_low_prio_exec; }
 
+  /// Returns the Split-6 executor.
+  task_executor& get_split6_exec() const
+  {
+    ocudu_assert(split6_exec, "Getting invalid Split-6 executor");
+    return *split6_exec;
+  }
+
+  /// Returns the Split-6 control executor.
+  task_executor& get_split6_crtl_exec() const
+  {
+    ocudu_assert(split6_crtl_exec, "Getting invalid Split-6 control executor");
+    return *split6_crtl_exec;
+  }
+
+  /// Executors of the main worker pool, by priority.
+  struct main_pool_executors {
+    task_executor& rt_hi_prio;
+    task_executor& non_rt_hi_prio;
+    task_executor& non_rt_medium_prio;
+    task_executor& non_rt_low_prio;
+    /// Number of workers of the main pool.
+    unsigned nof_workers;
+  };
+
+  /// Returns the executors of the main worker pool.
+  main_pool_executors get_main_pool_executors() const
+  {
+    return main_pool_executors{.rt_hi_prio         = *rt_hi_prio_exec,
+                               .non_rt_hi_prio     = *non_rt_hi_prio_exec,
+                               .non_rt_medium_prio = *non_rt_medium_prio_exec,
+                               .non_rt_low_prio    = *non_rt_low_prio_exec,
+                               .nof_workers        = nof_workers_general_pool};
+  }
+
+  /// Returns the executor of the dedicated worker with the given queue name.
+  task_executor& get_executor(const std::string& queue_name) const;
+
+  /// Registers an executor mapper in this worker manager so it can handle its lifetimes safely.
+  void register_executor_mapper(std::unique_ptr<base_executor_mapper> mapper);
+
 private:
+  /// Stops the worker manager.
+  void stop();
+
+  /// Creates a dedicated worker for each of the given worker requirements.
+  void create_dedicated_workers(span<const execution_config_helper::single_worker> workers);
+
   ocudulog::basic_logger& app_logger;
 
   /// Total number of workers for the general task worker pool. Necessary for providing maximum concurrency level to
   /// the physical layer.
   unsigned nof_workers_general_pool = 0;
+
+  /// Executor mappers must be destroyed last, after all executors.
+  std::vector<std::unique_ptr<base_executor_mapper>> mappers;
 
   /// Instantiated raw executors.
   task_executor* non_rt_low_prio_exec    = nullptr;
@@ -113,6 +160,10 @@ private:
   std::unique_ptr<odu::du_low_executor_mapper>  du_low_exec_mapper;
   std::unique_ptr<ocucp::cu_cp_executor_mapper> cu_cp_exec_mapper;
   std::unique_ptr<ocuup::cu_up_executor_mapper> cu_up_exec_mapper;
+
+  /// Split-6 executors.
+  task_executor* split6_exec      = nullptr;
+  task_executor* split6_crtl_exec = nullptr;
 
   /// Serialized Executor used for metrics.
   task_executor* metrics_exec = nullptr;

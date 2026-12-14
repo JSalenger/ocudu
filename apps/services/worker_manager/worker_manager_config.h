@@ -7,11 +7,43 @@
 
 #include "apps/helpers/pcap/pcap_executor_mapper_config.h"
 #include "os_sched_affinity_manager.h"
+#include "ocudu/support/executors/task_execution_manager.h"
 
 namespace ocudu {
 
 class timer_manager;
 class executor_metrics_channel_registry;
+
+/// \brief Configuration of the application main worker pool.
+///
+/// Comes from the application expert execution configuration (main_pool section of the app configuration).
+struct worker_manager_main_pool_config {
+  /// Size, in number of threads, of the main thread pool. If not set, it is derived from the units requests.
+  std::optional<unsigned> nof_threads;
+  /// Main thread pool task queue size.
+  unsigned task_queue_size;
+  /// Main thread pool back-off period, in microseconds, when the task queue is empty.
+  std::chrono::microseconds backoff_period{50};
+  /// Main thread pool CPU affinity configuration.
+  os_sched_affinity_config affinity_cfg;
+};
+
+/// \brief Execution resources required by the application.
+///
+/// Filled through application_unit::fill_worker_manager_config(). It does not identify who required what: the worker
+/// manager builds the worker topology from these requirements without knowing which units or layers exist.
+struct worker_requirements {
+  /// \brief Number of main pool workers expected to be kept busy.
+  ///
+  /// Only used to derive the main pool size when worker_manager_main_pool_config::nof_threads is not set. E.g. DU low
+  /// adds one per antenna and DU high one per cell.
+  unsigned nof_main_pool_workers_hint = 0;
+  /// \brief Requirements of the dedicated workers (threads outside the main pool).
+  ///
+  /// The worker manager creates and owns all the dedicated workers. Once created, their executors are retrieved by
+  /// queue name.
+  std::vector<execution_config_helper::single_worker> dedicated_worker_requirements;
+};
 
 /// Worker manager configuration.
 struct worker_manager_config {
@@ -102,17 +134,12 @@ struct worker_manager_config {
 
   /// CU-CP executor configuration.
   struct cu_cp_config {};
-
-  /// Size, in number of threads, of the main thread pool.
-  std::optional<unsigned> nof_main_pool_threads;
-  /// Main thread pool task queue size.
-  unsigned main_pool_task_queue_size;
-  /// Main thread pool back-off period, in microseconds, when the task queue is empty.
-  std::chrono::microseconds main_pool_backoff_period{50};
-  /// Main thread pool CPU bitmasks.
-  os_sched_affinity_config main_pool_affinity_cfg;
   /// PCAP configuration.
   pcap_executor_mapper_config pcap_cfg;
+  /// Main thread pool configuration.
+  worker_manager_main_pool_config main_pool;
+  /// Execution resources required by the application.
+  worker_requirements requirements;
   /// Timer config.
   timer_manager* app_timers = nullptr;
   /// Vector of affinities mask indexed by cell.
