@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "ocudu/support/base_executor_mapper.h"
 #include "ocudu/support/executors/task_executor.h"
 #include "ocudu/support/timers.h"
 #include <optional>
@@ -43,10 +44,10 @@ public:
 /// \brief Interface used to access different executors used in the CU-UP.
 ///
 /// Tasks dispatched to executors with the same key will be executed sequentially.
-class cu_up_executor_mapper
+class cu_up_executor_mapper : public base_executor_mapper
 {
 public:
-  virtual ~cu_up_executor_mapper() = default;
+  ~cu_up_executor_mapper() override = default;
 
   /// \brief Gets task executor that used for common tasks that are not related with any UE in particular.
   virtual task_executor& ctrl_executor() = 0;

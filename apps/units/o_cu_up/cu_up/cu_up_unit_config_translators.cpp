@@ -4,9 +4,12 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "cu_up_unit_config_translators.h"
+#include "apps/helpers/executors/task_queue_sizes.h"
+#include "apps/services/worker_manager/worker_manager.h"
 #include "apps/services/worker_manager/worker_manager_config.h"
 #include "cu_up_unit_config.h"
 #include "ocudu/cu_up/cu_up_configuration_helpers.h"
+#include "ocudu/cu_up/cu_up_executor_mapper.h"
 
 using namespace ocudu;
 
@@ -127,28 +130,33 @@ std::map<five_qi_t, ocuup::cu_up_qos_config> ocudu::generate_cu_up_qos_config(co
   return out_cfg;
 }
 
-void ocudu::fill_cu_up_worker_manager_config(worker_manager_config& config, const cu_up_unit_config& unit_cfg)
+std::unique_ptr<ocuup::cu_up_executor_mapper>
+ocudu::create_cu_up_unit_executor_mapper(const cu_up_unit_config&           unit_cfg,
+                                         worker_manager&                    workers,
+                                         timer_manager&                     timers,
+                                         executor_metrics_channel_registry* exec_metrics_channel_registry)
 {
-  config.cu_up_cfg = worker_manager_config::cu_up_config{};
+  /// Maximum number of UE-dedicated strands of the CU-UP.
+  static constexpr unsigned max_nof_ue_strands = 16;
+  /// Offload the socket transmission to a dedicated strand.
+  static constexpr bool dedicated_io_ul_strand = true;
 
-  config.cu_up_cfg->dl_ue_executor_queue_size   = unit_cfg.exec_cfg.dl_ue_executor_queue_size;
-  config.cu_up_cfg->ul_ue_executor_queue_size   = unit_cfg.exec_cfg.ul_ue_executor_queue_size;
-  config.cu_up_cfg->ctrl_ue_executor_queue_size = unit_cfg.exec_cfg.ctrl_ue_executor_queue_size;
-  config.cu_up_cfg->strand_batch_size           = unit_cfg.exec_cfg.strand_batch_size;
-  config.cu_up_cfg->executor_tracing_enable     = unit_cfg.trace_cfg.cu_up_enable;
-  config.cu_up_cfg->skip_cu_up_executor         = unit_cfg.metrics.layers_cfg.skip_cu_up_executor;
+  const worker_manager::main_pool_executors main_pool = workers.get_main_pool_executors();
 
-  auto& pcap_cfg = config.pcap_cfg;
-  if (unit_cfg.pcap_cfg.e1ap.enabled) {
-    pcap_cfg.is_e1ap_enabled = true;
-  }
-  if (unit_cfg.pcap_cfg.ngu.enabled) {
-    pcap_cfg.is_ngu_enabled = true;
-  }
-  if (unit_cfg.pcap_cfg.f1u.enabled) {
-    pcap_cfg.is_f1u_enabled = true;
-  }
-  if (unit_cfg.pcap_cfg.xnu.enabled) {
-    pcap_cfg.is_xnu_enabled = true;
-  }
+  return ocuup::make_cu_up_executor_mapper(ocuup::strand_based_executor_config{
+      .max_nof_ue_strands      = max_nof_ue_strands,
+      .default_task_queue_size = default_task_queue_size,
+      .dl_ue_task_queue_size   = unit_cfg.exec_cfg.dl_ue_executor_queue_size,
+      .ul_ue_task_queue_size   = unit_cfg.exec_cfg.ul_ue_executor_queue_size,
+      .ctrl_ue_task_queue_size = unit_cfg.exec_cfg.ctrl_ue_executor_queue_size,
+      .strand_batch_size       = unit_cfg.exec_cfg.strand_batch_size,
+      .medium_prio_executor    = main_pool.non_rt_medium_prio,
+      .low_prio_executor       = main_pool.non_rt_low_prio,
+      .sctp_io_reader_executor = main_pool.non_rt_hi_prio,
+      .dedicated_io_strand     = dedicated_io_ul_strand,
+      .timers                  = &timers,
+      .tracing_enabled         = unit_cfg.trace_cfg.cu_up_enable,
+      // Skip the CU-UP executors when executor metrics are enabled application wide but not for the CU-UP.
+      .exec_metrics_channel_registry =
+          unit_cfg.metrics.layers_cfg.skip_cu_up_executor ? nullptr : exec_metrics_channel_registry});
 }

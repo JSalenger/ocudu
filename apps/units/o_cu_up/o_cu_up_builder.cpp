@@ -101,7 +101,9 @@ build_f1u_metrics_config(app_services::metrics_channel_collection& cu_up_service
   return out;
 }
 
-o_cu_up_unit ocudu::build_o_cu_up(const o_cu_up_unit_config& unit_cfg, const o_cu_up_unit_dependencies& dependencies)
+o_cu_up_unit ocudu::build_o_cu_up(const o_cu_up_unit_config&       unit_cfg,
+                                  ocuup::cu_up_executor_mapper&    exec_mapper,
+                                  const o_cu_up_unit_dependencies& dependencies)
 {
   o_cu_up_unit          ocu_unit = {};
   ocuup::o_cu_up_config config;
@@ -128,11 +130,8 @@ o_cu_up_unit ocudu::build_o_cu_up(const o_cu_up_unit_config& unit_cfg, const o_c
       ngu_udp_cfg.dscp                       = sock_cfg.udp_config.dscp;
       ngu_udp_cfg.warn_on_drop               = unit_cfg.cu_up_cfg.warn_on_drop;
 
-      std::unique_ptr<gtpu_gateway> ngu_gw =
-          create_udp_gtpu_gateway(ngu_udp_cfg,
-                                  dependencies.io_brk,
-                                  dependencies.workers.get_cu_up_executor_mapper().io_ul_executor(),
-                                  dependencies.workers.get_cu_up_executor_mapper().ngu_rx_executor());
+      std::unique_ptr<gtpu_gateway> ngu_gw = create_udp_gtpu_gateway(
+          ngu_udp_cfg, dependencies.io_brk, exec_mapper.io_ul_executor(), exec_mapper.ngu_rx_executor());
       ngu_gws.push_back(std::move(ngu_gw));
     }
   } else {
@@ -156,10 +155,8 @@ o_cu_up_unit ocudu::build_o_cu_up(const o_cu_up_unit_config& unit_cfg, const o_c
     xnu_udp_cfg.dscp                       = sock_cfg.udp_config.dscp;
     xnu_udp_cfg.warn_on_drop               = unit_cfg.cu_up_cfg.warn_on_drop;
 
-    xnu_gws.push_back(create_udp_gtpu_gateway(xnu_udp_cfg,
-                                              dependencies.io_brk,
-                                              dependencies.workers.get_cu_up_executor_mapper().io_ul_executor(),
-                                              dependencies.workers.get_cu_up_executor_mapper().xnu_rx_executor()));
+    xnu_gws.push_back(create_udp_gtpu_gateway(
+        xnu_udp_cfg, dependencies.io_brk, exec_mapper.io_ul_executor(), exec_mapper.xnu_rx_executor()));
   }
 
   auto e2_metric_connectors = std::make_unique<e2_cu_metrics_connector_manager>();
@@ -204,7 +201,7 @@ o_cu_up_unit ocudu::build_o_cu_up(const o_cu_up_unit_config& unit_cfg, const o_c
   }
 
   ocuup::o_cu_up_dependencies ocu_up_dependencies{
-      .cu_dependencies    = ocuup::cu_up_dependencies{.exec_mapper = dependencies.workers.get_cu_up_executor_mapper(),
+      .cu_dependencies    = ocuup::cu_up_dependencies{.exec_mapper          = exec_mapper,
                                                       .f1u_teid_allocator   = dependencies.f1u_teid_allocator,
                                                       .f1u_gateway          = dependencies.f1u_gateway,
                                                       .timers               = dependencies.timers,

@@ -38,6 +38,7 @@
 #include "ocudu/adt/format.h"
 #include "ocudu/adt/scope_exit.h"
 #include "ocudu/cu_cp/cu_cp_operation_controller.h"
+#include "ocudu/cu_up/cu_up_executor_mapper.h"
 #include "ocudu/cu_up/cu_up_operation_controller.h"
 #include "ocudu/cu_up/o_cu_up.h"
 #include "ocudu/e1ap/gateways/e1_local_connector_factory.h"
@@ -354,7 +355,7 @@ int main(int argc, char** argv)
   o_cu_cp_dlt_pcaps cu_cp_dlt_pcaps = create_o_cu_cp_dlt_pcap(
       o_cu_cp_app_unit->get_o_cu_cp_unit_config(), workers.get_cu_cp_pcap_executors(), cleanup_signal_dispatcher);
   o_cu_up_dlt_pcaps cu_up_dlt_pcaps = create_o_cu_up_dlt_pcaps(
-      o_cu_up_app_unit->get_o_cu_up_unit_config(), workers.get_cu_up_pcap_executors(), cleanup_signal_dispatcher);
+      o_cu_up_app_unit->get_o_cu_up_unit_config(), o_cu_up_app_unit->get_pcap_executors(), cleanup_signal_dispatcher);
   auto on_pcap_close_init = make_scope_exit([&cu_logger]() { cu_logger.info("Closing PCAP files..."); });
 
   std::unique_ptr<ocucp::f1c_connection_server> cu_f1c_gw = ocudu::create_f1c_gateway_server(
@@ -398,8 +399,8 @@ int main(int argc, char** argv)
                                   .if_name      = "CU-F1-U",
                                   .warn_on_drop = o_cu_up_app_unit->get_o_cu_up_unit_config().cu_up_cfg.warn_on_drop},
         ocudu::f1u_gateway_dependencies{.broker         = *epoll_broker,
-                                        .io_tx_executor = workers.get_cu_up_executor_mapper().io_ul_executor(),
-                                        .io_rx_executor = workers.get_cu_up_executor_mapper().f1u_rx_executor()});
+                                        .io_tx_executor = o_cu_up_app_unit->get_executor_mapper().io_ul_executor(),
+                                        .io_rx_executor = o_cu_up_app_unit->get_executor_mapper().f1u_rx_executor()});
     f1u_gw_maps.add_gtpu_gateway(sock_cfg.sst, sock_cfg.sd, sock_cfg.five_qi, std::move(cu_f1u_gw));
   }
 
@@ -436,7 +437,7 @@ int main(int argc, char** argv)
   std::unique_ptr<e2_connection_client> e2_gw_cu_up = create_e2_gateway_client(
       generate_e2_client_gateway_config(o_cu_up_app_unit->get_o_cu_up_unit_config().e2_cfg.base_config,
                                         *epoll_broker,
-                                        workers.get_cu_up_executor_mapper().e2_rx_executor(),
+                                        o_cu_up_app_unit->get_executor_mapper().e2_rx_executor(),
                                         *cu_up_dlt_pcaps.e2ap,
                                         E2_UP_PPID));
 

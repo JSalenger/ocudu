@@ -13,6 +13,7 @@
 #include "ocudu/support/executors/inline_task_executor.h"
 #include "ocudu/support/executors/metrics/executor_metrics_channel_registry.h"
 #include "ocudu/support/executors/strand_executor.h"
+#include "ocudu/support/timers.h"
 #include <unordered_set>
 
 using namespace ocudu;
@@ -88,10 +89,6 @@ worker_manager::worker_manager(const worker_manager_config& worker_cfg) :
 
   if (worker_cfg.cu_cp_cfg) {
     create_cu_cp_executors(*worker_cfg.cu_cp_cfg, *worker_cfg.app_timers);
-  }
-
-  if (worker_cfg.cu_up_cfg) {
-    create_cu_up_executors(*worker_cfg.cu_up_cfg, *worker_cfg.app_timers);
   }
 
   if (worker_cfg.du_hi_cfg) {
@@ -196,28 +193,6 @@ void worker_manager::create_cu_cp_executors(const worker_manager_config::cu_cp_c
 {
   cu_cp_exec_mapper = ocucp::make_cu_cp_executor_mapper(
       ocucp::strand_based_executor_config{*non_rt_hi_prio_exec, exec_metrics_channel_registry});
-}
-
-void worker_manager::create_cu_up_executors(const worker_manager_config::cu_up_config& config, timer_manager& timers)
-{
-  using namespace execution_config_helper;
-
-  auto* metrics_channel_mngr = config.skip_cu_up_executor ? nullptr : exec_metrics_channel_registry;
-
-  cu_up_exec_mapper =
-      ocuup::make_cu_up_executor_mapper(ocuup::strand_based_executor_config{config.max_nof_ue_strands,
-                                                                            default_task_queue_size,
-                                                                            config.dl_ue_executor_queue_size,
-                                                                            config.ul_ue_executor_queue_size,
-                                                                            config.ctrl_ue_executor_queue_size,
-                                                                            config.strand_batch_size,
-                                                                            *non_rt_medium_prio_exec,
-                                                                            *non_rt_low_prio_exec,
-                                                                            *non_rt_hi_prio_exec,
-                                                                            config.dedicated_io_ul_strand,
-                                                                            &timers,
-                                                                            config.executor_tracing_enable,
-                                                                            metrics_channel_mngr});
 }
 
 void worker_manager::create_du_high_executors(const worker_manager_config::du_high_config& du_hi)

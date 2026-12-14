@@ -10,10 +10,10 @@
 #include "cu_up/cu_up_unit_config_validator.h"
 #include "cu_up/cu_up_unit_config_yaml_writer.h"
 #include "e2/o_cu_up_e2_config_cli11_schema.h"
-#include "e2/o_cu_up_e2_config_translators.h"
 #include "e2/o_cu_up_e2_config_yaml_writer.h"
 #include "o_cu_up_builder.h"
 #include "o_cu_up_unit_config.h"
+#include "pcap_factory.h"
 
 using namespace ocudu;
 
@@ -53,7 +53,25 @@ bool o_cu_up_application_unit_impl::are_metrics_enabled() const
 
 o_cu_up_unit o_cu_up_application_unit_impl::create_o_cu_up_unit(const o_cu_up_unit_dependencies& dependencies)
 {
-  return build_o_cu_up(unit_cfg, dependencies);
+  ocudu_assert(exec_mapper, "Executor mappers must be created before the O-CU-UP unit");
+
+  o_cu_up_unit unit = build_o_cu_up(unit_cfg, *exec_mapper, dependencies);
+
+  register_executor_mappers(dependencies.workers);
+
+  return unit;
+}
+
+ocuup::cu_up_executor_mapper& o_cu_up_application_unit_impl::get_executor_mapper()
+{
+  ocudu_assert(exec_mapper, "Executor mappers must be created before accessing them");
+  return *exec_mapper;
+}
+
+cu_up_pcap_executor_mapper& o_cu_up_application_unit_impl::get_pcap_executors()
+{
+  ocudu_assert(pcap_exec_mapper, "Executor mappers must be created before accessing them");
+  return *pcap_exec_mapper;
 }
 
 void o_cu_up_application_unit_impl::dump_config(YAML::Node& node) const
@@ -64,8 +82,21 @@ void o_cu_up_application_unit_impl::dump_config(YAML::Node& node) const
 
 void o_cu_up_application_unit_impl::fill_worker_manager_config(worker_manager_config& config)
 {
-  fill_cu_up_worker_manager_config(config, unit_cfg.cu_up_cfg);
-  fill_o_cu_up_e2_worker_manager_config(config, unit_cfg.e2_cfg);
+  // The O-CU-UP runs on the main pool only, so it has no worker requirements.
+}
+
+void o_cu_up_application_unit_impl::create_executor_mappers(const executor_mapper_dependencies& dependencies)
+{
+  exec_mapper = create_cu_up_unit_executor_mapper(
+      unit_cfg.cu_up_cfg, dependencies.workers, dependencies.timers, dependencies.exec_metrics_channel_registry);
+
+  pcap_exec_mapper = create_o_cu_up_pcap_executor_mapper(unit_cfg, dependencies.workers);
+}
+
+void o_cu_up_application_unit_impl::register_executor_mappers(worker_manager& workers)
+{
+  workers.register_executor_mapper(std::move(pcap_exec_mapper));
+  workers.register_executor_mapper(std::move(exec_mapper));
 }
 
 std::unique_ptr<o_cu_up_application_unit> ocudu::create_o_cu_up_application_unit(std::string_view app_name)

@@ -115,23 +115,6 @@ struct worker_manager_config {
     bool executor_tracing_enable;
   };
 
-  /// CU-UP executor configuration
-  struct cu_up_config {
-    unsigned max_nof_ue_strands = 16;
-    /// UE task queue size.
-    uint32_t dl_ue_executor_queue_size   = 2048;
-    uint32_t ul_ue_executor_queue_size   = 2048;
-    uint32_t ctrl_ue_executor_queue_size = 2048;
-    /// Maximum batch size used in CU-UP strands.
-    unsigned strand_batch_size = 256;
-    /// Wether to offload socket TX to a dedicated strand.
-    bool dedicated_io_ul_strand = true;
-    /// Whether to enable task tracing.
-    bool executor_tracing_enable = false;
-    /// Whether to skip CU-UP executors when executors logging is enabled application wide.
-    bool skip_cu_up_executor = true;
-  };
-
   /// CU-CP executor configuration.
   struct cu_cp_config {};
   /// PCAP configuration.
@@ -146,8 +129,6 @@ struct worker_manager_config {
   std::vector<std::vector<os_sched_affinity_config>> config_affinities;
   /// Split 6 enabled flag.
   bool is_split6_enabled = false;
-  /// CU-UP configuration.
-  std::optional<cu_up_config> cu_up_cfg;
   /// CU-CP configuration.
   std::optional<cu_cp_config> cu_cp_cfg;
   /// DU high configuration.

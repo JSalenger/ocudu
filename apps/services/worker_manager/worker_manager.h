@@ -9,7 +9,6 @@
 #include "apps/helpers/pcap/pcap_executor_mapper_impl.h"
 #include "worker_manager_config.h"
 #include "ocudu/cu_cp/cu_cp_executor_mapper.h"
-#include "ocudu/cu_up/cu_up_executor_mapper.h"
 #include "ocudu/du/du_high/du_high_executor_mapper.h"
 #include "ocudu/du/du_low/du_low_executor_mapper.h"
 #include "ocudu/ru/dummy/ru_dummy_executor_mapper.h"
@@ -40,12 +39,6 @@ public:
     return *cu_cp_exec_mapper;
   }
 
-  ocuup::cu_up_executor_mapper& get_cu_up_executor_mapper()
-  {
-    ocudu_assert(cu_up_exec_mapper, "CU-UP execution mapper is not available.");
-    return *cu_up_exec_mapper;
-  }
-
   odu::du_low_executor_mapper& get_du_low_executor_mapper()
   {
     ocudu_assert(du_low_exec_mapper, "DU Low execution mapper is not available.");
@@ -72,7 +65,6 @@ public:
 
   du_pcap_executor_mapper&    get_du_pcap_executors() { return *pcap_exec_mapper; }
   cu_cp_pcap_executor_mapper& get_cu_cp_pcap_executors() { return *pcap_exec_mapper; }
-  cu_up_pcap_executor_mapper& get_cu_up_pcap_executors() { return *pcap_exec_mapper; }
 
   /// Returns the executor that runs the FAPI dummy clock loop.
   task_executor& get_fapi_dummy_clock_executor() const
@@ -159,7 +151,6 @@ private:
   std::unique_ptr<odu::du_high_executor_mapper> du_high_exec_mapper;
   std::unique_ptr<odu::du_low_executor_mapper>  du_low_exec_mapper;
   std::unique_ptr<ocucp::cu_cp_executor_mapper> cu_cp_exec_mapper;
-  std::unique_ptr<ocuup::cu_up_executor_mapper> cu_up_exec_mapper;
 
   /// Split-6 executors.
   task_executor* split6_exec      = nullptr;
@@ -236,9 +227,6 @@ private:
 
   /// Helper method that creates the CU-CP executors.
   void create_cu_cp_executors(const worker_manager_config::cu_cp_config& config, timer_manager& timers);
-
-  /// Helper method that creates the CU-UP executors.
-  void create_cu_up_executors(const worker_manager_config::cu_up_config& config, timer_manager& timers);
 
   /// Helper method that creates the DU-high executors.
   void create_du_high_executors(const worker_manager_config::du_high_config& config);

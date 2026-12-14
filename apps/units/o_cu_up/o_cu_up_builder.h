@@ -11,6 +11,12 @@
 
 namespace ocudu {
 
+namespace ocuup {
+class cu_up_executor_mapper;
+} // namespace ocuup
+
+struct o_cu_up_unit_config;
+
 /// O-RAN CU-CP unit.
 struct o_cu_up_unit {
   std::unique_ptr<ocuup::o_cu_up>          unit;
@@ -18,6 +24,8 @@ struct o_cu_up_unit {
 };
 
 /// Builds the O-RAN CU-UP unit using the given arguments.
-o_cu_up_unit build_o_cu_up(const o_cu_up_unit_config& unit_cfg, const o_cu_up_unit_dependencies& dependencies);
+o_cu_up_unit build_o_cu_up(const o_cu_up_unit_config&       unit_cfg,
+                           ocuup::cu_up_executor_mapper&    exec_mapper,
+                           const o_cu_up_unit_dependencies& dependencies);
 
 } // namespace ocudu
