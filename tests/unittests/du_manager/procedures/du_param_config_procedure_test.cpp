@@ -603,6 +603,35 @@ TEST_F(du_manager_value_tag_test, when_sib25_coverage_area_list_is_empty_then_re
   ASSERT_FALSE(dependencies.mac.mac_cell.last_cell_recfg_req.has_value());
 }
 
+TEST_F(du_manager_value_tag_test, when_sib_update_breaks_tn_area_references_then_rejected)
+{
+  // SIB4 refers to an area that SIB25 does not list.
+  sib4_info sib4 = create_default_sib4();
+  sib4.inter_freq_carrier_freq_list[0].tn_area_ids.push_back(tn_area_id_t{2});
+  du_param_config_response resp =
+      du_mng->get_operation_configurator().handle_sync_operator_config(make_sib_update_request(sib4));
+  dependencies.worker.run_pending_tasks();
+  ASSERT_FALSE(resp.success);
+  ASSERT_FALSE(dependencies.mac.mac_cell.last_cell_recfg_req.has_value());
+
+  // SIB25 adds area 2, so SIB4 may now refer to it.
+  sib25_info sib25 = create_sib25(5000);
+  sib25.coverage_areas.push_back({tn_area_id_t{2}, reference_location{40.4, -3.7}, 1000});
+  resp = du_mng->get_operation_configurator().handle_sync_operator_config(make_sib_update_request(sib25));
+  dependencies.worker.run_pending_tasks();
+  ASSERT_TRUE(resp.success);
+  resp = du_mng->get_operation_configurator().handle_sync_operator_config(make_sib_update_request(sib4));
+  dependencies.worker.run_pending_tasks();
+  ASSERT_TRUE(resp.success);
+  ASSERT_EQ(get_value_tag_for_sib(sib_type::sib4).value(), 1);
+
+  // SIB25 cannot drop area 2 while SIB4 still refers to it.
+  resp = du_mng->get_operation_configurator().handle_sync_operator_config(make_sib_update_request(create_sib25(5000)));
+  dependencies.worker.run_pending_tasks();
+  ASSERT_FALSE(resp.success);
+  ASSERT_EQ(get_value_tag_for_sib(sib_type::sib25).value(), 1);
+}
+
 // ============================================================================================
 // SIB3/SIB4 List Cardinality Validation Tests
 //

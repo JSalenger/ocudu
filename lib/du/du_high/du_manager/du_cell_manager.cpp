@@ -15,6 +15,7 @@
 #include "ocudu/support/async/async_no_op_task.h"
 #include "ocudu/support/async/async_timer.h"
 #include "ocudu/support/enum_utils.h"
+#include <bitset>
 
 using namespace ocudu;
 using namespace odu;
@@ -95,6 +96,46 @@ void du_cell_manager::add_cell(const du_cell_config& cell_cfg, const cell_rrm_co
   fill_si_scheduler_config(cell.si_cfg.si_sched_cfg, cell_cfg, sib1, si_messages, cell.si_cfg.pws_si_messages);
 }
 
+/// Returns the content of the SIB of the given type, as the SIBs of a cell would be after applying \c new_sib.
+static const sib_info* find_sib(span<const sib_type_info> sibs, const sib_info& new_sib, sib_type type)
+{
+  if (get_sib_info_type(new_sib) == type) {
+    return &new_sib;
+  }
+  const auto* it = std::find_if(
+      sibs.begin(), sibs.end(), [type](const sib_type_info& sib) { return get_sib_info_type(sib.content) == type; });
+  return it != sibs.end() ? &it->content : nullptr;
+}
+
+/// Checks that every TN area a SIB4 or SIB5 frequency refers to is listed in SIB25, once \c new_sib is applied.
+static bool are_tn_area_ids_consistent(span<const sib_type_info> sibs, const sib_info& new_sib)
+{
+  std::bitset<MAX_NOF_TN_AREAS + 1> listed;
+  if (const auto* sib25 = find_sib(sibs, new_sib, sib_type::sib25)) {
+    for (const auto& area : std::get<sib25_info>(*sib25).coverage_areas) {
+      listed.set(area.tn_area_id.value());
+    }
+  }
+  const auto all_listed = [&listed](const tn_area_id_list& ids) {
+    return std::all_of(ids.begin(), ids.end(), [&listed](tn_area_id_t id) { return listed.test(id.value()); });
+  };
+  if (const auto* sib4 = find_sib(sibs, new_sib, sib_type::sib4)) {
+    for (const auto& freq : std::get<sib4_info>(*sib4).inter_freq_carrier_freq_list) {
+      if (not all_listed(freq.tn_area_ids)) {
+        return false;
+      }
+    }
+  }
+  if (const auto* sib5 = find_sib(sibs, new_sib, sib_type::sib5)) {
+    for (const auto& freq : std::get<sib5_info>(*sib5).carrier_freq_list_eutra) {
+      if (not all_listed(freq.tn_area_ids)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 expected<du_cell_reconfig_result>
 du_cell_manager::handle_cell_reconf_request(const du_cell_param_config_request& req) const
 {
@@ -113,6 +154,16 @@ du_cell_manager::handle_cell_reconf_request(const du_cell_param_config_request& 
 
   du_cell_config& cell_cfg   = cell.cfg;
   bool            si_updated = false;
+
+  // Reject the whole request before changing anything when the SIB update breaks the SIB25 TN area references.
+  if (req.new_sys_info.has_value() and cell_cfg.si.si_config.has_value() and
+      not are_tn_area_ids_consistent(cell_cfg.si.si_config->sibs, req.new_sys_info.value())) {
+    logger.warning("Discarding cell {} changes. Cause: After the SIB{} update, a SIB4 or SIB5 frequency would refer to "
+                   "a TN area that SIB25 does not list",
+                   cell_index,
+                   get_sib_info_type(req.new_sys_info.value()));
+    return make_unexpected(default_error_t{});
+  }
 
   if (req.ssb_pwr_mod.has_value() and req.ssb_pwr_mod.value() != cell_cfg.ran.ssb_cfg.ssb_block_power) {
     // SSB power changed.

@@ -103,7 +103,7 @@ enum class q_offset_range_t {
 /// TN coverage area identity, as per TS 38.331, Section 6.3.2, \e TN-AreaId-r18.
 using tn_area_id_t = bounded_integer<uint8_t, 1, MAX_NOF_TN_AREAS>;
 
-/// TN coverage areas of a carrier frequency, as per TS 38.304, Section 5.2.4.7.0, \e tn-AreaIdList.
+/// TN coverage areas of a carrier frequency, as per TS 38.331, Section 6.3.1, \e tn-AreaIdList-r18.
 using tn_area_id_list = static_vector<tn_area_id_t, MAX_NOF_TN_AREAS>;
 
 /// \brief Intra-frequency neighbor cell information for cell reselection. See "IntraFreqNeighCellInfo" in TS 38.331.

@@ -208,7 +208,9 @@ struct sib19_info {
 struct sib25_info {
   /// TN coverage area, as per TS 38.331, \e CoverageAreaInfo-r18.
   struct coverage_area {
-    tn_area_id_t       tn_area_id;
+    /// Identity of the area, referred to by the SIB4 and SIB5 frequencies.
+    tn_area_id_t tn_area_id;
+    /// Center of the area.
     reference_location ref_location;
     /// Radius of the area around \c ref_location, in meters.
     uint16_t distance_radius_m;
