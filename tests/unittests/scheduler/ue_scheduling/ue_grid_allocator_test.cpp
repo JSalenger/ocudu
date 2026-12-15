@@ -62,6 +62,8 @@ struct test_params {
   rbg_size pdsch_rbg_size = rbg_size::config1;
   /// Maximum number of front-loaded DM-RS symbols that the cell configures for the PUSCH.
   dmrs_max_length pusch_dmrs_max_length = dmrs_max_length::len1;
+  /// Whether the cell uses aperiodic SRS.
+  bool aperiodic_srs = false;
 };
 
 class ue_grid_allocator_test : public ::testing::TestWithParam<duplex_mode>
@@ -82,6 +84,9 @@ class ue_grid_allocator_test : public ::testing::TestWithParam<duplex_mode>
       }
       // A HARQ process of the cell is allowed to operate in UL HARQ mode B.
       req.ran.ntn_params->ul_harq_mode_b = true;
+    }
+    if (params.aperiodic_srs) {
+      req.ran.init_bwp.srs_cfg.srs_type_enabled = srs_type::aperiodic;
     }
     req.rrm.pdsch.dmrs_max_len = params.pdsch_dmrs_max_length;
     req.rrm.pusch.dmrs_max_len = params.pusch_dmrs_max_length;
@@ -1007,6 +1012,51 @@ TEST_P(ue_grid_allocator_expert_cfg_pxsch_crb_limits_tester, allocates_pusch_wit
   ASSERT_EQ(find_ue_pusch(u1.crnti, res_grid[0].result_reader().ul().puschs())->pusch_cfg.rbs.type1(),
             pusch_vrb_limits);
 }
+
+class ue_grid_allocator_aperiodic_srs_test : public ue_grid_allocator_test
+{
+protected:
+  ue_grid_allocator_aperiodic_srs_test() :
+    ue_grid_allocator_test(
+        test_params{.sched_cfg = config_helpers::make_default_scheduler_expert_config(), .aperiodic_srs = true})
+  {
+  }
+};
+
+TEST_P(ue_grid_allocator_aperiodic_srs_test, first_pdsch_dci_of_the_pcell_triggers_aperiodic_srs)
+{
+  const ue& u = add_ue(to_du_ue_index(0), {});
+  ASSERT_TRUE(u.get_pcell().is_pcell());
+  push_dl_bs(u.ue_index, LCID_SRB1, 100);
+
+  // With FDD, any slot can hold the SRS, and no earlier SRS of the UE prohibits it. The first DCI 1_1 of the PCell thus
+  // triggers the aperiodic SRS resource set that the DU configures for the PCell.
+  ASSERT_TRUE(run_until([&]() { allocate_dl_newtx_grant(slice_ues[u.ue_index], units::bytes{100}, false); },
+                        [&]() { return find_ue_dl_pdcch(u.crnti, res_grid[0].result_reader().dl()) != nullptr; },
+                        8));
+  const pdcch_dl_information* pdcch = find_ue_dl_pdcch(u.crnti, res_grid[0].result_reader().dl());
+  ASSERT_EQ(pdcch->dci.type(), dci_dl_rnti_config_type::c_rnti_f1_1);
+  ASSERT_NE(pdcch->dci.as_c_rnti_f1_1().srs_request, 0U);
+}
+
+TEST_P(ue_grid_allocator_aperiodic_srs_test, first_pusch_dci_of_the_pcell_triggers_aperiodic_srs)
+{
+  const ue& u = add_ue(to_du_ue_index(0), {});
+  ASSERT_TRUE(u.get_pcell().is_pcell());
+
+  // With FDD, any slot can hold the SRS, and no earlier SRS of the UE prohibits it. The first DCI 0_1 of the PCell thus
+  // triggers the aperiodic SRS resource set that the DU configures for the PCell.
+  ASSERT_TRUE(run_until([&]() { (void)allocate_ul_newtx_grant(slice_ues[u.ue_index], units::bytes{100}); },
+                        [&]() { return find_ue_ul_pdcch(u.crnti, res_grid[0].result_reader().dl()) != nullptr; },
+                        8));
+  const pdcch_ul_information* pdcch = find_ue_ul_pdcch(u.crnti, res_grid[0].result_reader().dl());
+  ASSERT_EQ(pdcch->dci.type(), dci_ul_rnti_config_type::c_rnti_f0_1);
+  ASSERT_NE(pdcch->dci.as_c_rnti_f0_1().srs_request, 0U);
+}
+
+INSTANTIATE_TEST_SUITE_P(ue_grid_allocator_test,
+                         ue_grid_allocator_aperiodic_srs_test,
+                         testing::Values(duplex_mode::FDD));
 
 class ue_grid_allocator_pdsch_repetition_test : public ue_grid_allocator_test
 {
