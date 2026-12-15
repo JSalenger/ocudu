@@ -116,7 +116,7 @@ static void configure_cli11_ru_ofh_base_cell_args(CLI::App& app, ru_ofh_unit_bas
       ->range(0, 1960);
   add_option(app, "--ta4_max", config.Ta4_max, "Ta4 maximum value for User-Plane")
       ->capture_default_str()
-      ->range(0, 1960);
+      ->range(0, 2500);
   add_option(app, "--ta4_min", config.Ta4_min, "Ta4 minimum value for User-Plane")
       ->capture_default_str()
       ->range(0, 1960);
@@ -127,7 +127,7 @@ static void configure_cli11_ru_ofh_base_cell_args(CLI::App& app, ru_ofh_unit_bas
           "--prach_ta4_max",
           [&config](unsigned value) { get_or_create_prach_ta4(config).Ta4_max = std::chrono::microseconds(value); },
           "Ta4 maximum value for long format PRACH User-Plane")
-          ->check(CLI::Range(0, 5160));
+          ->check(CLI::Range(0, 5700));
   CLI::Option* prach_ta4_min_opt =
       add_option_function<unsigned>(
           app,

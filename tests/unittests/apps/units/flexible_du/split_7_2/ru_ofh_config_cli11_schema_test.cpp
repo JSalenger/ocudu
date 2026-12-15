@@ -109,6 +109,18 @@ TEST(ru_ofh_config_cli11_schema_test, beamforming_yaml_output_round_trips)
   }
 }
 
+TEST(ru_ofh_config_cli11_schema_test, ta4_max_accepts_up_to_2500_us)
+{
+  ru_ofh_unit_config cfg = parse_ru_ofh_config(make_ru_ofh_yaml("  ta4_max: 2500\n", "", ""));
+
+  ASSERT_EQ(cfg.cells.size(), 2);
+  for (const auto& cell : cfg.cells) {
+    EXPECT_EQ(cell.cell.Ta4_max, std::chrono::microseconds(2500));
+  }
+
+  EXPECT_THROW(parse_ru_ofh_config(make_ru_ofh_yaml("  ta4_max: 2501\n", "", "")), CLI::ValidationError);
+}
+
 TEST(ru_ofh_config_cli11_schema_test, prach_ta4_is_not_set_by_default)
 {
   ru_ofh_unit_config cfg = parse_ru_ofh_config(make_ru_ofh_yaml("", "", ""));
