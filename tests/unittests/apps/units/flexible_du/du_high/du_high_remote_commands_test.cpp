@@ -237,6 +237,88 @@ TEST(sib_update_remote_command, sib4_omitting_optional_q_offset_freq_defaults_to
   EXPECT_EQ(sib4.inter_freq_carrier_freq_list[0].q_offset_freq, q_offset_range_t::db0);
 }
 
+/// Builds a SIB25 request for one cell with the given coverage area list.
+static nlohmann::json make_sib25_cell(nlohmann::json areas)
+{
+  auto cell   = make_cell_skeleton();
+  cell["sib"] = {{"type", "sib25"}, {"content", {{"coverage_area_info_list", std::move(areas)}}}};
+  return cell;
+}
+
+TEST(sib_update_remote_command, valid_sib25_request_builds_coverage_areas)
+{
+  capturing_du_configurator mock;
+  sib_update_remote_command cmd{mock};
+
+  auto res = cmd.execute(
+      wrap(make_sib25_cell({{{"tn_area_id", 3}, {"latitude", 48.85}, {"longitude", -2.35}, {"distance_radius", 65535}},
+                            {{"tn_area_id", 7}, {"latitude", -90}, {"longitude", 180}, {"distance_radius", 0}}})));
+  ASSERT_TRUE(res.has_value()) << res.error();
+
+  const auto& sib25 = std::get<sib25_info>(*mock.last_req->cells[0].new_sys_info);
+  ASSERT_EQ(sib25.coverage_areas.size(), 2U);
+  EXPECT_EQ(sib25.coverage_areas[0].tn_area_id.value(), 3);
+  EXPECT_DOUBLE_EQ(sib25.coverage_areas[0].ref_location.latitude, 48.85);
+  EXPECT_DOUBLE_EQ(sib25.coverage_areas[0].ref_location.longitude, -2.35);
+  EXPECT_EQ(sib25.coverage_areas[0].distance_radius_m, 65535);
+  EXPECT_EQ(sib25.coverage_areas[1].tn_area_id.value(), 7);
+  EXPECT_EQ(sib25.coverage_areas[1].distance_radius_m, 0);
+}
+
+TEST(sib_update_remote_command, sib25_invalid_coverage_areas_are_rejected)
+{
+  const nlohmann::json area = {{"tn_area_id", 1}, {"latitude", 0}, {"longitude", 0}, {"distance_radius", 100}};
+  const auto           with = [&area](const char* field, nlohmann::json value) {
+    auto changed   = area;
+    changed[field] = std::move(value);
+    return changed;
+  };
+  const std::vector<std::pair<nlohmann::json, std::string>> cases = {
+      {nlohmann::json::array(), "coverage_area_info_list"},
+      {nlohmann::json::array({area, area}), "twice"},
+      {nlohmann::json::array({with("tn_area_id", 0)}), "tn_area_id"},
+      {nlohmann::json::array({with("tn_area_id", 33)}), "tn_area_id"},
+      {nlohmann::json::array({with("latitude", 90.5)}), "latitude"},
+      {nlohmann::json::array({with("longitude", -180.5)}), "longitude"},
+      {nlohmann::json::array({with("longitude", "east")}), "longitude"},
+      {nlohmann::json::array({with("distance_radius", 65536)}), "distance_radius"},
+  };
+  for (const auto& [areas, expected_text] : cases) {
+    capturing_du_configurator mock;
+    sib_update_remote_command cmd{mock};
+    auto                      res = cmd.execute(wrap(make_sib25_cell(areas)));
+    ASSERT_FALSE(res.has_value()) << areas.dump();
+    EXPECT_NE(res.error().find(expected_text), std::string::npos) << "actual: " << res.error();
+    EXPECT_FALSE(mock.last_req.has_value());
+  }
+}
+
+TEST(sib_update_remote_command, sib4_tn_area_id_list_is_parsed_and_checked)
+{
+  const auto make_sib4_cell = [](nlohmann::json ids) {
+    auto carriers                  = make_carrier_list(1);
+    carriers[0]["tn_area_id_list"] = std::move(ids);
+    auto cell                      = make_cell_skeleton();
+    cell["sib"] = {{"type", "sib4"}, {"content", {{"inter_freq_carrier_freq_list", std::move(carriers)}}}};
+    return cell;
+  };
+
+  capturing_du_configurator mock;
+  sib_update_remote_command cmd{mock};
+  auto                      res = cmd.execute(wrap(make_sib4_cell(nlohmann::json::array({1, 32}))));
+  ASSERT_TRUE(res.has_value()) << res.error();
+  const auto& ids =
+      std::get<sib4_info>(*mock.last_req->cells[0].new_sys_info).inter_freq_carrier_freq_list[0].tn_area_ids;
+  ASSERT_EQ(ids.size(), 2U);
+  EXPECT_EQ(ids[0].value(), 1);
+  EXPECT_EQ(ids[1].value(), 32);
+
+  for (const nlohmann::json& bad_ids :
+       {nlohmann::json::array({0}), nlohmann::json::array({33}), nlohmann::json::array({4, 4}), nlohmann::json(4)}) {
+    ASSERT_FALSE(cmd.execute(wrap(make_sib4_cell(bad_ids))).has_value()) << bad_ids.dump();
+  }
+}
+
 // Top-level validation errors.
 
 TEST(sib_update_remote_command, missing_cells_returns_error)

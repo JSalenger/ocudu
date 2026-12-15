@@ -8,7 +8,9 @@
 #include "ocudu/ran/arfcn.h"
 #include "ocudu/ran/pci.h"
 #include "ocudu/ran/sib/cell_reselection.h"
+#include "ocudu/ran/sib/system_info_config.h"
 #include "ocudu/ran/ssb/ssb_configuration.h"
+#include <algorithm>
 #include <limits>
 #include <type_traits>
 
@@ -23,6 +25,10 @@ constexpr uint64_t max_int64_as_uint64 = static_cast<uint64_t>(std::numeric_limi
 /// Min/max percentage of a cell's PRBs allocatable to one RRM policy ratio group.
 constexpr int64_t prb_policy_ratio_min_percent = 0;
 constexpr int64_t prb_policy_ratio_max_percent = 100;
+
+/// Latitude and longitude bounds in degrees of a SIB25 reference location.
+constexpr double max_latitude_deg  = 90.0;
+constexpr double max_longitude_deg = 180.0;
 
 /// True if int64 `v` is representable in integral type `T` (a C++17 stand-in for C++20 std::in_range).
 template <typename T>
@@ -641,6 +647,98 @@ static expected<sib3_info, std::string> parse_sib3(const nlohmann::json& content
   return sib3;
 }
 
+/// Parses the optional list of TN areas that cover a carrier, rejecting duplicates.
+static expected<tn_area_id_list, std::string> parse_tn_area_id_list(const nlohmann::json& carrier_obj)
+{
+  tn_area_id_list ids;
+  auto            list_it = carrier_obj.find("tn_area_id_list");
+  if (list_it == carrier_obj.end()) {
+    return ids;
+  }
+  if (!list_it->is_array()) {
+    return make_unexpected("'tn_area_id_list' value type should be an array");
+  }
+  if (list_it->size() > MAX_NOF_TN_AREAS) {
+    return make_unexpected(fmt::format(
+        "'tn_area_id_list' contains {} entries, exceeding the maximum of {}", list_it->size(), MAX_NOF_TN_AREAS));
+  }
+  for (const auto& entry : *list_it) {
+    auto id_exp = parse_bounded_int<uint8_t, tn_area_id_t::min(), tn_area_id_t::max()>(entry, "tn_area_id_list");
+    if (!id_exp) {
+      return make_unexpected(id_exp.error());
+    }
+    if (std::find(ids.begin(), ids.end(), id_exp.value()) != ids.end()) {
+      return make_unexpected(fmt::format("'tn_area_id_list' lists TN area {} twice", id_exp.value().value()));
+    }
+    ids.push_back(id_exp.value());
+  }
+  return ids;
+}
+
+/// Looks up a mandatory coordinate in degrees and checks it lies in [-max_deg, max_deg].
+static expected<double, std::string>
+find_and_parse_degrees(const nlohmann::json& obj, std::string_view field, double max_deg)
+{
+  auto it = obj.find(field);
+  if (it == obj.end()) {
+    return make_unexpected(fmt::format("'{}' field is missing and it is mandatory", field));
+  }
+  if (!it->is_number()) {
+    return make_unexpected(fmt::format("'{}' value type should be a number", field));
+  }
+  const auto value = it->get<double>();
+  if (value < -max_deg || value > max_deg) {
+    return make_unexpected(fmt::format("'{}' value '{}' out of range [{}, {}]", field, value, -max_deg, max_deg));
+  }
+  return value;
+}
+
+/// Parses SIB25 TN coverage areas from a JSON object, rejecting duplicate area identities.
+static expected<sib25_info, std::string> parse_sib25(const nlohmann::json& content)
+{
+  auto list_it = content.find("coverage_area_info_list");
+  if (list_it == content.end()) {
+    return make_unexpected("'coverage_area_info_list' field is missing and it is mandatory");
+  }
+  if (!list_it->is_array()) {
+    return make_unexpected("'coverage_area_info_list' value type should be an array");
+  }
+  if (list_it->empty() || list_it->size() > MAX_NOF_TN_AREAS) {
+    return make_unexpected(fmt::format(
+        "'coverage_area_info_list' contains {} entries, expected 1 to {}", list_it->size(), MAX_NOF_TN_AREAS));
+  }
+
+  sib25_info sib25;
+  for (const auto& area_obj : *list_it) {
+    if (!area_obj.is_object()) {
+      return make_unexpected("'coverage_area_info_list' entries should be objects");
+    }
+    auto id_exp = find_and_parse_bounded<tn_area_id_t>(area_obj, "tn_area_id");
+    if (!id_exp) {
+      return make_unexpected(id_exp.error());
+    }
+    auto lat_exp = find_and_parse_degrees(area_obj, "latitude", max_latitude_deg);
+    if (!lat_exp) {
+      return make_unexpected(lat_exp.error());
+    }
+    auto lon_exp = find_and_parse_degrees(area_obj, "longitude", max_longitude_deg);
+    if (!lon_exp) {
+      return make_unexpected(lon_exp.error());
+    }
+    auto radius_exp =
+        find_and_parse_bounded_int<uint16_t, 0, std::numeric_limits<uint16_t>::max()>(area_obj, "distance_radius");
+    if (!radius_exp) {
+      return make_unexpected(radius_exp.error());
+    }
+    const auto same_id = [&id_exp](const sib25_info::coverage_area& area) { return area.tn_area_id == *id_exp; };
+    if (std::any_of(sib25.coverage_areas.begin(), sib25.coverage_areas.end(), same_id)) {
+      return make_unexpected(fmt::format("'coverage_area_info_list' lists TN area {} twice", id_exp.value().value()));
+    }
+    sib25.coverage_areas.push_back({*id_exp, {*lat_exp, *lon_exp}, radius_exp.value().value()});
+  }
+  return sib25;
+}
+
 /// Parses SIB4 inter-frequency carrier list from a JSON object.
 static expected<sib4_info, std::string> parse_sib4(const nlohmann::json& content)
 {
@@ -715,6 +813,11 @@ static expected<sib4_info, std::string> parse_sib4(const nlohmann::json& content
       return make_unexpected(thresh_low_exp.error());
     }
 
+    auto tn_area_ids_exp = parse_tn_area_id_list(carrier_obj);
+    if (!tn_area_ids_exp) {
+      return make_unexpected(tn_area_ids_exp.error());
+    }
+
     inter_freq_carrier_freq_info carrier;
     carrier.arfcn                      = static_cast<uint32_t>(arfcn_val);
     carrier.ssb_scs                    = scs_exp.value();
@@ -722,6 +825,7 @@ static expected<sib4_info, std::string> parse_sib4(const nlohmann::json& content
     carrier.q_rx_lev_min               = q_rx_lev_min_exp.value();
     carrier.thresh_x_high_p            = thresh_high_exp.value();
     carrier.thresh_x_low_p             = thresh_low_exp.value();
+    carrier.tn_area_ids                = std::move(tn_area_ids_exp.value());
 
     // q_offset_freq is optional (default db0).
     auto q_offset_freq_it = carrier_obj.find("q_offset_freq");
@@ -806,9 +910,15 @@ expected<nlohmann::json, std::string> sib_update_remote_command::execute(const n
         return make_unexpected(parsed.error());
       }
       sib_variant = std::move(parsed.value());
+    } else if (sib_type_str == "sib25") {
+      auto parsed = parse_sib25(*content_key);
+      if (!parsed) {
+        return make_unexpected(parsed.error());
+      }
+      sib_variant = std::move(parsed.value());
     } else {
       return make_unexpected(
-          fmt::format("unsupported 'sib.type' value '{}'; supported types: sib2, sib3, sib4", sib_type_str));
+          fmt::format("unsupported 'sib.type' value '{}'; supported types: sib2, sib3, sib4, sib25", sib_type_str));
     }
 
     auto& cell_cfg        = req.cells.emplace_back();
