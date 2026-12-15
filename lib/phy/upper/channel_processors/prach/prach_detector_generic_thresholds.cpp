@@ -535,54 +535,38 @@ static constexpr auto all_threshold_and_margins = to_array<threshold_and_margin_
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::A1, /* ZCZ */ 13}, { 2.8575F, /* combine symbols */ true, 12}, th_flag::orange},
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::A1, /* ZCZ */ 14}, { 2.8575F, /* combine symbols */ true, 12}, th_flag::green},
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::A1, /* ZCZ */ 15}, { 2.8525F, /* combine symbols */ true, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 0}, {0.605F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 1}, {1.000F, /* combine symbols */ true, 12}, th_flag::red}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 2}, {1.000F, /* combine symbols */ true, 12}, th_flag::red}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 3}, {1.000F, /* combine symbols */ true, 12}, th_flag::red}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 4}, {0.980F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 5}, {0.879F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 6}, {0.785F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 7}, {0.760F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 8}, {0.692F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 9}, {0.631F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 10}, {0.598F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 11}, {0.602F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 12}, {0.611F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 13}, {0.607F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 14}, {0.605F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 15}, {0.607F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 0}, {0.322F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 1}, {0.686F, /* combine symbols */ true, 12}, th_flag::red}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 2}, {0.617F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 3}, {0.554F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 4}, {0.516F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 5}, {0.460F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 6}, {0.416F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 7}, {0.406F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 8}, {0.374F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 9}, {0.342F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 10}, {0.323F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 11}, {0.325F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 12}, {0.326F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 13}, {0.326F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 14}, {0.324F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 15}, {0.321F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 0}, {0.195F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 1}, {0.401F, /* combine symbols */ true, 12}, th_flag::red}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 2}, {0.358F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 3}, {0.325F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 4}, {0.302F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 5}, {0.271F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 6}, {0.244F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 7}, {0.241F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 8}, {0.222F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 9}, {0.204F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 10}, {0.194F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 11}, {0.195F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 12}, {0.195F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 13}, {0.195F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 14}, {0.195F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 15}, {0.195F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 0},  { 6.3900F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 1},  {12.1250F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 2},  { 8.1450F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 3},  { 7.5500F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 4},  { 7.2100F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 5},  { 6.9900F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 6},  { 6.9100F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 7},  { 6.8500F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 8},  { 6.7900F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 9},  { 6.7500F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 10}, { 6.6900F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 11}, { 6.5700F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 12}, { 6.5500F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 13}, { 6.4300F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 14}, { 6.4100F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 15}, { 6.3900F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 0},  { 4.0750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 1},  { 5.8500F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 2},  { 4.6750F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 3},  { 4.4650F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 4},  { 4.3650F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 5},  { 4.2750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 6},  { 4.2450F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 7},  { 4.2350F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 8},  { 4.2250F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 9},  { 4.2150F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 10}, { 4.1950F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 11}, { 4.1750F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 12}, { 4.1350F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 13}, { 4.0750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 14}, { 4.0750F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::A1, /* ZCZ */ 15}, { 4.0650F, /* combine symbols */ false, 12}, th_flag::green},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::A2, /* ZCZ */ 0},  {10.6050F, /* combine symbols */ true, 12}, th_flag::green},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::A2, /* ZCZ */ 1},  {36.0500F, /* combine symbols */ true, 12}, th_flag::red},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::A2, /* ZCZ */ 2},  {17.5750F, /* combine symbols */ true, 12}, th_flag::orange},
@@ -967,56 +951,40 @@ static constexpr auto all_threshold_and_margins = to_array<threshold_and_margin_
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::B4, /* ZCZ */ 13}, { 2.9075F, /* combine symbols */ true, 12}, th_flag::green},
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::B4, /* ZCZ */ 14}, { 2.9175F, /* combine symbols */ true, 12}, th_flag::orange},
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::B4, /* ZCZ */ 15}, { 2.9275F, /* combine symbols */ true, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 0}, {0.044F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 1}, {0.217F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 2}, {0.193F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 3}, {0.172F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 4}, {0.159F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 5}, {0.145F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 6}, {0.131F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 7}, {0.129F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 8}, {0.119F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 9}, {0.110F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 10}, {0.104F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 11}, {0.092F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 12}, {0.083F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 13}, {0.071F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 14}, {0.056F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 15}, {0.044F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 0}, {0.033F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 1}, {0.162F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 2}, {0.145F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 3}, {0.129F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 4}, {0.119F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 5}, {0.108F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 6}, {0.098F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 7}, {0.096F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 8}, {0.088F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 9}, {0.082F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 10}, {0.078F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 11}, {0.068F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 12}, {0.062F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 13}, {0.053F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 14}, {0.042F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 15}, {0.033F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 0}, {0.081F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 1}, {0.404F, /* combine symbols */ true, 12}, th_flag::red}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 2}, {0.363F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 3}, {0.322F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 4}, {0.298F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 5}, {0.268F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 6}, {0.246F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 7}, {0.241F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 8}, {0.219F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 9}, {0.205F, /* combine symbols */ true, 12}, th_flag::orange}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 10}, {0.197F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 11}, {0.171F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 12}, {0.155F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 13}, {0.131F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 14}, {0.105F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 4, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 15}, {0.081F, /* combine symbols */ true, 12}, th_flag::green}, // provisional
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 0},  {10.6950F, /* combine symbols */ true, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 1},  {35.7500F, /* combine symbols */ true, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 0},  { 2.4555F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 1},  { 2.8125F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 2},  { 2.5425F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 3},  { 2.4975F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 4},  { 2.4725F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 5},  { 2.4575F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 6},  { 2.4475F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 7},  { 2.4475F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 8},  { 2.4425F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 9},  { 2.4475F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 10}, { 2.4375F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 11}, { 2.4425F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 12}, { 2.4425F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 13}, { 2.4475F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 14}, { 2.4555F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 15}, { 2.4585F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 0},  { 1.9310F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 1},  { 2.0955F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 2},  { 1.9665F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 3},  { 1.9425F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 4},  { 1.9305F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 5},  { 1.9215F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 6},  { 1.9215F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 7},  { 1.9185F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 8},  { 1.9185F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 9},  { 1.9245F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 10}, { 1.9215F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 11}, { 1.9215F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 12}, { 1.9245F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 13}, { 1.9245F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 14}, { 1.9310F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::B4, /* ZCZ */ 15}, { 1.9390F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 0},  {10.6950F, /* combine symbols */ true, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 1},  {35.7500F, /* combine symbols */ true, 12}, th_flag::red},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 2},  {17.5250F, /* combine symbols */ true, 12}, th_flag::orange},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 3},  {15.0750F, /* combine symbols */ true, 12}, th_flag::orange},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C0, /* ZCZ */ 4},  {13.8750F, /* combine symbols */ true, 12}, th_flag::orange},
@@ -1143,38 +1111,38 @@ static constexpr auto all_threshold_and_margins = to_array<threshold_and_margin_
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::C0, /* ZCZ */ 13}, { 2.9075F, /* combine symbols */ true, 12}, th_flag::green},
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::C0, /* ZCZ */ 14}, { 2.9075F, /* combine symbols */ true, 12}, th_flag::orange},
     {{/* nof_rx_ports */ 8, prach_subcarrier_spacing::kHz30, prach_format_type::C0, /* ZCZ */ 15}, { 2.9325F, /* combine symbols */ true, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 0}, {0.183F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 1}, {1.438F, /* combine symbols */ false, 12}, th_flag::red},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 2}, {1.268F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 3}, {1.111F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 4}, {1.010F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 5}, {0.895F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 6}, {0.808F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 7}, {0.787F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 8}, {0.711F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 9}, {0.651F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 10}, {0.613F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 11}, {0.531F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 12}, {0.472F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 13}, {0.395F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 14}, {0.308F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 15}, {0.217F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 0}, {0.105F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 1}, {0.713F, /* combine symbols */ false, 12}, th_flag::red},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 2}, {0.633F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 3}, {0.565F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 4}, {0.517F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 5}, {0.463F, /* combine symbols */ false, 12}, th_flag::orange},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 6}, {0.422F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 7}, {0.413F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 8}, {0.378F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 9}, {0.347F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 10}, {0.329F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 11}, {0.288F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 12}, {0.258F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 13}, {0.218F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 14}, {0.172F, /* combine symbols */ false, 12}, th_flag::green},
-    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 15}, {0.123F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 0},  {10.6950F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 1},  {35.8500F, /* combine symbols */ false, 12}, th_flag::red},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 2},  {17.7250F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 3},  {15.1250F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 4},  {13.9750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 5},  {13.2250F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 6},  {12.7750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 7},  {12.6250F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 8},  {12.3750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 9},  {12.1650F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 10}, {11.9850F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 11}, {11.6550F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 12}, {11.4750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 13}, {11.1750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 14}, {10.9950F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 15}, {10.8750F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 0},  { 6.4100F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 1},  {11.9750F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 2},  { 8.1450F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 3},  { 7.5300F, /* combine symbols */ false, 12}, th_flag::orange},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 4},  { 7.2300F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 5},  { 6.9900F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 6},  { 6.8700F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 7},  { 6.8300F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 8},  { 6.7700F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 9},  { 6.7700F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 10}, { 6.6900F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 11}, { 6.6100F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 12}, { 6.5500F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 13}, { 6.4900F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 14}, { 6.4700F, /* combine symbols */ false, 12}, th_flag::green},
+    {{/* nof_rx_ports */ 2, prach_subcarrier_spacing::kHz120, prach_format_type::C0, /* ZCZ */ 15}, { 6.4700F, /* combine symbols */ false, 12}, th_flag::green},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C2, /* ZCZ */ 0},  {11.0550F, /* combine symbols */ true, 12}, th_flag::green},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C2, /* ZCZ */ 1},  {36.1500F, /* combine symbols */ true, 12}, th_flag::red},
     {{/* nof_rx_ports */ 1, prach_subcarrier_spacing::kHz15, prach_format_type::C2, /* ZCZ */ 2},  {17.5250F, /* combine symbols */ true, 12}, th_flag::orange},
