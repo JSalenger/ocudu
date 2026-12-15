@@ -247,6 +247,16 @@ void srs_scheduler_impl::handle_positioning_measurement_request(
       return;
     }
 
+    // Only the PDUs of periodic SRS request the positioning report.
+    const auto& srs_sets = ul_cfg->srs_cfg->srs_res_set_list;
+    if (std::none_of(srs_sets.begin(), srs_sets.end(), [](const srs_config::srs_resource_set& srs_set) {
+          return std::holds_alternative<srs_config::srs_resource_set::periodic_resource_type>(srs_set.res_type);
+        })) {
+      logger.warning("ue={}: Positioning measurement request discarded. Cause: UE has no periodic SRS resource set",
+                     cell_req.ue_index.value());
+      return;
+    }
+
     // Register positioning request.
     updated_ues.push_back({cell_req.pos_rnti, ue_update::type_t::positioning_request});
     pending_pos_requests.push_back(cell_req);

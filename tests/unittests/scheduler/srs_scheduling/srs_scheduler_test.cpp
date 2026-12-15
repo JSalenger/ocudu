@@ -785,6 +785,48 @@ TEST_F(srs_positioning_scheduler_test, when_connected_ue_positioning_is_requeste
   ASSERT_FALSE(is_positioning_being_requested());
 }
 
+TEST_F(srs_positioning_scheduler_test, when_connected_ue_has_no_periodic_srs_then_positioning_request_is_discarded)
+{
+  constexpr du_ue_index_t ue_idx = to_du_ue_index(0);
+  constexpr rnti_t        rnti   = to_rnti(0x4601);
+
+  // Add a UE whose only SRS resource set is aperiodic.
+  sched_ue_creation_request_message ue_req = cfg_mng.get_default_ue_config_request();
+  ue_req.ue_index                          = ue_idx;
+  ue_req.crnti                             = rnti;
+  srs_config& aperiodic_srs_cfg =
+      ue_req.cfg.cells.value().front().ded->serv_cell_cfg.ul_config.value().init_ul_bwp.srs_cfg.value();
+  aperiodic_srs_cfg.srs_res_list.front().res_type = srs_resource_type::aperiodic;
+  std::get<srs_config::srs_resource_set::aperiodic_resource_type>(aperiodic_srs_cfg.srs_res_set_list.front().res_type)
+      .slot_offset.emplace(11U);
+  ue_ded_cfgs.emplace_back(cfg_mng.add_ue(ue_req));
+  ASSERT_NE(ue_ded_cfgs.back(), nullptr);
+  ues.add_ue(*ue_ded_cfgs.back(), {sched_config_helper::to_ue_creation_mode(ue_req), ue_req.ul_ccch_slot_rx});
+  srs_sched.add_ue(ues[ue_idx].get_pcell().cfg());
+
+  // The UE has no periodic SRS to carry the positioning report request.
+  srs_sched.handle_positioning_measurement_request(
+      make_positioning_cell_request(rnti, ue_idx, to_du_cell_index(0), aperiodic_srs_cfg));
+
+  // Give the UE periodic SRS. The SRS scheduler holds no SRS of the UE before, so adding the new configuration is the
+  // same as reconfiguring the UE.
+  const sched_ue_creation_request_message periodic_req = create_sched_ue_creation_request_for_srs_cfg(
+      ue_req,
+      srs_period,
+      cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params.crbs.length(),
+      cell_cfg.params.tdd_cfg);
+  const ue_configuration* periodic_cfg =
+      cfg_mng.update_ue(sched_ue_reconfiguration_message{ue_idx, rnti, periodic_req.cfg});
+  ASSERT_NE(periodic_cfg, nullptr);
+  ues.reconfigure_ue(*periodic_cfg, sched_ue_config_request::causes::other_rrc_proc);
+  srs_sched.add_ue(ues[ue_idx].get_pcell().cfg());
+
+  // The discarded request does not make the periodic SRS request the positioning report.
+  const srs_info* pdu = next_srs_info(rnti);
+  ASSERT_NE(pdu, nullptr);
+  ASSERT_FALSE(pdu->positioning_report_requested);
+}
+
 TEST_F(srs_positioning_scheduler_test, when_neighbor_cell_ue_positioning_is_requested_then_srs_pdu_contains_request)
 {
   constexpr rnti_t pos_rnti = rnti_t::MIN_RESERVED_RNTI;
