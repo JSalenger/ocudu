@@ -264,6 +264,35 @@ A later `-c` file replaces a list instead of appending to it, which is why `tac:
 
 ---
 
+### Broadcasting TN coverage areas (SIB25)
+
+TS 38.304 sec. 5.2.4.2 lets a UE camped on an NTN cell skip measuring a TN frequency while it is outside every TN area
+listed for it. Stack `sib25.yml` on top of `gnb.yml` to broadcast the areas in SIB25 and link them to a SIB4 frequency:
+
+```bash
+sudo $GNB_PATH -c ./gnb.yml -c sat.yml -c ntn_du.yml -c ntn_cu.yml -c zmq.yml -c sib25.yml
+```
+
+```yaml
+cell_cfg:
+  sib:
+    si_sched_info: # SIB2 and SIB19 are repeated, since the list is replaced
+      - { si_period: 16, sib_mapping: [2, 4] }
+      - { si_period: 16, sib_mapping: 19, si_window_position: 2 }
+      - { si_period: 32, sib_mapping: 25, si_window_position: 3 }
+    sib4:
+      inter_freq_carrier_freq_list:
+        - arfcn: 427000
+          tn_area_id_list: [1] # must name areas listed in SIB25
+    sib25:
+      coverage_area_info_list:
+        - { tn_area_id: 1, latitude: 48.14, longitude: 11.58, distance_radius: 50000 }
+```
+
+SIB5 E-UTRA frequencies take a `tn_area_id_list` in the same way.
+
+---
+
 ### Deriving a TAC from the coarse UE location
 
 TS 38.300 sec. 16.14.5 lets the gNB report the TAI the UE is geographically located in, next to the TACs the cell

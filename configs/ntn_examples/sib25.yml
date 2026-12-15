@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+# SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
+# Broadcasts SIB25 with one TN coverage area and links it to a TN frequency in SIB4. Stack on top of gnb.yml:
+#   gnb -c ./gnb.yml -c sat.yml -c ntn_du.yml -c ntn_cu.yml -c sib25.yml
+
+cell_cfg:
+  sib:
+    # A later -c file replaces this list instead of appending, hence SIB2 and SIB19 are repeated.
+    si_sched_info:
+      - si_period: 16
+        sib_mapping: [2, 4]
+      - si_period: 16
+        sib_mapping: 19
+        si_window_position: 2
+      - si_period: 32
+        sib_mapping: 25
+        si_window_position: 3
+    sib4:
+      inter_freq_carrier_freq_list:
+        - arfcn: 427000             # TN carrier the UE may skip measuring outside TN area 1.
+          tn_area_id_list: [1]
+    sib25:
+      coverage_area_info_list:
+        - tn_area_id: 1
+          latitude: 48.14           # Reference location in degrees.
+          longitude: 11.58
+          distance_radius: 50000    # Radius around the reference location in meters.
