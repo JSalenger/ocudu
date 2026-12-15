@@ -106,7 +106,12 @@ aperiodic_srs_alloc_info srs_allocator_impl::allocate_aperiodic_srs(cell_resourc
   }
 
   auto& srs_slot_res_alloc = res_alloc[cell_cfg.ul_delay(sl_offset + ntn_koffset)];
-  if (srs_slot_res_alloc.result_builder().ul().srss().full()) {
+  // The UEs of the cell leave MAX_SRS_POS_PDUS_PER_SLOT SRS PDUs of the slot to the positioning measurements of UEs of
+  // other cells, which have no C-RNTI.
+  const span<const srs_info> slot_srss  = srs_slot_res_alloc.result_reader().ul().srss();
+  const auto                 nof_ue_srs = static_cast<unsigned>(
+      std::count_if(slot_srss.begin(), slot_srss.end(), [](const srs_info& pdu) { return is_crnti(pdu.crnti); }));
+  if (srs_slot_res_alloc.result_builder().ul().srss().full() or nof_ue_srs >= MAX_UE_SRS_PDUS_PER_SLOT) {
     return {};
   }
 

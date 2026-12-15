@@ -145,12 +145,21 @@ public:
   ocudulog::basic_logger& test_logger = ocudulog::fetch_basic_logger("TEST");
 
   // Class methods.
-  du_ue_index_t add_ue(const srs_params& params)
+  // Adds a UE. If \c cell_res_id is set, the UE takes that SRS cell resource ID instead of the next one of the test.
+  du_ue_index_t add_ue(const srs_params& params, std::optional<unsigned> cell_res_id = std::nullopt)
   {
     sched_ue_creation_request_message ue_req = create_sched_ue_creation_request_for_srs_cfg(
         cfg_mng.get_default_ue_config_request(),
         cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params.crbs.length(),
         params.slot_offset);
+    if (cell_res_id.has_value()) {
+      ue_req.cfg.cells.value()
+          .front()
+          .ded->serv_cell_cfg.ul_config.value()
+          .init_ul_bwp.srs_cfg.value()
+          .srs_res_list.front()
+          .id.cell_res_id = *cell_res_id;
+    }
     ue_req.ue_index = next_du_ue_idx;
     ue_req.crnti    = next_rnti;
     next_du_ue_idx  = to_du_ue_index(static_cast<unsigned>(next_du_ue_idx) + 1);
@@ -463,6 +472,41 @@ TEST_F(srs_alloc_ntn_koffset_and_kmac_test, aperiodic_srs_is_placed_the_total_up
       << "Aperiodic SRS must be placed K_offset plus k_mac slots after its slot offset";
   ASSERT_TRUE(res_grid[koffset_only_slot].result_reader().ul().srss().empty())
       << "Aperiodic SRS must not be placed at the K_offset delay alone, without k_mac";
+}
+
+/// Fixture for more UEs with aperiodic SRS in one slot than the slot has SRS PDUs for the UEs of the cell.
+class srs_alloc_positioning_reserve_test : public ::testing::Test, public srs_alloc_test_bench
+{
+protected:
+  static constexpr srs_params PARAMS{.is_tdd = false, .slot_offset = 5, .srs_prohib_time = srs_periodicity::sl40};
+
+  srs_alloc_positioning_reserve_test() : srs_alloc_test_bench(PARAMS) {}
+};
+
+/// Verifies that the aperiodic SRS of the UEs of the cell leave free the SRS PDUs of the positioning measurements.
+TEST_F(srs_alloc_positioning_reserve_test, aperiodic_srs_leaves_the_positioning_srs_pdus_free)
+{
+  // Each UE has its own SRS cell resource, so that only the number of SRS PDUs limits the allocation.
+  std::vector<du_ue_index_t> ue_idxs;
+  for (unsigned i = 0; i != MAX_UE_SRS_PDUS_PER_SLOT + 1; ++i) {
+    ue_idxs.push_back(add_ue(PARAMS, i));
+  }
+
+  const unsigned srs_slot_dl = cell_cfg.ul_delay(PARAMS.slot_offset);
+  for (unsigned i = 0; i != ue_idxs.size(); ++i) {
+    const ue&                      u = ues[ue_idxs[i]];
+    const aperiodic_srs_alloc_info info =
+        srs_alloc.allocate_aperiodic_srs(res_grid, slot_point{}, u.get_pcell().cfg(), u.get_pcell().ntn_koffset());
+    if (i < MAX_UE_SRS_PDUS_PER_SLOT) {
+      ASSERT_NE(info.aperiodic_srs_res_trigger, 0U) << fmt::format("No aperiodic SRS allocated for UE {}", i);
+    } else {
+      ASSERT_EQ(info.aperiodic_srs_res_trigger, 0U)
+          << "An aperiodic SRS took an SRS PDU kept for the positioning measurements";
+    }
+  }
+
+  const auto& slot_srss = res_grid[srs_slot_dl].result_reader().ul().srss();
+  ASSERT_EQ(slot_srss.size(), MAX_UE_SRS_PDUS_PER_SLOT);
 }
 
 class srs_alloc_multi_ue_tester : public ::testing::TestWithParam<srs_params>, public srs_alloc_test_bench

@@ -64,7 +64,7 @@ constexpr std::size_t MAX_NOF_RAN_SLICE_IDS = 256;
 /// cell does not serve.
 constexpr unsigned MAX_SRS_POS_PDUS_PER_SLOT = 8;
 
-/// [Implementation-defined] Maximum number of periodic SRS PDUs per slot for the UEs that the cell serves.
+/// [Implementation-defined] Maximum number of SRS PDUs per slot for the UEs that the cell serves.
 constexpr unsigned MAX_UE_SRS_PDUS_PER_SLOT = MAX_SRS_PDUS_PER_SLOT - MAX_SRS_POS_PDUS_PER_SLOT;
 
 } // namespace ocudu
