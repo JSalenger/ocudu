@@ -39,6 +39,8 @@ if (OpenSSL_FOUND)
             "${SCTP_CERT_DIR}/link23.crt"
             "${SCTP_CERT_DIR}/link32.key"
             "${SCTP_CERT_DIR}/link32.crt"
+            "${SCTP_CERT_DIR}/link_dns_ip.key"
+            "${SCTP_CERT_DIR}/link_dns_ip.crt"
         )
         add_custom_command(
             OUTPUT ${SCTP_CERTS}
@@ -51,12 +53,15 @@ if (OpenSSL_FOUND)
         add_custom_target(sctp_dtls_certs DEPENDS ${SCTP_CERTS})
 
         # The TLS profile runs DTLS over an in-memory datagram pair, so it needs no SCTP support in OpenSSL.
-        add_executable(dtls_profile_test dtls_profile_test.cpp)
-        target_link_libraries(dtls_profile_test ocudu_dtls_profile gtest gtest_main)
-        target_include_directories(dtls_profile_test PRIVATE ${CMAKE_SOURCE_DIR})
-        target_compile_definitions(dtls_profile_test PRIVATE TEST_CERT_DIR="${SCTP_CERT_DIR}")
-        add_dependencies(dtls_profile_test sctp_dtls_certs)
-        gtest_discover_tests(dtls_profile_test NO_PRETTY_VALUES)
+        # BIO_new_bio_dgram_pair() is available since OpenSSL 3.2.
+        if (OPENSSL_VERSION VERSION_GREATER_EQUAL 3.2)
+                add_executable(dtls_profile_test dtls_profile_test.cpp)
+                target_link_libraries(dtls_profile_test ocudu_dtls_profile gtest gtest_main)
+                target_include_directories(dtls_profile_test PRIVATE ${CMAKE_SOURCE_DIR})
+                target_compile_definitions(dtls_profile_test PRIVATE TEST_CERT_DIR="${SCTP_CERT_DIR}")
+                add_dependencies(dtls_profile_test sctp_dtls_certs)
+                gtest_discover_tests(dtls_profile_test NO_PRETTY_VALUES)
+        endif ()
 endif()
 if (OPENSSL_HAS_DTLS_SCTP)
         target_compile_definitions(sctp_network_gateway_test PRIVATE

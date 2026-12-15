@@ -35,12 +35,13 @@ openssl req \
 # Generate an endpoint key and certificate
 #
 # Usage:
-#   generate_endpoint_cert <name>
+#   generate_endpoint_cert <name> [<subjectAltName>]
 # -------------------------------------------------------------------
 
 generate_endpoint_cert()
 {
     local name="$1"
+    local san="${2:-DNS:${name},DNS:localhost,IP:127.0.0.1}"
 
     echo "Generating certificate for $name..."
 
@@ -70,7 +71,7 @@ generate_endpoint_cert()
                 "basicConstraints=critical,CA:FALSE" \
                 "keyUsage=critical,digitalSignature,keyEncipherment" \
                 "extendedKeyUsage=serverAuth,clientAuth" \
-                "subjectAltName=DNS:${name},DNS:localhost,IP:127.0.0.1"
+                "subjectAltName=${san}"
         )
 }
 
@@ -84,6 +85,9 @@ generate_endpoint_cert link13
 generate_endpoint_cert link31
 generate_endpoint_cert link23
 generate_endpoint_cert link32
+
+# An IP address written as a DNS name, which must not match an IP address identity.
+generate_endpoint_cert link_dns_ip "DNS:127.0.0.2"
 
 # -------------------------------------------------------------------
 # Verify certificates

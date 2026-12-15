@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "dtls_profile.h"
+#include <algorithm>
 #include <openssl/x509v3.h>
 
 using namespace ocudu;
@@ -36,8 +37,9 @@ static int verify_peer_identity(int preverify_ok, X509_STORE_CTX* store)
   // The subject's CN is never used as an identity: a CA may put anything there.
   const unsigned host_flags = X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS | X509_CHECK_FLAG_NEVER_CHECK_SUBJECT;
   for (const std::string& id : *peer_ids) {
-    if (X509_check_ip_asc(cert, id.c_str(), 0) == 1 ||
-        X509_check_host(cert, id.c_str(), id.size(), host_flags, nullptr) == 1) {
+    // An IP address identity matches only an IP address SAN. X509_check_ip_asc() returns -2 for a DNS name.
+    const int ip_match = X509_check_ip_asc(cert, id.c_str(), 0);
+    if (ip_match == 1 || (ip_match == -2 && X509_check_host(cert, id.c_str(), id.size(), host_flags, nullptr) == 1)) {
       return 1;
     }
   }
@@ -47,7 +49,9 @@ static int verify_peer_identity(int preverify_ok, X509_STORE_CTX* store)
 
 bool ocudu::apply_dtls_profile(SSL_CTX* ctx, const std::vector<std::string>& peer_ids)
 {
-  if (ctx == nullptr || peer_ids.empty()) {
+  // OpenSSL matches an identity with a leading dot against any subdomain, so it would accept other peers.
+  if (ctx == nullptr || peer_ids.empty() ||
+      std::any_of(peer_ids.begin(), peer_ids.end(), [](const std::string& id) { return id.empty() || id[0] == '.'; })) {
     return false;
   }
 
@@ -55,7 +59,8 @@ bool ocudu::apply_dtls_profile(SSL_CTX* ctx, const std::vector<std::string>& pee
   if (SSL_CTX_set_min_proto_version(ctx, DTLS1_2_VERSION) != 1) {
     return false;
   }
-  if (SSL_CTX_set_cipher_list(ctx, DTLS_PROFILE_CIPHER_LIST) != 1) {
+  if (SSL_CTX_set_cipher_list(ctx, DTLS_PROFILE_CIPHER_LIST) != 1 ||
+      SSL_CTX_set_ciphersuites(ctx, DTLS_PROFILE_CIPHERSUITES) != 1) {
     return false;
   }
   // As per TS 33.210, Section 6.2, renegotiation is not supported.

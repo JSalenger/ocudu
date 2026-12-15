@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 #include "sctp_dtls.h"
-#include "dtls_profile.h"
 #include "openssl_error.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/support/error_handling.h"
@@ -13,6 +12,7 @@
 using namespace ocudu;
 
 #ifdef OCUDU_HAVE_OPENSSL_DTLS
+#include "dtls_profile.h"
 
 /// Creates an instance of a DTLS context.
 std::unique_ptr<dtls_context> ocudu::create_dtls_context(dtls_context_config cfg_)

@@ -114,6 +114,15 @@ TEST_F(dtls_profile_test, server_rejects_a_client_certificate_with_another_ident
   ASSERT_FALSE(handshake(server.get(), client.get()));
 }
 
+TEST_F(dtls_profile_test, an_ip_address_identity_does_not_match_a_dns_subject_alt_name)
+{
+  server_expects = {"127.0.0.2"};
+  client         = make_ctx("link_dns_ip");
+  ASSERT_TRUE(apply_dtls_profile(server.get(), server_expects));
+  ASSERT_TRUE(apply_dtls_profile(client.get(), client_expects));
+  ASSERT_FALSE(handshake(server.get(), client.get()));
+}
+
 TEST_F(dtls_profile_test, client_rejects_a_server_certificate_with_another_identity)
 {
   client_expects = {"link13", "10.0.0.1"};
@@ -134,6 +143,8 @@ TEST_F(dtls_profile_test, server_rejects_a_client_that_offers_only_dtls_1_0)
 
 TEST_F(dtls_profile_test, server_rejects_a_client_that_offers_only_cbc_suites)
 {
+  // These suites exist only up to DTLS 1.2.
+  ASSERT_EQ(SSL_CTX_set_max_proto_version(client.get(), DTLS1_2_VERSION), 1);
   ASSERT_EQ(SSL_CTX_set_cipher_list(client.get(), "ECDHE-RSA-AES128-SHA:ECDHE-RSA-AES256-SHA384"), 1);
   ASSERT_TRUE(handshake(make_ctx("link12").get(), client.get()));
 
@@ -143,12 +154,25 @@ TEST_F(dtls_profile_test, server_rejects_a_client_that_offers_only_cbc_suites)
 
 TEST_F(dtls_profile_test, server_rejects_a_client_that_offers_only_non_ecdhe_suites)
 {
+  ASSERT_EQ(SSL_CTX_set_max_proto_version(client.get(), DTLS1_2_VERSION), 1);
   ASSERT_EQ(SSL_CTX_set_cipher_list(client.get(), "AES128-GCM-SHA256:DHE-RSA-AES128-GCM-SHA256"), 1);
   ASSERT_TRUE(handshake(make_ctx("link12").get(), client.get()));
 
   ASSERT_TRUE(apply_dtls_profile(server.get(), server_expects));
   ASSERT_FALSE(handshake(server.get(), client.get()));
 }
+
+#ifdef DTLS1_3_VERSION
+TEST_F(dtls_profile_test, server_rejects_a_dtls_1_3_client_that_offers_only_chacha20)
+{
+  ASSERT_EQ(SSL_CTX_set_min_proto_version(client.get(), DTLS1_3_VERSION), 1);
+  ASSERT_EQ(SSL_CTX_set_ciphersuites(client.get(), "TLS_CHACHA20_POLY1305_SHA256"), 1);
+  ASSERT_TRUE(handshake(make_ctx("link12").get(), client.get()));
+
+  ASSERT_TRUE(apply_dtls_profile(server.get(), server_expects));
+  ASSERT_FALSE(handshake(server.get(), client.get()));
+}
+#endif
 
 TEST_F(dtls_profile_test, profile_turns_renegotiation_off)
 {
@@ -160,4 +184,10 @@ TEST_F(dtls_profile_test, profile_needs_an_expected_peer_identity)
 {
   std::vector<std::string> none;
   ASSERT_FALSE(apply_dtls_profile(server.get(), none));
+}
+
+TEST_F(dtls_profile_test, profile_refuses_an_identity_with_a_leading_dot)
+{
+  std::vector<std::string> subdomains{".link21"};
+  ASSERT_FALSE(apply_dtls_profile(server.get(), subdomains));
 }
