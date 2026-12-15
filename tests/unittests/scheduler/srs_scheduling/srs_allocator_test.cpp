@@ -233,6 +233,31 @@ public:
     return true;
   }
 
+  // Checks that the UL resource grid holds the SRS of the UE in its RBs and symbols, and nothing else.
+  void test_srs_grid(const cell_slot_resource_allocator& slot_alloc, du_ue_index_t du_ue_idx) const
+  {
+    const auto& srs_res = ues[du_ue_idx].get_pcell().cfg().init_bwp().ul.ded()->srs_cfg.value().srs_res_list.front();
+    const std::optional<srs_configuration> srs_bw_cfg =
+        srs_configuration_get(srs_res.freq_hop.c_srs, srs_res.freq_hop.b_srs);
+    ASSERT_TRUE(srs_bw_cfg.has_value());
+
+    const bwp_configuration& ul_bwp_cfg = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
+    const ofdm_symbol_range  srs_symbols{NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - 1 - srs_res.res_mapping.start_pos,
+                                        NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - 1 - srs_res.res_mapping.start_pos +
+                                            static_cast<uint8_t>(srs_res.res_mapping.nof_symb)};
+    const crb_interval       srs_crbs{srs_res.freq_domain_shift, srs_res.freq_domain_shift + srs_bw_cfg->m_srs};
+    ASSERT_TRUE(slot_alloc.ul_res_grid.all_set(ul_bwp_cfg.scs, srs_symbols, srs_crbs))
+        << fmt::format("The UL resource grid does not hold the SRS CRBs {} in the symbols {}", srs_crbs, srs_symbols);
+
+    // The CRBs of the UL BWP below and above the SRS stay free.
+    const crb_interval below_srs{ul_bwp_cfg.crbs.start(), srs_crbs.start()};
+    const crb_interval above_srs{srs_crbs.stop(), ul_bwp_cfg.crbs.stop()};
+    ASSERT_FALSE(not below_srs.empty() and slot_alloc.ul_res_grid.collides(ul_bwp_cfg.scs, srs_symbols, below_srs))
+        << fmt::format("The UL resource grid holds CRBs {} below the SRS", below_srs);
+    ASSERT_FALSE(not above_srs.empty() and slot_alloc.ul_res_grid.collides(ul_bwp_cfg.scs, srs_symbols, above_srs))
+        << fmt::format("The UL resource grid holds CRBs {} above the SRS", above_srs);
+  }
+
   sched_ue_creation_request_message
   create_sched_ue_creation_request_for_srs_cfg(const sched_ue_creation_request_message& base_ue_req,
                                                unsigned                                 nof_ul_crbs,
@@ -346,6 +371,7 @@ TEST_P(srs_alloc_tester, with_only_1_ue_srs_is_allocated_every_time_prohibit_tim
             test_srs_pdu(res_grid[res.slot_offset].result_reader().ul().srss().front(), u.ue_index);
         ASSERT_TRUE(pdu_test.has_value())
             << fmt::format("UE did not pass the SRS PDU check. Cause: {}", pdu_test.error());
+        ASSERT_NO_FATAL_FAILURE(test_srs_grid(res_grid[res.slot_offset], u.ue_index));
       }
 
       // With 1 UE only, the aperiodic SRS allocation is expected periodically.

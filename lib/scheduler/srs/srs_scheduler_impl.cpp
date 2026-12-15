@@ -5,8 +5,8 @@
 
 #include "srs_scheduler_impl.h"
 #include "../cell/resource_grid.h"
+#include "srs_helpers.h"
 #include "ocudu/ocudulog/ocudulog.h"
-#include "ocudu/ran/srs/srs_bandwidth_configuration.h"
 #include "ocudu/scheduler/sched_consts.h"
 #include <numeric>
 
@@ -36,40 +36,16 @@ static bool has_periodic_srs_resources_in_same_slot(const srs_config& srs_cfg)
   return false;
 }
 
-// Helper to generate an SRS info PDU for a given SRS resource.
-static srs_info create_srs_pdu(rnti_t                          rnti,
-                               const bwp_configuration&        ul_bwp_cfg,
-                               const srs_config::srs_resource& srs_res_cfg,
-                               bool                            pos_meas_requested)
+// Helper to generate the SRS PDU of a periodic SRS resource.
+static srs_info create_periodic_srs_pdu(rnti_t                          rnti,
+                                        const bwp_configuration&        ul_bwp_cfg,
+                                        const srs_config::srs_resource& srs_res_cfg,
+                                        bool                            pos_meas_requested)
 {
-  srs_info pdu;
-  pdu.crnti             = rnti;
-  pdu.bwp_cfg           = &ul_bwp_cfg;
-  pdu.nof_antenna_ports = static_cast<uint8_t>(srs_res_cfg.nof_ports);
-
-  const unsigned nof_symbs_per_slot = get_nsymb_per_slot(ul_bwp_cfg.cp);
-  const unsigned starting_symb      = nof_symbs_per_slot - srs_res_cfg.res_mapping.start_pos - 1;
-  pdu.symbols.set(starting_symb, starting_symb + static_cast<unsigned>(srs_res_cfg.res_mapping.nof_symb));
-  pdu.nof_repetitions = srs_res_cfg.res_mapping.rept_factor;
-
-  pdu.config_index         = srs_res_cfg.freq_hop.c_srs;
-  pdu.sequence_id          = srs_res_cfg.sequence_id;
-  pdu.bw_index             = srs_res_cfg.freq_hop.b_srs;
-  pdu.tx_comb              = srs_res_cfg.tx_comb.size;
-  pdu.comb_offset          = srs_res_cfg.tx_comb.tx_comb_offset;
-  pdu.cyclic_shift         = srs_res_cfg.tx_comb.tx_comb_cyclic_shift;
-  pdu.freq_position        = srs_res_cfg.freq_domain_pos;
-  pdu.freq_shift           = srs_res_cfg.freq_domain_shift;
-  pdu.freq_hopping         = srs_res_cfg.freq_hop.b_hop;
-  pdu.group_or_seq_hopping = srs_res_cfg.grp_or_seq_hop;
-  pdu.resource_type        = srs_res_cfg.res_type;
-
-  pdu.t_srs_period = srs_res_cfg.periodicity_and_offset.value().period;
-  pdu.t_offset     = srs_res_cfg.periodicity_and_offset.value().offset;
-
-  pdu.normalized_channel_iq_matrix_requested = true;
-  pdu.positioning_report_requested           = pos_meas_requested;
-
+  srs_info pdu                     = make_srs_pdu(rnti, ul_bwp_cfg, srs_res_cfg);
+  pdu.t_srs_period                 = srs_res_cfg.periodicity_and_offset.value().period;
+  pdu.t_offset                     = srs_res_cfg.periodicity_and_offset.value().offset;
+  pdu.positioning_report_requested = pos_meas_requested;
   return pdu;
 }
 
@@ -494,25 +470,13 @@ bool srs_scheduler_impl::allocate_srs_opportunity(cell_slot_resource_allocator& 
     return false;
   }
 
-  const bwp_configuration& ul_bwp_cfg         = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
-  const unsigned           nof_symbs_per_slot = get_nsymb_per_slot(ul_bwp_cfg.cp);
-  const unsigned           starting_symb      = nof_symbs_per_slot - srs_res->res_mapping.start_pos - 1;
-  // Fill only the RBs actually used by the SRS resource; this avoids the SRS symbols spuriously colliding with the
-  // common PUCCH resources located at the edges of the UL BWP.
+  const bwp_configuration& ul_bwp_cfg = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
   // Note: We do not check for collisions because SRSs of multiple UEs can use the same RBs and symbols.
-  const std::optional<srs_configuration> srs_bw_cfg =
-      srs_configuration_get(srs_res->freq_hop.c_srs, srs_res->freq_hop.b_srs);
-  ocudu_assert(srs_bw_cfg.has_value(), "Invalid SRS bandwidth configuration");
-  const crb_interval srs_crbs{srs_res->freq_domain_shift, srs_res->freq_domain_shift + srs_bw_cfg.value().m_srs};
-  const grant_info   srs_grant{
-      ul_bwp_cfg.scs,
-      ofdm_symbol_range{starting_symb, starting_symb + static_cast<unsigned>(srs_res->res_mapping.nof_symb)},
-      srs_crbs};
-  slot_alloc.ul_res_grid.fill(srs_grant);
+  slot_alloc.ul_res_grid.fill(get_srs_grant(ul_bwp_cfg, *srs_res));
 
   // Add SRS PDU into results.
   [[maybe_unused]] const srs_info* pdu = slot_alloc.result_builder().ul().srss().emplace_back(
-      create_srs_pdu(srs_opportunity.rnti, ul_bwp_cfg, *srs_res, pos_req != nullptr));
+      create_periodic_srs_pdu(srs_opportunity.rnti, ul_bwp_cfg, *srs_res, pos_req != nullptr));
   ocudu_assert(pdu != nullptr, "c-rnti={}: Failed to allocate SRS PDU", srs_opportunity.rnti);
 
   return true;

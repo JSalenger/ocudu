@@ -30,6 +30,7 @@ set(SOURCES
         slicing/inter_slice_scheduler.cpp
         slicing/ran_slice_instance.cpp
         slicing/slice_ue_repository.cpp
+        srs/srs_helpers.cpp
         srs/srs_scheduler_impl.cpp
         cell_event_manager.cpp
         cell_scheduler.cpp
