@@ -46,7 +46,7 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_information_parameters(float             target_code_rate,
                                                    modulation_scheme qam_mod_order,
-                                                   uint8_t           mcs_index,
+                                                   sch_mcs_index     mcs_index,
                                                    pusch_mcs_table   mcs_table,
                                                    uint16_t          nid_pusch,
                                                    uint8_t           num_layers)
@@ -135,9 +135,9 @@ public:
   /// reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH maintenance FAPIv3.
-  ul_pusch_pdu_builder& set_tb_size_lbrm(units::bytes tb_size_lbrm_bytes)
+  ul_pusch_pdu_builder& set_tb_size_lbrm(units::bytes tb_size_lbrm)
   {
-    pdu.tb_size_lbrm_bytes = tb_size_lbrm_bytes;
+    pdu.tb_size_lbrm = tb_size_lbrm;
 
     return *this;
   }

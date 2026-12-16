@@ -14,10 +14,9 @@ TEST(fapi_to_phy_srs_pdu_test, start_symbol_and_number_of_symbols_come_from_the_
   static constexpr unsigned nof_rx_antennas = 1;
   static constexpr unsigned ntn_k_mac_slots = 0;
 
-  ofdm_symbol_range                   symbols  = {12, 14};
-  slot_point                          slot     = {subcarrier_spacing::kHz30, 0, 3};
-  fapi::ul_srs_pdu                    fapi_pdu = {.num_ant_ports = srs_resource_configuration::one_two_four_enum::one,
-                                                  .ofdm_symbols  = symbols};
+  ofdm_symbol_range symbols = {12, 14};
+  slot_point        slot    = {subcarrier_spacing::kHz30, 0, 3};
+  fapi::ul_srs_pdu fapi_pdu = {.num_ant_ports = srs_resource_configuration::one_two_four_enum::one, .symbols = symbols};
   uplink_pdu_slot_repository::srs_pdu pdu;
 
   convert_srs_fapi_to_phy(pdu, fapi_pdu, sector_id, nof_rx_antennas, slot, ntn_k_mac_slots);

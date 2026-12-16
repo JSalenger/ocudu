@@ -78,7 +78,7 @@ TEST(fapi_phy_ul_pusch_adaptor_test, valid_pdu_pass)
     ASSERT_EQ(fapi_pdu.nscid, dmrs_config.n_scid);
     ASSERT_EQ(tp_disabled->num_dmrs_cdm_grps_no_data, dmrs_config.nof_cdm_groups_without_data);
   }
-  ASSERT_EQ(fapi_pdu.tb_size_lbrm_bytes, ue.tbs_lbrm);
+  ASSERT_EQ(fapi_pdu.tb_size_lbrm, ue.tbs_lbrm);
 
   // RB allocation.
   rb_allocation alloc = rb_allocation::make_type1(

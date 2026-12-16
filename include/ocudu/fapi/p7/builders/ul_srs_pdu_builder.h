@@ -92,7 +92,7 @@ public:
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_srs_parameters(srs_resource_configuration::one_two_four_enum nof_antenna_ports,
-                                         ofdm_symbol_range                             ofdm_symbols,
+                                         ofdm_symbol_range                             symbols,
                                          srs_nof_symbols                               nof_repetitions,
                                          uint8_t                                       config_index,
                                          uint16_t                                      sequence_id,
@@ -101,7 +101,7 @@ public:
                                          srs_resource_type                             resource_type)
   {
     pdu.num_ant_ports   = nof_antenna_ports;
-    pdu.ofdm_symbols    = ofdm_symbols;
+    pdu.symbols         = symbols;
     pdu.num_repetitions = nof_repetitions;
     pdu.config_index    = config_index;
     pdu.sequence_id     = sequence_id;

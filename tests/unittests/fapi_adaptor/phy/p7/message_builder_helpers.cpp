@@ -577,7 +577,7 @@ ul_pusch_pdu unittest::build_valid_ul_pusch_pdu()
   dmrs_ports.fill(0, num_layers);
 
   pdu.qam_mod_order    = generate_qam_mod_order(transform_precoding);
-  pdu.mcs_index        = generate_mcs_index();
+  pdu.mcs_index        = sch_mcs_index(generate_mcs_index());
   pdu.mcs_table        = generate_mcs_table();
   pdu.nid_pusch        = generate_nid_pucch_hopping();
   pdu.num_layers       = num_layers;
@@ -609,8 +609,8 @@ ul_pusch_pdu unittest::build_valid_ul_pusch_pdu()
   corr.param_sizes          = {1, 2};
   corr.part2_size_map_index = 0;
 
-  pdu.ldpc_base_graph    = generate_ldpc_graph_type();
-  pdu.tb_size_lbrm_bytes = units::bytes{32323242};
+  pdu.ldpc_base_graph = generate_ldpc_graph_type();
+  pdu.tb_size_lbrm    = units::bytes{32323242};
 
   pdu.rapid = 123;
 

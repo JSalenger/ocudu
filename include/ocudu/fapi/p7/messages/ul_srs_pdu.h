@@ -24,7 +24,7 @@ struct ul_srs_pdu {
   subcarrier_spacing                            scs;
   cyclic_prefix                                 cp;
   srs_resource_configuration::one_two_four_enum num_ant_ports;
-  ofdm_symbol_range                             ofdm_symbols;
+  ofdm_symbol_range                             symbols;
   srs_nof_symbols                               num_repetitions;
   uint8_t                                       config_index;
   uint16_t                                      sequence_id;
@@ -68,7 +68,7 @@ struct formatter<ocudu::fapi::ul_srs_pdu> {
                      scs_to_khz(pdu.scs),
                      pdu.cp.to_string(),
                      underlying(pdu.num_ant_ports),
-                     pdu.ofdm_symbols,
+                     pdu.symbols,
                      pdu.config_index,
                      pdu.sequence_id,
                      pdu.bandwidth_index,

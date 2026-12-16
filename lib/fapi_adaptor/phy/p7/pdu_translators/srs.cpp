@@ -28,8 +28,8 @@ void ocudu::fapi_adaptor::convert_srs_fapi_to_phy(uplink_pdu_slot_repository::sr
   pdu.config.slot                         = slot;
   pdu.config.slot_offset                  = ntn_k_mac_slots;
   pdu.config.resource.nof_antenna_ports   = fapi_pdu.num_ant_ports;
-  pdu.config.resource.nof_symbols         = static_cast<srs_nof_symbols>(fapi_pdu.ofdm_symbols.length());
-  pdu.config.resource.start_symbol        = fapi_pdu.ofdm_symbols.start();
+  pdu.config.resource.nof_symbols         = static_cast<srs_nof_symbols>(fapi_pdu.symbols.length());
+  pdu.config.resource.start_symbol        = fapi_pdu.symbols.start();
   pdu.config.resource.configuration_index = fapi_pdu.config_index;
   pdu.config.resource.sequence_id         = fapi_pdu.sequence_id;
   pdu.config.resource.bandwidth_index     = fapi_pdu.bandwidth_index;

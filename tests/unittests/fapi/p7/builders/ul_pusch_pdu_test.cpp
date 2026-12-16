@@ -54,7 +54,7 @@ TEST(ul_pusch_pdu_builder_test, bwp_parameters_are_stored)
 TEST(ul_pusch_pdu_builder_test, information_parameters_are_stored)
 {
   static constexpr float    target_code_rate = 948.F;
-  static constexpr unsigned mcs_index        = 27;
+  static constexpr auto     mcs_index        = sch_mcs_index(27);
   static constexpr unsigned nid_pusch        = 890;
   static constexpr unsigned num_layers       = 2;
   static constexpr auto     modulation       = modulation_scheme::QAM256;
@@ -172,7 +172,7 @@ TEST(ul_pusch_pdu_builder_test, lbrm_transport_block_size_is_stored)
 
   builder.set_tb_size_lbrm(tb_size_lbrm);
 
-  EXPECT_EQ(tb_size_lbrm, pdu.tb_size_lbrm_bytes);
+  EXPECT_EQ(tb_size_lbrm, pdu.tb_size_lbrm);
 }
 
 TEST(ul_pusch_pdu_builder_test, pusch_data_parameters_are_stored)

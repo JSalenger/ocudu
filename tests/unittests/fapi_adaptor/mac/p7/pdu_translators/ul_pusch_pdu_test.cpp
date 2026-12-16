@@ -49,7 +49,7 @@ TEST_F(mac_to_fapi_pusch_fixture, pdu_fields_are_converted)
   // Information parameters.
   EXPECT_EQ(pusch_cfg.mcs_descr.target_code_rate, fapi_pdu.target_code_rate);
   EXPECT_EQ(pusch_cfg.mcs_descr.modulation, fapi_pdu.qam_mod_order);
-  EXPECT_EQ(pusch_cfg.mcs_index.value(), fapi_pdu.mcs_index);
+  EXPECT_EQ(pusch_cfg.mcs_index, fapi_pdu.mcs_index);
   EXPECT_EQ(pusch_cfg.mcs_table, fapi_pdu.mcs_table);
   EXPECT_EQ(pusch_cfg.n_id, fapi_pdu.nid_pusch);
   EXPECT_EQ(pusch_cfg.nof_layers, fapi_pdu.num_layers);
@@ -73,7 +73,7 @@ TEST_F(mac_to_fapi_pusch_fixture, pdu_fields_are_converted)
 
   // Maintenance v3.
   // Limited buffer rate matching is not applied to the UL-SCH without rateMatching (TS 38.212, Section 6.2.5).
-  EXPECT_EQ(units::bytes(0), fapi_pdu.tb_size_lbrm_bytes);
+  EXPECT_EQ(units::bytes(0), fapi_pdu.tb_size_lbrm);
   EXPECT_EQ(get_ldpc_base_graph(pusch_cfg.mcs_descr.get_normalised_target_code_rate(),
                                 units::bytes(pusch_cfg.tb_size_bytes).to_bits()),
             fapi_pdu.ldpc_base_graph);

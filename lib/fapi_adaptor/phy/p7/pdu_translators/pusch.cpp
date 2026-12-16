@@ -158,7 +158,7 @@ error_type<std::string> ocudu::fapi_adaptor::convert_pusch_fapi_to_phy(uplink_pd
   ue.mcs_descr.modulation       = fapi_pdu.qam_mod_order;
   ue.mcs_descr.target_code_rate = fapi_pdu.target_code_rate;
   ue.n_id                       = fapi_pdu.nid_pusch;
-  ue.tbs_lbrm                   = fapi_pdu.tb_size_lbrm_bytes;
+  ue.tbs_lbrm                   = fapi_pdu.tb_size_lbrm;
   ue.dmrs_ports                 = fapi_pdu.dmrs_ports;
 
   fill_codeword(ue_pdu, fapi_pdu);

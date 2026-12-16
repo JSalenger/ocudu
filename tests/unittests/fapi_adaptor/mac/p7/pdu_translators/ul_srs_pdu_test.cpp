@@ -35,7 +35,7 @@ TEST(mac_to_fapi_srs_pdu_test, pdu_fields_are_converted)
   EXPECT_EQ(mac_pdu.bwp_cfg->crbs, fapi_pdu.bwp);
 
   EXPECT_EQ(mac_pdu.nof_antenna_ports, static_cast<uint8_t>(fapi_pdu.num_ant_ports));
-  EXPECT_EQ(mac_pdu.symbols, fapi_pdu.ofdm_symbols);
+  EXPECT_EQ(mac_pdu.symbols, fapi_pdu.symbols);
   EXPECT_EQ(mac_pdu.nof_repetitions, fapi_pdu.num_repetitions);
   EXPECT_EQ(mac_pdu.config_index, fapi_pdu.config_index);
   EXPECT_EQ(mac_pdu.sequence_id, fapi_pdu.sequence_id);
@@ -64,8 +64,8 @@ TEST(mac_to_fapi_srs_pdu_test, ofdm_symbols_start_at_the_first_srs_symbol)
   fapi::ul_srs_pdu fapi_pdu = convert_srs(pdu_test.pdu);
 
   // FAPI carries the starting symbol l0 as the start of the SRS symbols.
-  EXPECT_EQ(first_symbol, fapi_pdu.ofdm_symbols.start());
-  EXPECT_EQ(pdu_test.pdu.symbols, fapi_pdu.ofdm_symbols);
+  EXPECT_EQ(first_symbol, fapi_pdu.symbols.start());
+  EXPECT_EQ(pdu_test.pdu.symbols, fapi_pdu.symbols);
 }
 
 namespace {

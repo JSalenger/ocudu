@@ -16,6 +16,7 @@
 #include "ocudu/ran/resource_allocation/rb_interval.h"
 #include "ocudu/ran/rnti.h"
 #include "ocudu/ran/sch/ldpc_base_graph.h"
+#include "ocudu/ran/sch/sch_mcs.h"
 #include "ocudu/ran/subcarrier_spacing.h"
 #include "ocudu/ran/uci/uci_configuration.h"
 #include "ocudu/support/units.h"
@@ -69,7 +70,7 @@ struct ul_pusch_pdu {
   cyclic_prefix                cp;
   float                        target_code_rate;
   modulation_scheme            qam_mod_order;
-  uint8_t                      mcs_index;
+  sch_mcs_index                mcs_index;
   pusch_mcs_table              mcs_table;
   uint16_t                     nid_pusch;
   uint8_t                      num_layers;
@@ -86,7 +87,7 @@ struct ul_pusch_pdu {
   std::optional<ul_pusch_uci>  pusch_uci;
   ldpc_base_graph_type         ldpc_base_graph;
   /// Transport block size for limited buffer rate matching, zero if limited buffer rate matching is not applied.
-  units::bytes                                     tb_size_lbrm_bytes;
+  units::bytes                                     tb_size_lbrm;
   std::optional<uci_part1_to_part2_correspondence> uci_correspondence;
   std::optional<uint8_t>                           rapid;
   std::optional<tti_bundling>                      repetitions;
@@ -130,7 +131,7 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
               pdu.tx_direct_current_location,
               pdu.symbols,
               underlying(pdu.ldpc_base_graph),
-              pdu.tb_size_lbrm_bytes,
+              pdu.tb_size_lbrm,
               pdu.resource_allocation_1.vrbs);
 
     if (const auto* tp_enabled =

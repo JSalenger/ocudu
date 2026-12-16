@@ -117,12 +117,12 @@ TEST(ul_srs_pdu_builder_test, srs_parameters_are_stored)
   static constexpr unsigned bandwidth_index = 1;
   static constexpr unsigned cyclic_shift    = 7;
 
-  ofdm_symbol_range  ofdm_symbols = {10, 14};
+  ofdm_symbol_range  symbols = {10, 14};
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
 
   builder.set_srs_parameters(nof_antenna_ports,
-                             ofdm_symbols,
+                             symbols,
                              nof_repetitions,
                              config_index,
                              sequence_id,
@@ -131,7 +131,7 @@ TEST(ul_srs_pdu_builder_test, srs_parameters_are_stored)
                              resource_type);
 
   EXPECT_EQ(nof_antenna_ports, pdu.num_ant_ports);
-  EXPECT_EQ(ofdm_symbols, pdu.ofdm_symbols);
+  EXPECT_EQ(symbols, pdu.symbols);
   EXPECT_EQ(nof_repetitions, pdu.num_repetitions);
   EXPECT_EQ(config_index, pdu.config_index);
   EXPECT_EQ(sequence_id, pdu.sequence_id);
