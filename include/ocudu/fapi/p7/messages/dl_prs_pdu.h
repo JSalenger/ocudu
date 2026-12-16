@@ -23,8 +23,7 @@ struct dl_prs_pdu {
   uint16_t                         nid_prs;
   prs_comb_size                    comb_size;
   uint8_t                          comb_offset;
-  prs_num_symbols                  num_symbols;
-  uint8_t                          first_symbol;
+  ofdm_symbol_range                symbols;
   crb_interval                     crbs;
   std::optional<float>             prs_power_offset_db;
   tx_precoding_and_beamforming_pdu precoding_and_beamforming;
@@ -53,8 +52,7 @@ struct formatter<ocudu::fapi::dl_prs_pdu> {
               pdu.nid_prs,
               static_cast<std::underlying_type_t<ocudu::prs_comb_size>>(pdu.comb_size),
               pdu.comb_offset,
-              ocudu::ofdm_symbol_range::start_and_len(
-                  pdu.first_symbol, static_cast<std::underlying_type_t<ocudu::prs_num_symbols>>(pdu.num_symbols)),
+              pdu.symbols,
               pdu.crbs,
               pdu.precoding_and_beamforming.prg_size);
 

@@ -34,8 +34,7 @@ TEST(mac_fapi_prs_pdu_conversor_test, pdu_fields_are_converted)
   EXPECT_EQ(pdu.n_id_prs, fapi_pdu->nid_prs);
   EXPECT_EQ(pdu.comb_size, fapi_pdu->comb_size);
   EXPECT_EQ(pdu.comb_offset, fapi_pdu->comb_offset);
-  EXPECT_EQ(pdu.nof_symbols, fapi_pdu->num_symbols);
-  EXPECT_EQ(pdu.symbols.start(), fapi_pdu->first_symbol);
+  EXPECT_EQ(pdu.symbols, fapi_pdu->symbols);
   EXPECT_EQ(pdu.crbs, fapi_pdu->crbs);
   ASSERT_TRUE(fapi_pdu->prs_power_offset_db.has_value());
   EXPECT_EQ(static_cast<float>(pdu.power_offset_db), *fapi_pdu->prs_power_offset_db);

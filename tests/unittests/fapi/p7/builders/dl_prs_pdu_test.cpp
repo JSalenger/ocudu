@@ -51,8 +51,7 @@ TEST(dl_prs_pdu_builder_test, time_domain_parameters_are_stored)
 
   builder.set_time_domain_parameters(nof_symbols, first_symbol);
 
-  EXPECT_EQ(nof_symbols, pdu.num_symbols);
-  EXPECT_EQ(first_symbol, pdu.first_symbol);
+  EXPECT_EQ(ofdm_symbol_range(2, 8), pdu.symbols);
 }
 
 TEST(dl_prs_pdu_builder_test, resource_block_parameters_are_stored)

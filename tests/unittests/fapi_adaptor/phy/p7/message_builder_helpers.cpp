@@ -254,8 +254,7 @@ ocudu::fapi::dl_prs_pdu unittest::build_valid_dl_prs_pdu()
   pdu.nid_prs             = 1;
   pdu.comb_size           = prs_comb_size::two;
   pdu.comb_offset         = 0;
-  pdu.num_symbols         = prs_num_symbols::four;
-  pdu.first_symbol        = 8;
+  pdu.symbols             = {8, 12};
   pdu.crbs                = {24, 28};
   pdu.prs_power_offset_db = -13.3;
 

@@ -22,8 +22,8 @@ void ocudu::fapi_adaptor::convert_prs_fapi_to_phy(prs_generator_configuration&  
   generator_config.n_id_prs        = fapi_pdu.nid_prs;
   generator_config.comb_size       = fapi_pdu.comb_size;
   generator_config.comb_offset     = fapi_pdu.comb_offset;
-  generator_config.duration        = fapi_pdu.num_symbols;
-  generator_config.start_symbol    = fapi_pdu.first_symbol;
+  generator_config.duration        = static_cast<prs_num_symbols>(fapi_pdu.symbols.length());
+  generator_config.start_symbol    = fapi_pdu.symbols.start();
   generator_config.prb_start       = fapi_pdu.crbs.start();
   generator_config.freq_alloc      = interval<uint16_t>::start_and_len(fapi_pdu.crbs.start(), fapi_pdu.crbs.length());
   generator_config.power_offset_dB = fapi_pdu.prs_power_offset_db.value_or(.0f);

@@ -44,8 +44,7 @@ public:
   /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_time_domain_parameters(prs_num_symbols nof_symbols, unsigned first_symbol)
   {
-    pdu.num_symbols  = nof_symbols;
-    pdu.first_symbol = first_symbol;
+    pdu.symbols = ofdm_symbol_range::start_and_len(first_symbol, static_cast<unsigned>(nof_symbols));
 
     return *this;
   }
