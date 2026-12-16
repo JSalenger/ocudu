@@ -130,7 +130,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -209,7 +209,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 40;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -234,7 +234,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -259,7 +259,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -284,7 +284,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -309,7 +309,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -334,7 +334,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -359,7 +359,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -403,7 +403,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 80;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -429,7 +429,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 20;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -455,7 +455,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 20;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -481,7 +481,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 20;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};
@@ -507,7 +507,7 @@ inline std::map<five_qi_t, odu::du_qos_config> make_default_du_qos_config_list(b
     cfg.rlc.am.rx.sn_field_length   = rlc_am_sn_size::size18bits;
     cfg.rlc.am.rx.t_reassembly      = 20;
     cfg.rlc.am.rx.t_status_prohibit = 10;
-    cfg.rlc.am.rx.max_sn_per_status = {};
+    cfg.rlc.am.rx.max_sn_per_status = rlc_rx_am_max_sn_per_status_sn18;
     cfg.rlc.metrics_period          = std::chrono::milliseconds(rlc_metrics_report);
     // F1-U
     cfg.f1u.ul_t_notif_timer      = std::chrono::milliseconds{default_f1u_backoff_timer};

@@ -28,4 +28,11 @@ constexpr unsigned rlc_srb_tx_window_seg_pool_size = 2048;
 /// Default PDU recycler queue capacity: four times the maximum 18-bit AM window size (4 * 2^(18-1)).
 constexpr unsigned rlc_pdu_recycler_size = 524288;
 
+/// Default maximum number of visited SNs in the RX window when building a status report for 12-bit AM bearers.
+/// The peer controls the distance between RX_Next and RX_Highest_Status; bounding the walk prevents a single UE from
+/// stalling the DU's UE executor strand.
+constexpr unsigned rlc_rx_am_max_sn_per_status_sn12 = 2048;
+/// Default maximum number of visited SNs in the RX window when building a status report for 18-bit AM bearers.
+constexpr unsigned rlc_rx_am_max_sn_per_status_sn18 = 8192;
+
 } // namespace ocudu

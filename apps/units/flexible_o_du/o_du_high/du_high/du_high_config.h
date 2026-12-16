@@ -1628,7 +1628,8 @@ struct du_high_unit_rlc_rx_am_config {
   int32_t  t_status_prohibit; ///< Timer used by rx to prohibit tx of status PDU (ms)
 
   // Implementation-specific parameters that are not specified by 3GPP
-  /// Maximum number of visited SNs in the RX window when building a status report. 0 means no limit.
+  /// Maximum number of visited SNs in the RX window when building a status report.
+  /// 0 means use the SN-size-appropriate default (2048 for 12-bit SN, 8192 for 18-bit SN).
   uint32_t max_sn_per_status = 0;
 };
 

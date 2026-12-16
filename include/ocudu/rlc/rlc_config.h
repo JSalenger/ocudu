@@ -7,11 +7,11 @@
 
 #include "ocudu/ran/pdcp/pdcp_sn_size.h"
 #include "ocudu/ran/rlc_mode.h"
+#include "ocudu/rlc/rlc_resource_defaults.h"
 #include "ocudu/support/ocudu_assert.h"
 #include "ocudu/support/timers.h"
 #include "fmt/std.h"
 #include <cstdint>
-#include <optional>
 #include <string>
 
 namespace ocudu {
@@ -658,7 +658,7 @@ struct rlc_rx_am_config {
 
   // Implementation-specific parameters that are not specified by 3GPP
   /// Maximum number of visited SNs in the RX window when building a status report.
-  std::optional<uint32_t> max_sn_per_status;
+  uint32_t max_sn_per_status = rlc_rx_am_max_sn_per_status_sn12;
 };
 
 /// \brief Configurable Tx parameters for RLC AM
