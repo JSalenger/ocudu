@@ -21,7 +21,7 @@ public:
 
   /// \brief Sets the PUSCH PDU UE specific parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_ue_specific_parameters(rnti_t rnti)
   {
     pdu.rnti = rnti;
@@ -31,7 +31,7 @@ public:
 
   /// \brief Sets the PUSCH PDU BWP parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_bwp_parameters(crb_interval bwp, subcarrier_spacing scs, cyclic_prefix cp)
   {
     pdu.bwp = bwp;
@@ -43,7 +43,7 @@ public:
 
   /// \brief Sets the PUSCH PDU information parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_information_parameters(float             target_code_rate,
                                                    modulation_scheme qam_mod_order,
                                                    uint8_t           mcs_index,
@@ -63,7 +63,7 @@ public:
 
   /// \brief Sets the PUSCH PDU transform precoding enabled parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_transform_precoding_enabled_parameters(uint16_t pusch_dmrs_identity)
   {
     auto& transform_precoding = pdu.transform_precoding.emplace<ul_pusch_pdu::transform_precoding_enabled>();
@@ -74,7 +74,7 @@ public:
 
   /// \brief Sets the PUSCH PDU transform precoding disabled parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_transform_precoding_disabled_parameters(uint8_t num_dmrs_cdm_grps_no_data)
   {
     auto& transform_precoding = pdu.transform_precoding.emplace<ul_pusch_pdu::transform_precoding_disabled>();
@@ -85,7 +85,7 @@ public:
 
   /// \brief Sets the PUSCH PDU DMRS parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_dmrs_parameters(dmrs_symbol_mask ul_dmrs_symb_pos,
                                             dmrs_config_type dmrs_type,
                                             uint16_t         pusch_dmrs_scrambling_id,
@@ -103,7 +103,7 @@ public:
 
   /// \brief Sets the PUSCH PDU time allocation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_time_allocation_parameters(ofdm_symbol_range symbols)
   {
     pdu.symbols = symbols;
@@ -113,7 +113,7 @@ public:
 
   /// \brief Sets the PUSCH PDU frequency domain allocation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in tables PUSCH PDU and PUSCH maintenance FAPIv3.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in tables PUSCH PDU and PUSCH maintenance FAPIv3.
   ul_pusch_pdu_builder& set_frequency_allocation_parameters(vrb_interval         vrbs,
                                                             uint16_t             tx_direct_current_location,
                                                             ldpc_base_graph_type ldpc_base_graph,
@@ -129,7 +129,7 @@ public:
 
   /// \brief Adds a UCI part1 to part2 correspondence to the PUSCH PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table UCI information for determining UCI Part1
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table UCI information for determining UCI Part1
   /// to Part2 correspondence, added in FAPIv3.
   ul_pusch_pdu_builder& add_uci_part1_part2_correspondence(span<const uint16_t> param_offsets,
                                                            span<const uint8_t>  param_sizes,
@@ -155,7 +155,7 @@ public:
 
   /// \brief Sets the optional PUSCH data information of the PUSCH PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table optional PUSCH data information.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table optional PUSCH data information.
   ul_pusch_pdu_builder&
   set_data_parameters(uint8_t rv_index, harq_id_t harq_process_id, bool new_data, units::bytes tb_size)
   {
@@ -167,7 +167,7 @@ public:
 
   /// \brief Sets the optional PUSCH UCI information of the PUSCH PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table optional PUSCH UCI information.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table optional PUSCH UCI information.
   ul_pusch_pdu_builder& set_uci_parameters(units::bits       harq_ack_bit,
                                            units::bits       csi_part1_bit,
                                            alpha_scaling_opt alpha_scaling,
@@ -198,7 +198,7 @@ public:
   /// \brief Sets the optional transport block over multiple slots (TBoMS) parameters of the PUSCH PDU and returns a
   /// reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU Backward Compatible Extension.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU Backward Compatible Extension.
   ul_pusch_pdu_builder& set_tti_bundling_parameters(uint8_t tb_over_ms_num_total_slots,
                                                     uint8_t tb_over_ms_remaining_slots)
   {

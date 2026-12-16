@@ -19,17 +19,17 @@ class p5_responses_notifier
 public:
   virtual ~p5_responses_notifier() = default;
 
-  /// \brief Notifies the reception of a parameter response message.
+  /// \brief Notifies the reception of a PARAM.response message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_param_response(const param_response& msg) = 0;
 
-  /// \brief Notifies the reception of a configuration response message.
+  /// \brief Notifies the reception of a CONFIG.response message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_config_response(const config_response& msg) = 0;
 
-  /// \brief Notifies the reception of a stop indication message.
+  /// \brief Notifies the reception of a STOP.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_stop_indication(const stop_indication& msg) = 0;

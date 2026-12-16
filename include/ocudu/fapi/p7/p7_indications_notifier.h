@@ -21,27 +21,27 @@ class p7_indications_notifier
 public:
   virtual ~p7_indications_notifier() = default;
 
-  /// \brief Notifies the reception of an RX data indication message.
+  /// \brief Notifies the reception of an RX_DATA.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_rx_data_indication(const rx_data_indication& msg) = 0;
 
-  /// \brief Notifies the reception of a CRC indication message.
+  /// \brief Notifies the reception of a CRC.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_crc_indication(const crc_indication& msg) = 0;
 
-  /// \brief Notifies the reception of a UCI indication message.
+  /// \brief Notifies the reception of a UCI.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_uci_indication(const uci_indication& msg) = 0;
 
-  /// \brief Notifies the reception of an SRS indication message.
+  /// \brief Notifies the reception of an SRS.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_srs_indication(const srs_indication& msg) = 0;
 
-  /// \brief Notifies the reception of a RACH indication message.
+  /// \brief Notifies the reception of a RACH.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_rach_indication(const rach_indication& msg) = 0;

@@ -19,7 +19,7 @@ public:
 
   /// \brief Sets the PUCCH PDU modulation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_3_pdu_builder& set_modulation_parameters(bool pi2_bpsk)
   {
     pdu.pi2_bpsk = pi2_bpsk;
@@ -29,7 +29,7 @@ public:
 
   /// \brief Sets the PUCCH PDU hopping parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_3_pdu_builder& set_hopping_parameters(uint16_t nid_pucch_hopping)
   {
     pdu.nid_pucch_hopping = nid_pucch_hopping;
@@ -39,7 +39,7 @@ public:
 
   /// \brief Sets the PUCCH PDU scrambling parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_3_pdu_builder& set_scrambling_parameters(uint16_t nid_pucch_scrambling)
   {
     pdu.nid_pucch_scrambling = nid_pucch_scrambling;
@@ -49,7 +49,7 @@ public:
 
   /// \brief Sets the PUCCH PDU DMRS parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_3_pdu_builder&
   set_dmrs_parameters(bool add_dmrs_flag, uint16_t nid0_pucch_dmrs_scrambling, uint8_t m0_pucch_dmrs_cyclic_shift)
   {
@@ -62,7 +62,7 @@ public:
 
   /// \brief Sets the PUCCH PDU payload parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_3_pdu_builder&
   set_payload_parameters(sr_nof_bits sr_bit_len, units::bits csi_part1_bit_length, units::bits bit_len_harq)
   {

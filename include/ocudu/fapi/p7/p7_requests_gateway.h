@@ -18,22 +18,22 @@ class p7_requests_gateway
 public:
   virtual ~p7_requests_gateway() = default;
 
-  /// \brief Sends a downlink TTI request message.
+  /// \brief Sends a DL_TTI.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_dl_tti_request(const dl_tti_request& msg) = 0;
 
-  /// \brief Sends an uplink TTI request message.
+  /// \brief Sends an UL_TTI.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_ul_tti_request(const ul_tti_request& msg) = 0;
 
-  /// \brief Sends an uplink DCI request message.
+  /// \brief Sends an UL_DCI.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_ul_dci_request(const ul_dci_request& msg) = 0;
 
-  /// \brief Sends a TX data request message.
+  /// \brief Sends a TX_DATA.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_tx_data_request(const tx_data_request& msg) = 0;

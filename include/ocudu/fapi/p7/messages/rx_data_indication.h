@@ -13,7 +13,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Reception data indication PDU information.
+/// RX_DATA.indication PDU information.
 struct rx_data_indication_pdu {
   uint32_t               handle = 0;
   rnti_t                 rnti;
@@ -22,7 +22,7 @@ struct rx_data_indication_pdu {
   span<const uint8_t>    transport_block;
 };
 
-/// Reception data indication message.
+/// RX_DATA.indication message.
 struct rx_data_indication {
   slot_point             slot;
   rx_data_indication_pdu pdu;

@@ -17,7 +17,7 @@ public:
 
   /// \brief Sets the TX_DATA.request slot point and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.6 in table TX_DATA.request message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.6, in table TX_DATA.request message body.
   tx_data_request_builder& set_slot(slot_point slot)
   {
     msg.slot = slot;
@@ -27,7 +27,7 @@ public:
 
   /// \brief Adds a new PDU to the TX_DATA.request message and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.6 in table TX_DATA.request message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.6, in table TX_DATA.request message body.
   tx_data_request_builder& add_pdu(uint8_t cw_index, const shared_transport_block& payload)
   {
     msg.pdus.emplace_back(cw_index, payload);

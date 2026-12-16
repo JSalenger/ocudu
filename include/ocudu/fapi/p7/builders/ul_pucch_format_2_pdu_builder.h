@@ -19,7 +19,7 @@ public:
 
   /// \brief Sets the PUCCH PDU scrambling parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_2_pdu_builder& set_scrambling_parameters(uint16_t nid_pucch_scrambling,
                                                            uint16_t nid0_pucch_dmrs_scrambling)
   {
@@ -31,7 +31,7 @@ public:
 
   /// \brief Sets the PUCCH PDU payload parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_2_pdu_builder&
   set_payload_parameters(sr_nof_bits sr_bit_len, units::bits csi_part1_bit_length, units::bits bit_len_harq)
   {

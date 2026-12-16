@@ -14,7 +14,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Downlink TTI request message.
+/// DL_TTI.request message.
 struct dl_tti_request {
   slot_point                                              slot;
   static_vector<dl_pdcch_pdu, MAX_DL_PDCCH_PDUS_PER_SLOT> pdcch_pdus;

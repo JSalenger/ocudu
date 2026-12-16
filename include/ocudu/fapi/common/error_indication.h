@@ -35,7 +35,7 @@ enum class message_type_id : uint16_t {
   rach_indication    = 0x89
 };
 
-/// Encodes the error indication message.
+/// Encodes the ERROR.indication message.
 struct error_indication {
   std::optional<slot_point> slot;
   message_type_id           message_id;

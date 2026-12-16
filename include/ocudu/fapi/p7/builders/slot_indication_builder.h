@@ -10,8 +10,9 @@
 namespace ocudu {
 namespace fapi {
 
-/// Builds and returns a slot.indication message with the given parameters, as per SCF-222 v4.0 section 3.4.1 in table
-/// Slot indication message body.
+/// \brief Builds and returns a SLOT.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.4.1, in table Slot indication message body.
 inline slot_indication build_slot_indication(slot_point_extended                                slot,
                                              std::chrono::time_point<std::chrono::system_clock> time_point)
 {

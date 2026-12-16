@@ -14,7 +14,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Uplink TTI request message.
+/// UL_TTI.request message.
 struct ul_tti_request {
   slot_point                                                slot;
   static_vector<ul_prach_pdu, MAX_PRACH_OCCASIONS_PER_SLOT> prach_pdus;

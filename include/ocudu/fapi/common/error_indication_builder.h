@@ -9,8 +9,9 @@
 namespace ocudu {
 namespace fapi {
 
-/// \brief Builds and returns an ERROR.indication message with the given parameters, as per SCF-222 v4.0 section 3.3.6.1
-/// in table ERROR.indication message body.
+/// \brief Builds and returns an ERROR.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build any error code id but OUT_OF_SYNC and MSG_INVALID_SFN, which have their own
 /// builders.
@@ -25,8 +26,9 @@ inline error_indication build_error_indication(slot_point slot, message_type_id 
   return msg;
 }
 
-/// \brief Builds and returns an ERROR.indication message with the given parameters, as per SCF-222 v4.0 section 3.3.6.1
-/// in table ERROR.indication message body.
+/// \brief Builds and returns an ERROR.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build only an OUT_OF_SYNC error code.
 inline error_indication
@@ -42,8 +44,9 @@ build_out_of_sync_error_indication(slot_point slot, message_type_id msg_id, slot
   return msg;
 }
 
-/// \brief Builds and returns an ERROR.indication message with the given parameters, as per SCF-222 v4.0 section 3.3.6.1
-/// in table ERROR.indication message body.
+/// \brief Builds and returns an ERROR.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build only a MSG_INVALID_SFN error code.
 inline error_indication
@@ -59,8 +62,9 @@ build_invalid_sfn_error_indication(slot_point slot, message_type_id msg_id, slot
   return msg;
 }
 
-/// \brief Builds and returns an ERROR.indication message with the given parameters, as per SCF-222 v4.0 section 3.3.6.1
-/// in table ERROR.indication message body.
+/// \brief Builds and returns an ERROR.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build only a MSG_SLOT_ERR error code.
 inline error_indication build_msg_error_indication(slot_point slot, message_type_id msg_id)
@@ -74,8 +78,9 @@ inline error_indication build_msg_error_indication(slot_point slot, message_type
   return msg;
 }
 
-/// \brief Builds and returns an ERROR.indication message with the given parameters, as per SCF-222 v4.0 section 3.3.6.1
-/// in table ERROR.indication message body.
+/// \brief Builds and returns an ERROR.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build only a MSG_TX_ERR error code.
 inline error_indication build_msg_tx_error_indication(slot_point slot)
@@ -89,8 +94,9 @@ inline error_indication build_msg_tx_error_indication(slot_point slot)
   return msg;
 }
 
-/// \brief Builds and returns an ERROR.indication message with the given parameters, as per SCF-222 v4.0 section 3.3.6.1
-/// in table ERROR.indication message body.
+/// \brief Builds and returns an ERROR.indication message with the given parameters.
+///
+/// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build only a MSG_UL_DCI_ERR error code.
 inline error_indication build_msg_ul_dci_error_indication(slot_point slot)

@@ -12,7 +12,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Transmission data request PDU information.
+/// TX_DATA.request PDU information.
 struct tx_data_req_pdu {
   tx_data_req_pdu() = default;
 
@@ -22,7 +22,7 @@ struct tx_data_req_pdu {
   shared_transport_block pdu;
 };
 
-/// Transmission data request message.
+/// TX_DATA.request message.
 struct tx_data_request {
   slot_point                                              slot;
   static_vector<tx_data_req_pdu, MAX_PDSCH_PDUS_PER_SLOT> pdus;

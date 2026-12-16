@@ -19,7 +19,7 @@ public:
 
   /// \brief Sets the PUCCH PDU hopping parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_1_pdu_builder& set_hopping_parameters(uint16_t nid_pucch_hopping)
   {
     pdu.nid_pucch_hopping = nid_pucch_hopping;
@@ -29,7 +29,7 @@ public:
 
   /// \brief Sets the PUCCH PDU cyclic shift parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_1_pdu_builder& set_cyclic_shift_parameters(uint16_t initial_cyclic_shift)
   {
     pdu.initial_cyclic_shift = initial_cyclic_shift;
@@ -39,7 +39,7 @@ public:
 
   /// \brief Sets the PUCCH PDU orthogonal cover code parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_1_pdu_builder& set_occ_parameters(uint8_t time_domain_occ_index)
   {
     pdu.time_domain_occ_index = time_domain_occ_index;
@@ -49,7 +49,7 @@ public:
 
   /// \brief Sets the PUCCH PDU payload parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_1_pdu_builder& set_payload_parameters(bool sr_present, units::bits bit_len_harq)
   {
     pdu.sr_present   = sr_present;

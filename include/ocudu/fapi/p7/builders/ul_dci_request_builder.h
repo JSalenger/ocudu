@@ -20,7 +20,7 @@ public:
 
   /// \brief Sets the UL_DCI.request slot point and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.4 in table UL_DCI.request message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.4, in table UL_DCI.request message body.
   ul_dci_request_builder& set_slot(slot_point slot)
   {
     msg.slot = slot;
@@ -30,7 +30,7 @@ public:
 
   /// \brief Adds a PDCCH PDU to the UL_DCI.request message and returns a PDCCH PDU builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.4 in table UL_DCI.request message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.4, in table UL_DCI.request message body.
   dl_pdcch_pdu_builder add_pdcch_pdu()
   {
     auto& pdu = msg.pdus.emplace_back();

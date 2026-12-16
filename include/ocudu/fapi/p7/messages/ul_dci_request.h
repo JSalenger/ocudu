@@ -15,7 +15,7 @@ struct ul_dci_pdu {
   dl_pdcch_pdu pdu;
 };
 
-/// Uplink DCI request message.
+/// UL_DCI.request message.
 struct ul_dci_request {
   slot_point                                            slot;
   static_vector<ul_dci_pdu, MAX_UL_PDCCH_PDUS_PER_SLOT> pdus;

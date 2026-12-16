@@ -9,7 +9,7 @@ namespace fapi {
 
 struct slot_indication;
 
-/// \brief P7 slot indication message notifier interface.
+/// \brief P7 SLOT.indication message notifier interface.
 ///
 /// This interface notifies the reception of slot indications from the underlying PHY.
 class p7_slot_indication_notifier
@@ -17,7 +17,7 @@ class p7_slot_indication_notifier
 public:
   virtual ~p7_slot_indication_notifier() = default;
 
-  /// \brief Notifies the reception of a slot indication message.
+  /// \brief Notifies the reception of a SLOT.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_slot_indication(const slot_indication& msg) = 0;

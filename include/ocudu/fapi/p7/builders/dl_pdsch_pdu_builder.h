@@ -14,13 +14,13 @@
 namespace ocudu {
 namespace fapi {
 
-/// Builder that helps to fill the parameters of a DL PDSCH codeword.
+/// PDSCH codeword builder that helps to fill in the codeword parameters specified in SCF-222 v4.0 section 3.4.2.2.
 class dl_pdsch_codeword_builder
 {
 public:
   explicit dl_pdsch_codeword_builder(dl_pdsch_codeword& cw_) : cw(cw_) {}
 
-  /// \brief Sets the codeword basic parameters.
+  /// \brief Sets the codeword parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_codeword_builder& set_codeword_parameters(modulation_scheme qam_mod_order,
@@ -42,13 +42,13 @@ private:
   dl_pdsch_codeword& cw;
 };
 
-/// DL PDSCH PDU builder that helps to fill the parameters specified in SCF-222 v4.0 section 3.4.2.2.
+/// PDSCH PDU builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.2.2.
 class dl_pdsch_pdu_builder
 {
 public:
   explicit dl_pdsch_pdu_builder(dl_pdsch_pdu& pdu_) : pdu(pdu_) {}
 
-  /// \brief Sets the UE specific parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the UE specific parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_ue_specific_parameters(rnti_t rnti)
@@ -58,7 +58,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the BWP parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the BWP parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_bwp_parameters(crb_interval bwp, subcarrier_spacing scs, cyclic_prefix cp)
@@ -80,7 +80,7 @@ public:
     return builder;
   }
 
-  /// \brief Sets the codeword generation parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the codeword generation parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder&
@@ -93,7 +93,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the DMRS parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the DMRS parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_dmrs_parameters(dmrs_symbol_mask dl_dmrs_symb_pos,
@@ -113,7 +113,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the frequency allocation type 1 parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the frequency allocation type 1 parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_frequency_allocation_type_1_parameters(vrb_interval             vrbs,
@@ -125,7 +125,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the frequency allocation type 0 parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the frequency allocation type 0 parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// Resource allocation type 0 always uses non-interleaved VRB-to-PRB mapping, so this also sets the mapping type.
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
@@ -137,7 +137,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the time allocation parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the time allocation parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_time_allocation_parameters(ofdm_symbol_range symbols)
@@ -147,7 +147,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the profile NR Tx Power info parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the profile NR Tx power info parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
@@ -161,7 +161,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the profile SSS Tx Power info parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the profile SSS Tx power info parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_profile_sss_tx_power_info_parameters(float dmrs_pwr_offset_db, float data_pwr_offset_db)
@@ -173,7 +173,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the LDPC base graph for the fields of the PDSCH PDU.
+  /// \brief Sets the LDPC base graph of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_ldpc_base_graph(ldpc_base_graph_type ldpc_base_graph)
@@ -183,7 +183,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for non-interleaved common search space for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for non-interleaved common search space of the PDSCH PDU and returns a
+  /// reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
@@ -196,7 +197,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for non-interleaved other for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for non-interleaved other of the PDSCH PDU and returns a reference to the
+  /// builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_vrb_to_prb_non_interleaved_other_parameters()
@@ -206,7 +208,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for interleaved common type 0 coreset 0 for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for interleaved common type 0 coreset 0 of the PDSCH PDU and returns a
+  /// reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
@@ -222,7 +225,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for interleaved common any coreset 0 present for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for interleaved common any coreset 0 present of the PDSCH PDU and returns a
+  /// reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
@@ -238,7 +242,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for interleaved other for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for interleaved other of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_vrb_to_prb_interleaved_other_parameters()
@@ -248,7 +252,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the transport block size for limited buffer rate matching (TBS_LBRM) of the PDSCH PDU.
+  /// \brief Sets the transport block size for limited buffer rate matching (TBS_LBRM) of the PDSCH PDU and returns a
+  /// reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_tb_size_lbrm(units::bytes tb_size_lbrm)
@@ -258,7 +263,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the number of CSI-RS PDUs for the fields of the PDSCH PDU.
+  /// \brief Sets the number of CSI-RS PDUs of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_number_of_csi_pdus(uint16_t nof_csi_pdus)
@@ -268,7 +273,9 @@ public:
     return *this;
   }
 
-  /// Sets the PDSCH context as vendor specific.
+  /// \brief Sets the PDSCH context parameters and returns a reference to the builder.
+  ///
+  /// The context is vendor specific and not part of the SCF-222 PDU.
   dl_pdsch_pdu_builder& set_context_vendor_specific(harq_id_t harq_id, unsigned k1, unsigned nof_retxs)
   {
     pdu.context = pdsch_context(harq_id, k1, nof_retxs);

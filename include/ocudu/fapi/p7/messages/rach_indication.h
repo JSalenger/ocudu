@@ -14,7 +14,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// RACH indication PDU preamble.
+/// RACH.indication PDU preamble.
 struct rach_indication_pdu_preamble {
   uint8_t                        preamble_index;
   std::optional<phy_time_unit>   timing_advance_offset;
@@ -22,7 +22,7 @@ struct rach_indication_pdu_preamble {
   std::optional<float>           preamble_snr_dB;
 };
 
-/// RACH indication PDU.
+/// RACH.indication PDU.
 struct rach_indication_pdu {
   uint32_t                                                                      handle = 0;
   uint8_t                                                                       symbol_index;
@@ -33,7 +33,7 @@ struct rach_indication_pdu {
   static_vector<rach_indication_pdu_preamble, MAX_PREAMBLES_PER_PRACH_OCCASION> preambles;
 };
 
-/// RACH indication message.
+/// RACH.indication message.
 struct rach_indication {
   slot_point          slot;
   rach_indication_pdu pdu;

@@ -14,7 +14,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// CRC indication PDU information.
+/// CRC.indication PDU information.
 struct crc_ind_pdu {
   uint32_t                       handle = 0;
   rnti_t                         rnti;
@@ -27,7 +27,7 @@ struct crc_ind_pdu {
   std::optional<fapi_power_unit> rsrp;
 };
 
-/// CRC indication message.
+/// CRC.indication message.
 struct crc_indication {
   slot_point  slot;
   crc_ind_pdu pdu;

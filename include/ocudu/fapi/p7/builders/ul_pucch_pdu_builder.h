@@ -24,7 +24,7 @@ public:
 
   /// \brief Sets the PUCCH PDU UE specific parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_pdu_builder& set_ue_specific_parameters(rnti_t rnti)
   {
     pdu.rnti = rnti;
@@ -94,7 +94,7 @@ public:
 
   /// \brief Sets the PUCCH PDU BWP parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_pdu_builder& set_bwp_parameters(crb_interval bwp, subcarrier_spacing scs, cyclic_prefix cp)
   {
     pdu.bwp = bwp;
@@ -106,7 +106,7 @@ public:
 
   /// \brief Sets the PUCCH PDU frequency allocation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_pdu_builder& set_frequency_allocation_parameters(prb_interval prbs)
   {
     pdu.prbs = prbs;
@@ -116,7 +116,7 @@ public:
 
   /// \brief Sets the PUCCH PDU time allocation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_pdu_builder& set_time_allocation_parameters(ofdm_symbol_range symbols)
   {
     pdu.symbols = symbols;
@@ -126,7 +126,7 @@ public:
 
   /// \brief Sets the PUCCH PDU hopping information parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_pdu_builder& set_hopping_information_parameters(std::optional<uint16_t> second_hop_prb)
   {
     pdu.second_hop_prb = second_hop_prb;
@@ -136,7 +136,7 @@ public:
 
   /// \brief Sets the PUCCH PDU multi-slot TX indicator and returns a reference to the builder.
   ///
-  /// This parameter is specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU, common to all PUCCH formats.
+  /// This parameter is specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU, common to all PUCCH formats.
   ul_pucch_pdu_builder& set_multi_slot_tx_indicator(pucch_repetition_tx_slot indicator)
   {
     pdu.multi_slot_tx_indicator = indicator;

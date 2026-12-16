@@ -20,7 +20,7 @@ public:
 
   /// \brief Sets the PRS PDU numerology parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_numerology_parameters(subcarrier_spacing scs, cyclic_prefix cp)
   {
     pdu.scs = scs;
@@ -31,7 +31,7 @@ public:
 
   /// \brief Sets the PRS PDU N_ID parameter and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_n_id(uint16_t nid_prs)
   {
     pdu.nid_prs = nid_prs;
@@ -41,7 +41,7 @@ public:
 
   /// \brief Sets the PRS PDU symbol parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_symbol_parameters(prs_num_symbols nof_symbols, unsigned first_symbol)
   {
     pdu.num_symbols  = nof_symbols;
@@ -52,7 +52,7 @@ public:
 
   /// \brief Sets the PRS PDU RB parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_rb_parameters(crb_interval crbs)
   {
     pdu.crbs = crbs;
@@ -62,7 +62,7 @@ public:
 
   /// \brief Sets the PRS PDU power offset parameter and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_power_offset(std::optional<float> prs_power_offset_db)
   {
     pdu.prs_power_offset_db = prs_power_offset_db;
@@ -72,7 +72,7 @@ public:
 
   /// \brief Sets the PRS PDU transmission comb parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
   dl_prs_pdu_builder& set_comb_parameters(prs_comb_size comb_size, unsigned comb_offset)
   {
     pdu.comb_size   = comb_size;

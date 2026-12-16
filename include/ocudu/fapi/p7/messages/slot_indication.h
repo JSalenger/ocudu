@@ -10,7 +10,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Slot indication message.
+/// SLOT.indication message.
 struct slot_indication {
   /// Slot that the indication refers to.
   slot_point_extended slot;

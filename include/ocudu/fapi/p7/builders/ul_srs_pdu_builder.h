@@ -9,7 +9,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Uplink SRS PDU builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.3.4.
+/// SRS PDU builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.3.4.
 class ul_srs_pdu_builder
 {
   ul_srs_pdu& pdu;
@@ -19,7 +19,7 @@ public:
 
   /// \brief Sets the SRS PDU UE specific parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_ue_specific_parameters(rnti_t rnti)
   {
     pdu.rnti = rnti;
@@ -29,7 +29,7 @@ public:
 
   /// \brief Sets the SRS PDU BWP parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_bwp_parameters(crb_interval bwp, subcarrier_spacing scs, cyclic_prefix cp)
   {
     pdu.bwp = bwp;
@@ -41,7 +41,7 @@ public:
 
   /// \brief Sets the SRS PDU periodicity and slot offset parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_periodicity_parameters(srs_periodicity t_srs, uint16_t t_offset)
   {
     pdu.t_srs    = t_srs;
@@ -52,7 +52,7 @@ public:
 
   /// \brief Sets the SRS PDU comb parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_comb_parameters(tx_comb_size comb_size, uint8_t comb_offset)
   {
     pdu.comb_size   = comb_size;
@@ -63,7 +63,7 @@ public:
 
   /// \brief Sets the SRS PDU report parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_report_parameters(bool enable_normalized_iq_matrix_report, bool enable_positioning_report)
   {
     pdu.enable_normalized_iq_matrix_report = enable_normalized_iq_matrix_report;
@@ -74,7 +74,7 @@ public:
 
   /// \brief Sets the SRS PDU frequency parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_frequency_parameters(uint8_t                       frequency_position,
                                                uint16_t                      frequency_shift,
                                                uint8_t                       frequency_hopping,
@@ -90,7 +90,7 @@ public:
 
   /// \brief Sets the SRS PDU parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4, in table SRS PDU.
   ul_srs_pdu_builder& set_srs_parameters(srs_resource_configuration::one_two_four_enum nof_antenna_ports,
                                          ofdm_symbol_range                             ofdm_symbols,
                                          srs_nof_symbols                               nof_repetitions,

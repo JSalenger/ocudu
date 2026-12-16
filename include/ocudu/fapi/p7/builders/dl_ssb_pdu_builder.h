@@ -10,13 +10,13 @@
 namespace ocudu {
 namespace fapi {
 
-/// Helper class to fill in the DL SSB PDU parameters specified in SCF-222 v4.0 section 3.4.2.4.
+/// SSB/PBCH PDU builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.2.4.
 class dl_ssb_pdu_builder
 {
 public:
   explicit dl_ssb_pdu_builder(dl_ssb_pdu& pdu_) : pdu(pdu_) {}
 
-  /// \brief Sets the numerology parameters for the fields of the SSB/PBCH PDU.
+  /// \brief Sets the numerology parameters of the SSB/PBCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU maintenance FAPIv3.
   dl_ssb_pdu_builder& set_numerology_parameters(subcarrier_spacing scs)
@@ -26,7 +26,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the cell parameters for the fields of the SSB/PBCH PDU.
+  /// \brief Sets the cell parameters of the SSB/PBCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
   dl_ssb_pdu_builder& set_cell_parameters(pci_t phys_cell_id)
@@ -36,7 +36,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the profile NR Tx power info parameters for the fields of the SSB/PBCH PDU.
+  /// \brief Sets the profile NR Tx power info parameters of the SSB/PBCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
   dl_ssb_pdu_builder& set_profile_nr_tx_power_info_parameters(ssb_pss_to_sss_epre beta_pss)
@@ -47,7 +47,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the profile SSS Tx power info parameters for the fields of the SSB/PBCH PDU.
+  /// \brief Sets the profile SSS Tx power info parameters of the SSB/PBCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU maintenance FAPIv3.
   dl_ssb_pdu_builder& set_profile_sss_tx_power_info_parameters(float beta_pss_db)
@@ -58,7 +58,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the specific SSB parameters for the fields of the SSB/PBCH PDU.
+  /// \brief Sets the specific SSB parameters of the SSB/PBCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in tables SSB/PBCH PDU and SSB/PBCH PDU
   /// maintenance FAPIv3.

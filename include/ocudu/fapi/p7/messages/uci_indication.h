@@ -14,9 +14,9 @@
 namespace ocudu {
 namespace fapi {
 
-/// UCI indication message.
+/// UCI.indication message.
 struct uci_indication {
-  /// UCI indication PDU format.
+  /// UCI.indication PDU format.
   using uci_indication_pdu =
       std::variant<std::monostate, uci_pusch_pdu, uci_pucch_pdu_format_0_1, uci_pucch_pdu_format_2_3_4>;
 

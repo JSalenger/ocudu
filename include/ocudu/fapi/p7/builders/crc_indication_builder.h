@@ -17,9 +17,9 @@ class crc_indication_builder
 public:
   explicit crc_indication_builder(crc_indication& msg_) : msg(msg_) {}
 
-  /// \brief Sets the \e CRC.indication slot and returns a reference to the builder.
+  /// \brief Sets the CRC.indication slot and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.8 in table CRC.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.8, in table CRC.indication message body.
   crc_indication_builder& set_slot(slot_point slot)
   {
     msg.slot = slot;
@@ -27,9 +27,9 @@ public:
     return *this;
   }
 
-  /// \brief Sets a \e CRC.indication PDU to the message and returns a reference to the builder.
+  /// \brief Sets a CRC.indication PDU to the message and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.8 in table CRC.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.8, in table CRC.indication message body.
   crc_indication_builder& set_pdu(rnti_t                         rnti,
                                   harq_id_t                      harq_id,
                                   bool                           tb_crc_status_ok,
@@ -51,7 +51,7 @@ public:
 
   /// \brief Sets the rapid parameter and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.8 in table CRC.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.8, in table CRC.indication message body.
   crc_indication_builder& set_rapid(uint8_t rapid)
   {
     msg.pdu.rapid = rapid;

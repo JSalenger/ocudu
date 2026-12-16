@@ -19,9 +19,9 @@ class rx_data_indication_builder
 public:
   explicit rx_data_indication_builder(rx_data_indication& msg_) : msg(msg_) {}
 
-  /// \brief Sets the \e RX_DATA.indication slot and returns a reference to the builder.
+  /// \brief Sets the RX_DATA.indication slot and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.7 in table RX_DATA.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.7, in table RX_DATA.indication message body.
   rx_data_indication_builder& set_slot(slot_point slot)
   {
     msg.slot = slot;
@@ -31,7 +31,7 @@ public:
 
   /// \brief Sets a PDU to the message and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.7 in table RX_DATA.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.7, in table RX_DATA.indication message body.
   rx_data_indication_builder& set_pdu(rnti_t rnti, harq_id_t harq_id, span<const uint8_t> transport_block)
   {
     msg.pdu.rnti            = rnti;
@@ -43,7 +43,7 @@ public:
 
   /// \brief Sets the rapid parameter and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.7 in table RX_DATA.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.7, in table RX_DATA.indication message body.
   rx_data_indication_builder& set_rapid(uint8_t rapid)
   {
     msg.pdu.rapid = rapid;

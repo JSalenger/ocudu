@@ -19,7 +19,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU resource configuration parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
   dl_csi_rs_pdu_builder&
   set_csi_resource_config_parameters(csi_rs_type type, uint8_t row, csi_rs_cdm_type cdm_type, uint16_t scramb_id)
   {
@@ -33,7 +33,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU frequency domain parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
   dl_csi_rs_pdu_builder& set_frequency_domain_parameters(csi_rs::freq_allocation_mask_type freq_domain,
                                                          csi_rs_freq_density_type          freq_density)
   {
@@ -45,7 +45,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU time domain parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
   dl_csi_rs_pdu_builder& set_time_domain_parameters(uint8_t symb_l0, uint8_t symb_l1)
   {
     pdu.symb_L0 = symb_l0;
@@ -56,7 +56,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU resource block parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
   dl_csi_rs_pdu_builder& set_resource_block_parameters(crb_interval crbs)
   {
     pdu.crbs = crbs;
@@ -66,7 +66,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU BWP parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
   dl_csi_rs_pdu_builder& set_bwp_parameters(crb_interval bwp, subcarrier_spacing scs, cyclic_prefix cp)
   {
     pdu.bwp = bwp;
@@ -78,7 +78,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU NR tx power info parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
   dl_csi_rs_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
                                                                  power_control_offset_ss pwr_control_offset_ss)
   {
@@ -92,7 +92,7 @@ public:
 
   /// \brief Sets the CSI-RS PDU SSS tx power info parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU maintenance parameters from
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU maintenance parameters from
   /// FAPIv3.
   dl_csi_rs_pdu_builder& set_profile_sss_tx_power_info_parameters(float pwr_offset_db)
   {

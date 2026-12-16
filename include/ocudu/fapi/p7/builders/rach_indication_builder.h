@@ -18,9 +18,9 @@ class rach_indication_pdu_builder
 public:
   explicit rach_indication_pdu_builder(rach_indication_pdu& pdu_) : pdu(pdu_) {}
 
-  /// \brief Sets the time domain parameters of the \e RACH.indication PDU and returns a reference to the builder.
+  /// \brief Sets the time domain parameters of the RACH.indication PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.11, in table RACH.indication message body.
   rach_indication_pdu_builder& set_time_domain_parameters(uint8_t symbol_index, uint8_t slot_index)
 
   {
@@ -30,9 +30,9 @@ public:
     return *this;
   }
 
-  /// \brief Sets the frequency domain parameters of the \e RACH.indication PDU and returns a reference to the builder.
+  /// \brief Sets the frequency domain parameters of the RACH.indication PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.11, in table RACH.indication message body.
   rach_indication_pdu_builder& set_frequency_domain_parameters(uint8_t ra_index)
   {
     pdu.ra_index = ra_index;
@@ -40,9 +40,9 @@ public:
     return *this;
   }
 
-  /// \brief Sets the power parameters of the \e RACH.indication PDU and returns a reference to the builder.
+  /// \brief Sets the power parameters of the RACH.indication PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.11, in table RACH.indication message body.
   rach_indication_pdu_builder& set_power_parameters(std::optional<fapi_power_unit> avg_rssi,
                                                     std::optional<float>           avg_snr_dB)
 
@@ -53,9 +53,9 @@ public:
     return *this;
   }
 
-  /// \brief Adds a preamble to the \e RACH.indication PDU and returns a reference to the builder.
+  /// \brief Adds a preamble to the RACH.indication PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.11, in table RACH.indication message body.
   rach_indication_pdu_builder& add_preamble(uint8_t                        preamble_index,
                                             std::optional<phy_time_unit>   timing_advance_offset,
                                             std::optional<fapi_power_unit> preamble_power,
@@ -73,7 +73,7 @@ public:
   }
 };
 
-/// \e RACH.indication message builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.11.
+/// RACH.indication message builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.11.
 class rach_indication_builder
 {
   rach_indication& msg;
@@ -81,9 +81,9 @@ class rach_indication_builder
 public:
   explicit rach_indication_builder(rach_indication& msg_) : msg(msg_) {}
 
-  /// \brief Sets the slot of the \e RACH.indication message and returns a reference to the builder.
+  /// \brief Sets the slot of the RACH.indication message and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.11, in table RACH.indication message body.
   rach_indication_builder& set_slot(slot_point slot)
   {
     msg.slot = slot;
@@ -91,9 +91,9 @@ public:
     return *this;
   }
 
-  /// \brief Returns a builder of the PDU of the \e RACH.indication message.
+  /// \brief Returns a builder of the PDU of the RACH.indication message.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.11, in table RACH.indication message body.
   rach_indication_pdu_builder get_pdu_builder() { return rach_indication_pdu_builder(msg.pdu); }
 };
 

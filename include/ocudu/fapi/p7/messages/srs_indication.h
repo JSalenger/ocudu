@@ -26,7 +26,7 @@ struct srs_positioning_report {
   std::optional<float> zenith_aoa_deg;
 };
 
-/// SRS indication PDU.
+/// SRS.indication PDU.
 struct srs_indication_pdu {
   uint32_t                              handle = 0;
   rnti_t                                rnti;
@@ -35,7 +35,7 @@ struct srs_indication_pdu {
   std::optional<srs_positioning_report> positioning;
 };
 
-/// SRS indication message.
+/// SRS.indication message.
 struct srs_indication {
   slot_point         slot;
   srs_indication_pdu pdu;

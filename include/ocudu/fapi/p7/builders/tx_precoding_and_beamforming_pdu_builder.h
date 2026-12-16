@@ -10,7 +10,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Helper class to fill the transmission precoding and beamforming parameters specified in SCF-222 v4.0
+/// Tx precoding and beamforming PDU builder that helps to fill in the parameters specified in SCF-222 v4.0
 /// section 3.4.2.5.
 class tx_precoding_and_beamforming_pdu_builder
 {
@@ -19,8 +19,9 @@ class tx_precoding_and_beamforming_pdu_builder
 public:
   explicit tx_precoding_and_beamforming_pdu_builder(tx_precoding_and_beamforming_pdu& pdu_) : pdu(pdu_) {}
 
-  /// Sets the PRG parameters for the fields of the transmission precoding and beamforming PDU.
-  /// \note These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
+  /// \brief Sets the PRG parameters of the Tx precoding and beamforming PDU and returns a reference to the builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder& set_prg_parameters(unsigned prg_size)
   {
     pdu.prg_size = prg_size;
@@ -28,7 +29,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the precoding matrix index in the transmission precoding and beamforming PDU.
+  /// \brief Sets the precoding matrix index of the Tx precoding and beamforming PDU and returns a reference to the
+  /// builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder& set_pmi(unsigned pm_index)
@@ -40,7 +42,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the precoding weights in the transmission precoding and beamforming PDU.
+  /// \brief Sets the precoding weights of the Tx precoding and beamforming PDU and returns a reference to the builder.
   ///
   /// [Implementation-defined] The precoding weights extend the SCF FAPI, for the precoding matrices that the precoding
   /// matrix table cannot hold.
@@ -53,7 +55,8 @@ public:
     return *this;
   }
 
-  /// \brief Sets the beam of each precoding matrix virtual port in the transmission precoding and beamforming PDU.
+  /// \brief Sets the beam of each precoding matrix virtual port of the Tx precoding and beamforming PDU and returns a
+  /// reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder& set_beams(const precoding_beam_list& beams)

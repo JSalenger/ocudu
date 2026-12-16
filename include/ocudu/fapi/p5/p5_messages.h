@@ -10,34 +10,34 @@
 namespace ocudu {
 namespace fapi {
 
-/// Param request message.
+/// PARAM.request message.
 struct param_request {};
 
-/// Param response message.
+/// PARAM.response message.
 struct param_response {
   error_code_id error_code;
 };
 
-/// Config request message.
+/// CONFIG.request message.
 struct config_request {
   cell_configuration cell_cfg;
 };
 
-/// Config response message.
+/// CONFIG.response message.
 struct config_response {
   error_code_id error_code;
 };
 
-/// Start request message.
+/// START.request message.
 struct start_request {};
 
-/// Start response message.
+/// START.response message.
 struct start_response {};
 
-/// Stop request message.
+/// STOP.request message.
 struct stop_request {};
 
-/// Stop indication message.
+/// STOP.indication message.
 struct stop_indication {};
 
 } // namespace fapi

@@ -18,22 +18,22 @@ class p5_requests_gateway
 public:
   virtual ~p5_requests_gateway() = default;
 
-  /// \brief Sends a param request message.
+  /// \brief Sends a PARAM.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_param_request(const param_request& msg) = 0;
 
-  /// \brief Sends a configuration request message.
+  /// \brief Sends a CONFIG.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_config_request(const config_request& msg) = 0;
 
-  /// \brief Sends a start request message.
+  /// \brief Sends a START.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_start_request(const start_request& msg) = 0;
 
-  /// \brief Sends a stop request message.
+  /// \brief Sends a STOP.request message.
   ///
   /// \param[in]  msg   Message contents.
   virtual void send_stop_request(const stop_request& msg) = 0;

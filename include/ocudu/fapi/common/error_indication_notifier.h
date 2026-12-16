@@ -18,7 +18,7 @@ class error_indication_notifier
 public:
   virtual ~error_indication_notifier() = default;
 
-  /// \brief Notifies the reception of an error indication message.
+  /// \brief Notifies the reception of an ERROR.indication message.
   ///
   /// \param[in] msg Message contents.
   virtual void on_error_indication(const error_indication& msg) = 0;
