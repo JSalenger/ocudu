@@ -166,8 +166,9 @@ influxdb and telegraf docker compose:
     - docker compose -f docker/docker-compose.ui.yml up influxdb telegraf -d --wait
     - |
       echo '{"timestamp": 1750248119.559, "fake_metric": {"field": 0}}' | nc -u -w1 localhost 55555
+    # No gNB runs in this job, so the WebSocket adapter's connection error is expected.
     - |
-      if docker compose -f docker/docker-compose.ui.yml logs telegraf | grep -E 'E!|error'; then
+      if docker compose -f docker/docker-compose.ui.yml logs telegraf | grep -E 'E!|error' | grep -v 'Cannot connect to ws://'; then
         docker compose -f docker/docker-compose.ui.yml down --volumes
         exit 1
       fi

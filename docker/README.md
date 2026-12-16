@@ -380,6 +380,11 @@ variable in `.env` controls where Telegraf looks for the gNB. Choose the scenari
 | **[C] gNB in Kubernetes** | `<K8S_NODE_IP>:<NODE_PORT>` | gNB deployed in a Kubernetes cluster                             |
 | **[D] gNB on Remote**     | `<REMOTE_IP>:8001`          | gNB runs on a different machine on the network                   |
 
+The gNB stops at startup with `Remote control server cannot listen on <addr>:<port>` when `remote_control.bind_addr` is
+not an address of the gNB host or the port is taken. When Telegraf cannot reach `WS_URL`, `docker logs telegraf` shows
+`Cannot connect to ws://...` with the cause, repeated at most once a minute, and `Connected to ws://...` once the
+connection succeeds.
+
 ##### Scenario A: gNB in Docker (default)
 
 No changes needed. The default `.env` already uses Docker DNS (`gnb:8001`):
