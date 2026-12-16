@@ -78,6 +78,25 @@ TEST(tx_precoding_and_beamforming_pdu_builder_test, set_precoding_weights_copies
   }
 }
 
+TEST(tx_precoding_and_beamforming_pdu_builder_test, setting_a_precoding_replaces_the_previous_one)
+{
+  static constexpr unsigned nof_layers = 1;
+  static constexpr unsigned nof_ports  = 2;
+  static constexpr unsigned pm_index   = 3;
+
+  precoding_weight_matrix                  weights({{1, 0}, {0, 1}}, nof_layers, nof_ports);
+  tx_precoding_and_beamforming_pdu         pdu;
+  tx_precoding_and_beamforming_pdu_builder builder(pdu);
+
+  builder.set_pmi(0).set_precoding_weights(weights);
+  EXPECT_TRUE(std::holds_alternative<prg_precoding_weights>(pdu.prg.precoding));
+
+  builder.set_pmi(pm_index);
+  const auto* index = std::get_if<precoding_matrix_index>(&pdu.prg.precoding);
+  ASSERT_NE(index, nullptr);
+  EXPECT_EQ(pm_index, *index);
+}
+
 TEST(tx_precoding_and_beamforming_pdu_builder_test, set_beams_stores_one_beam_per_virtual_port)
 {
   precoding_beam_list                      beams = {to_beam_id(6), to_beam_id(2)};

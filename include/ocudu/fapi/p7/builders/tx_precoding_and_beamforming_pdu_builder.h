@@ -5,7 +5,6 @@
 #pragma once
 
 #include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu.h"
-#include "ocudu/support/ocudu_assert.h"
 
 namespace ocudu {
 namespace fapi {
@@ -33,10 +32,9 @@ public:
   /// builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
+  /// \remark It replaces any precoding set before.
   tx_precoding_and_beamforming_pdu_builder& set_pmi(unsigned pm_index)
   {
-    ocudu_assert(std::holds_alternative<std::monostate>(pdu.prg.precoding),
-                 "The PRG precoding already holds a precoding object.");
     pdu.prg.precoding = static_cast<precoding_matrix_index>(pm_index);
 
     return *this;
@@ -46,10 +44,9 @@ public:
   ///
   /// [Implementation-defined] The precoding weights extend the SCF FAPI, for the precoding matrices that the precoding
   /// matrix table cannot hold.
+  /// \remark It replaces any precoding set before.
   tx_precoding_and_beamforming_pdu_builder& set_precoding_weights(const precoding_weight_matrix& weights)
   {
-    ocudu_assert(std::holds_alternative<std::monostate>(pdu.prg.precoding),
-                 "The PRG precoding already holds a precoding object.");
     pdu.prg.precoding = prg_precoding_weights(weights);
 
     return *this;
