@@ -276,7 +276,7 @@ public:
   /// \brief Sets the PDSCH context parameters and returns a reference to the builder.
   ///
   /// The context is vendor specific and not part of the SCF-222 PDU.
-  dl_pdsch_pdu_builder& set_context_vendor_specific(harq_id_t harq_id, unsigned k1, unsigned nof_retxs)
+  dl_pdsch_pdu_builder& set_context_parameters(harq_id_t harq_id, unsigned k1, unsigned nof_retxs)
   {
     pdu.context = pdsch_context(harq_id, k1, nof_retxs);
     return *this;

@@ -32,8 +32,8 @@ void ocudu::fapi_adaptor::convert_prs_mac_to_fapi(fapi::dl_tti_request_builder& 
   prs_builder.set_numerology_parameters(prs_pdu.scs, prs_pdu.cp)
       .set_n_id(prs_pdu.n_id_prs)
       .set_comb_parameters(prs_pdu.comb_size, prs_pdu.comb_offset)
-      .set_symbol_parameters(prs_pdu.nof_symbols, prs_pdu.symbols.start())
-      .set_rb_parameters(prs_pdu.crbs)
+      .set_time_domain_parameters(prs_pdu.nof_symbols, prs_pdu.symbols.start())
+      .set_resource_block_parameters(prs_pdu.crbs)
       .set_power_offset(static_cast<float>(prs_pdu.power_offset_db));
 
   fill_precoding_and_beamforming(prs_builder, pm_mapper, cell_nof_prbs);

@@ -39,7 +39,7 @@ TEST(dl_prs_pdu_builder_test, sequence_identifier_is_stored)
   EXPECT_EQ(n_id, pdu.nid_prs);
 }
 
-TEST(dl_prs_pdu_builder_test, symbol_parameters_are_stored)
+TEST(dl_prs_pdu_builder_test, time_domain_parameters_are_stored)
 {
   OCUDU_TEST_REQUIREMENTS("MVP-FUNC-POS-16-2");
 
@@ -49,7 +49,7 @@ TEST(dl_prs_pdu_builder_test, symbol_parameters_are_stored)
   dl_prs_pdu         pdu;
   dl_prs_pdu_builder builder(pdu);
 
-  builder.set_symbol_parameters(nof_symbols, first_symbol);
+  builder.set_time_domain_parameters(nof_symbols, first_symbol);
 
   EXPECT_EQ(nof_symbols, pdu.num_symbols);
   EXPECT_EQ(first_symbol, pdu.first_symbol);
@@ -63,7 +63,7 @@ TEST(dl_prs_pdu_builder_test, resource_block_parameters_are_stored)
   dl_prs_pdu         pdu;
   dl_prs_pdu_builder builder(pdu);
 
-  builder.set_rb_parameters(crbs);
+  builder.set_resource_block_parameters(crbs);
 
   EXPECT_EQ(crbs, pdu.crbs);
 }

@@ -66,7 +66,7 @@ TEST(ul_pucch_pdu_builder_test, second_hop_prb_enables_frequency_hopping)
   ul_pucch_pdu         pdu;
   ul_pucch_pdu_builder builder(pdu);
 
-  builder.set_hopping_information_parameters(second_hop_prb);
+  builder.set_frequency_hopping_parameters(second_hop_prb);
 
   EXPECT_EQ(second_hop_prb, pdu.second_hop_prb);
 }
@@ -76,7 +76,7 @@ TEST(ul_pucch_pdu_builder_test, missing_second_hop_prb_disables_frequency_hoppin
   ul_pucch_pdu         pdu;
   ul_pucch_pdu_builder builder(pdu);
 
-  builder.set_hopping_information_parameters(100).set_hopping_information_parameters(std::nullopt);
+  builder.set_frequency_hopping_parameters(100).set_frequency_hopping_parameters(std::nullopt);
 
   EXPECT_FALSE(pdu.second_hop_prb.has_value());
 }
@@ -169,8 +169,9 @@ TEST(ul_pucch_pdu_builder_test, select_format_2_stores_the_format_2_parameters)
   ul_pucch_pdu_builder  builder(pdu);
 
   builder.select_format_2()
-      .set_scrambling_parameters(expected.nid_pucch_scrambling, expected.nid0_pucch_dmrs_scrambling)
-      .set_payload_parameters(expected.sr_bit_len, expected.csi_part1_bit_length, expected.bit_len_harq);
+      .set_scrambling_parameters(expected.nid_pucch_scrambling)
+      .set_dmrs_parameters(expected.nid0_pucch_dmrs_scrambling)
+      .set_payload_parameters(expected.sr_bit_len, expected.bit_len_harq, expected.csi_part1_bit_length);
 
   const auto* format = std::get_if<ul_pucch_pdu_format_2>(&pdu.format);
   ASSERT_NE(format, nullptr);
@@ -203,7 +204,7 @@ TEST(ul_pucch_pdu_builder_test, select_format_3_stores_the_format_3_parameters)
       .set_scrambling_parameters(expected.nid_pucch_scrambling)
       .set_dmrs_parameters(
           expected.add_dmrs_flag, expected.nid0_pucch_dmrs_scrambling, expected.m0_pucch_dmrs_cyclic_shift)
-      .set_payload_parameters(expected.sr_bit_len, expected.csi_part1_bit_length, expected.bit_len_harq);
+      .set_payload_parameters(expected.sr_bit_len, expected.bit_len_harq, expected.csi_part1_bit_length);
 
   const auto* format = std::get_if<ul_pucch_pdu_format_3>(&pdu.format);
   ASSERT_NE(format, nullptr);
@@ -243,7 +244,7 @@ TEST(ul_pucch_pdu_builder_test, select_format_4_stores_the_format_4_parameters)
       .set_scrambling_parameters(expected.nid_pucch_scrambling)
       .set_dmrs_parameters(
           expected.add_dmrs_flag, expected.nid0_pucch_dmrs_scrambling, expected.m0_pucch_dmrs_cyclic_shift)
-      .set_payload_parameters(expected.sr_bit_len, expected.csi_part1_bit_length, expected.bit_len_harq);
+      .set_payload_parameters(expected.sr_bit_len, expected.bit_len_harq, expected.csi_part1_bit_length);
 
   const auto* format = std::get_if<ul_pucch_pdu_format_4>(&pdu.format);
   ASSERT_NE(format, nullptr);

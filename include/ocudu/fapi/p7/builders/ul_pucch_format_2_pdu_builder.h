@@ -20,10 +20,18 @@ public:
   /// \brief Sets the PUCCH PDU scrambling parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
-  ul_pucch_format_2_pdu_builder& set_scrambling_parameters(uint16_t nid_pucch_scrambling,
-                                                           uint16_t nid0_pucch_dmrs_scrambling)
+  ul_pucch_format_2_pdu_builder& set_scrambling_parameters(uint16_t nid_pucch_scrambling)
   {
-    pdu.nid_pucch_scrambling       = nid_pucch_scrambling;
+    pdu.nid_pucch_scrambling = nid_pucch_scrambling;
+
+    return *this;
+  }
+
+  /// \brief Sets the PUCCH PDU DMRS parameters and returns a reference to the builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
+  ul_pucch_format_2_pdu_builder& set_dmrs_parameters(uint16_t nid0_pucch_dmrs_scrambling)
+  {
     pdu.nid0_pucch_dmrs_scrambling = nid0_pucch_dmrs_scrambling;
 
     return *this;
@@ -33,11 +41,11 @@ public:
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_2_pdu_builder&
-  set_payload_parameters(sr_nof_bits sr_bit_len, units::bits csi_part1_bit_length, units::bits bit_len_harq)
+  set_payload_parameters(sr_nof_bits sr_bit_len, units::bits bit_len_harq, units::bits csi_part1_bit_length)
   {
     pdu.sr_bit_len           = sr_bit_len;
-    pdu.csi_part1_bit_length = csi_part1_bit_length;
     pdu.bit_len_harq         = bit_len_harq;
+    pdu.csi_part1_bit_length = csi_part1_bit_length;
 
     return *this;
   }

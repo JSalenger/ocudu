@@ -297,7 +297,7 @@ TEST(dl_pdsch_pdu_builder_test, vendor_specific_context_is_stored)
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.set_context_vendor_specific(harq_id, k1, nof_retxs);
+  builder.set_context_parameters(harq_id, k1, nof_retxs);
 
   ASSERT_TRUE(pdu.context.has_value());
   EXPECT_EQ(pdsch_context(harq_id, k1, nof_retxs), *pdu.context);

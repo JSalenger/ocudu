@@ -84,7 +84,7 @@ TEST(crc_indication_builder_test, pdu_with_all_metrics_stores_every_field)
 
   crc_indication msg = build_crc_indication(inputs);
 
-  const crc_ind_pdu& pdu = msg.pdu;
+  const crc_indication_pdu& pdu = msg.pdu;
   EXPECT_EQ(inputs.rnti, pdu.rnti);
   EXPECT_EQ(inputs.harq_id, pdu.harq_id);
   EXPECT_EQ(inputs.tb_crc_status_ok, pdu.tb_crc_status_ok);
@@ -101,7 +101,7 @@ TEST(crc_indication_builder_test, pdu_without_metrics_leaves_the_metrics_empty)
 
   crc_indication msg = build_crc_indication(inputs);
 
-  const crc_ind_pdu& pdu = msg.pdu;
+  const crc_indication_pdu& pdu = msg.pdu;
   EXPECT_EQ(inputs.rnti, pdu.rnti);
   EXPECT_EQ(inputs.harq_id, pdu.harq_id);
   EXPECT_EQ(inputs.tb_crc_status_ok, pdu.tb_crc_status_ok);

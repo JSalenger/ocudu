@@ -308,7 +308,7 @@ void fapi_to_phy_fastpath_translator::send_dl_tti_request(const fapi::dl_tti_req
     logger.warning("Sector#{}: Could not acquire downlink processor for slot {}", sector_id, msg.slot);
     // Raise out of sync error.
     error_notifier->on_error_indication(
-        fapi::build_msg_error_indication(msg.slot, fapi::message_type_id::dl_tti_request));
+        fapi::build_msg_slot_error_indication(msg.slot, fapi::message_type_id::dl_tti_request));
 
     return;
   }
@@ -320,7 +320,7 @@ void fapi_to_phy_fastpath_translator::send_dl_tti_request(const fapi::dl_tti_req
   // Raise invalid format error.
   if (!pdus.has_value()) {
     error_notifier->on_error_indication(
-        fapi::build_msg_error_indication(msg.slot, fapi::message_type_id::dl_tti_request));
+        fapi::build_msg_slot_error_indication(msg.slot, fapi::message_type_id::dl_tti_request));
     return;
   }
 
@@ -530,7 +530,7 @@ void fapi_to_phy_fastpath_translator::send_ul_tti_request(const fapi::ul_tti_req
     logger.warning("Sector#{}: Real-time failure in FAPI: UL processor is busy for slot {}", sector_id, msg.slot);
     // Raise out of sync error.
     error_notifier->on_error_indication(
-        fapi::build_msg_error_indication(msg.slot, fapi::message_type_id::ul_tti_request));
+        fapi::build_msg_slot_error_indication(msg.slot, fapi::message_type_id::ul_tti_request));
     general_critical_tracer << instant_trace_event{
         "ul_tti_req_busy", instant_trace_event::cpu_scope::global, instant_trace_event::event_criticality::severe};
     return;
@@ -542,7 +542,7 @@ void fapi_to_phy_fastpath_translator::send_ul_tti_request(const fapi::ul_tti_req
   // Raise invalid format error.
   if (!pdus.has_value()) {
     error_notifier->on_error_indication(
-        fapi::build_msg_error_indication(msg.slot, fapi::message_type_id::ul_tti_request));
+        fapi::build_msg_slot_error_indication(msg.slot, fapi::message_type_id::ul_tti_request));
     return;
   }
 
@@ -582,7 +582,7 @@ void fapi_to_phy_fastpath_translator::send_ul_tti_request(const fapi::ul_tti_req
         "Sector#{}: Failed to allocate UL resource grid for UL_TTI.request from slot {}", sector_id, msg.slot);
     // Raise out of message transmit error.
     error_notifier->on_error_indication(
-        fapi::build_msg_error_indication(msg.slot, fapi::message_type_id::ul_tti_request));
+        fapi::build_msg_slot_error_indication(msg.slot, fapi::message_type_id::ul_tti_request));
     l1_ul_tracer << instant_trace_event{"ul_tti_failed_grid", instant_trace_event::cpu_scope::global};
     return;
   }

@@ -48,7 +48,7 @@ TEST(error_indication_builder_test, invalid_sfn_error_carries_the_expected_slot)
 
 TEST(error_indication_builder_test, slot_error_carries_the_given_message_id)
 {
-  error_indication msg = build_msg_error_indication(test_slot, message_type_id::ul_tti_request);
+  error_indication msg = build_msg_slot_error_indication(test_slot, message_type_id::ul_tti_request);
 
   EXPECT_EQ(test_slot, msg.slot);
   EXPECT_EQ(message_type_id::ul_tti_request, msg.message_id);

@@ -282,7 +282,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   fill_frequency_allocation(builder, mac_pdu.pdsch_cfg.rbs, mac_pdu.pdsch_cfg.vrb_prb_mapping);
 
   // Fill PDSCH context for logging.
-  builder.set_context_vendor_specific(mac_pdu.pdsch_cfg.harq_id, mac_pdu.context.k1, mac_pdu.context.nof_retxs);
+  builder.set_context_parameters(mac_pdu.pdsch_cfg.harq_id, mac_pdu.context.k1, mac_pdu.context.nof_retxs);
 
   builder.set_number_of_csi_pdus(nof_csi_pdus);
 

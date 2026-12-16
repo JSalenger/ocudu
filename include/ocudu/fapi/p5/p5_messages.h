@@ -31,9 +31,6 @@ struct config_response {
 /// START.request message.
 struct start_request {};
 
-/// START.response message.
-struct start_response {};
-
 /// STOP.request message.
 struct stop_request {};
 

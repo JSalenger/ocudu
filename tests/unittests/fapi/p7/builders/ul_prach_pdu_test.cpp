@@ -22,17 +22,17 @@ TEST(ul_prach_pdu_builder_test, preamble_parameters_are_stored)
 TEST(ul_prach_pdu_builder_test, prach_parameters_are_stored)
 {
   static constexpr unsigned num_prach_ocas = 6;
-  static constexpr unsigned num_cs         = 15;
   static constexpr auto     format         = prach_format_type::A1;
+  static constexpr unsigned num_cs         = 15;
 
   ul_prach_pdu         pdu;
   ul_prach_pdu_builder builder(pdu);
 
-  builder.set_prach_parameters(num_prach_ocas, num_cs, format);
+  builder.set_prach_parameters(num_prach_ocas, format, num_cs);
 
   EXPECT_EQ(num_prach_ocas, pdu.num_prach_ocas);
-  EXPECT_EQ(num_cs, pdu.num_cs);
   EXPECT_EQ(format, pdu.prach_format);
+  EXPECT_EQ(num_cs, pdu.num_cs);
 }
 
 TEST(ul_prach_pdu_builder_test, frequency_domain_parameters_are_stored)

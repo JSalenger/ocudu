@@ -101,10 +101,9 @@ void ocudu::fapi_adaptor::convert_pusch_mac_to_fapi(fapi::ul_pusch_pdu_builder& 
   // rateMatching is not configured in PUSCH-ServingCellConfig, hence limited buffer rate matching is not applied to the
   // UL-SCH (TS 38.212, Section 6.2.5), which a zero TBS_LBRM indicates.
   const units::bytes tb_size_lbrm_bytes{0};
-  builder.set_frequency_allocation_parameters(vrbs,
-                                              pusch_pdu.tx_direct_current_location,
-                                              get_ldpc_base_graph(R, units::bytes{pusch_pdu.tb_size_bytes}.to_bits()),
-                                              tb_size_lbrm_bytes);
+  builder.set_frequency_allocation_parameters(vrbs, pusch_pdu.tx_direct_current_location)
+      .set_ldpc_base_graph(get_ldpc_base_graph(R, units::bytes{pusch_pdu.tb_size_bytes}.to_bits()))
+      .set_tb_size_lbrm(tb_size_lbrm_bytes);
 
   // Fill the UCI parameters.
   fill_optional_uci_parameters(builder, mac_pdu.uci, part2_mapper);

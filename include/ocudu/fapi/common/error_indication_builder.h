@@ -67,7 +67,7 @@ build_invalid_sfn_error_indication(slot_point slot, message_type_id msg_id, slot
 /// These parameters are specified in SCF-222 v4.0 section 3.3.6.1, in table ERROR.indication message body.
 ///
 /// This builder is used to build only a MSG_SLOT_ERR error code.
-inline error_indication build_msg_error_indication(slot_point slot, message_type_id msg_id)
+inline error_indication build_msg_slot_error_indication(slot_point slot, message_type_id msg_id)
 {
   error_indication msg;
 

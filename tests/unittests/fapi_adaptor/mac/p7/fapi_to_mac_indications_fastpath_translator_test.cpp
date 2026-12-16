@@ -341,15 +341,15 @@ TEST_F(fapi_to_mac_indications_fixture, crc_pdu_is_forwarded_with_the_measuremen
   static constexpr float rsrp_dB = -50.F;
 
   fapi::crc_indication msg{.slot = test_slot,
-                           .pdu  = fapi::crc_ind_pdu{.handle                = 0,
-                                                     .rnti                  = test_rnti,
-                                                     .rapid                 = 7,
-                                                     .harq_id               = to_harq_id(2),
-                                                     .tb_crc_status_ok      = true,
-                                                     .ul_sinr_metric_dB     = sinr_dB,
-                                                     .timing_advance_offset = phy_time_unit::from_units_of_Tc(28),
-                                                     .rssi                  = std::nullopt,
-                                                     .rsrp                  = make_power(rsrp_dB)}};
+                           .pdu  = fapi::crc_indication_pdu{.handle                = 0,
+                                                            .rnti                  = test_rnti,
+                                                            .rapid                 = 7,
+                                                            .harq_id               = to_harq_id(2),
+                                                            .tb_crc_status_ok      = true,
+                                                            .ul_sinr_metric_dB     = sinr_dB,
+                                                            .timing_advance_offset = phy_time_unit::from_units_of_Tc(28),
+                                                            .rssi                  = std::nullopt,
+                                                            .rsrp                  = make_power(rsrp_dB)}};
 
   translator.on_crc_indication(msg);
 
@@ -371,15 +371,15 @@ TEST_F(fapi_to_mac_indications_fixture, crc_pdu_is_forwarded_with_the_measuremen
 TEST_F(fapi_to_mac_indications_fixture, failed_crc_without_measurements_is_forwarded_without_them)
 {
   fapi::crc_indication msg{.slot = test_slot,
-                           .pdu  = fapi::crc_ind_pdu{.handle                = 0,
-                                                     .rnti                  = test_rnti,
-                                                     .rapid                 = std::nullopt,
-                                                     .harq_id               = to_harq_id(2),
-                                                     .tb_crc_status_ok      = false,
-                                                     .ul_sinr_metric_dB     = std::nullopt,
-                                                     .timing_advance_offset = std::nullopt,
-                                                     .rssi                  = std::nullopt,
-                                                     .rsrp                  = std::nullopt}};
+                           .pdu  = fapi::crc_indication_pdu{.handle                = 0,
+                                                            .rnti                  = test_rnti,
+                                                            .rapid                 = std::nullopt,
+                                                            .harq_id               = to_harq_id(2),
+                                                            .tb_crc_status_ok      = false,
+                                                            .ul_sinr_metric_dB     = std::nullopt,
+                                                            .timing_advance_offset = std::nullopt,
+                                                            .rssi                  = std::nullopt,
+                                                            .rsrp                  = std::nullopt}};
 
   translator.on_crc_indication(msg);
 

@@ -55,10 +55,11 @@ static void fill_format1_parameters(fapi::ul_pucch_format_1_pdu_builder& builder
 static void fill_format2_parameters(fapi::ul_pucch_format_2_pdu_builder& builder, const pucch_info& mac_pdu)
 {
   const auto& f2 = std::get<pucch_info::f2_config>(mac_pdu.format_params);
-  builder.set_scrambling_parameters(f2.n_id_scrambling, f2.n_id_0_scrambling)
+  builder.set_scrambling_parameters(f2.n_id_scrambling)
+      .set_dmrs_parameters(f2.n_id_0_scrambling)
       .set_payload_parameters(mac_pdu.uci_bits.sr_bits,
-                              units::bits(mac_pdu.uci_bits.csi_part1_nof_bits),
-                              units::bits(mac_pdu.uci_bits.harq_ack_nof_bits));
+                              units::bits(mac_pdu.uci_bits.harq_ack_nof_bits),
+                              units::bits(mac_pdu.uci_bits.csi_part1_nof_bits));
 }
 
 /// Fills the Format 3 parameters.
@@ -74,8 +75,8 @@ static void fill_format3_parameters(fapi::ul_pucch_format_3_pdu_builder& builder
       .set_scrambling_parameters(f3.n_id_scrambling)
       .set_dmrs_parameters(res_f3.additional_dmrs, f3.n_id_0_scrambling, m0_pucch_dmrs_cyclic_shift)
       .set_payload_parameters(mac_pdu.uci_bits.sr_bits,
-                              units::bits(mac_pdu.uci_bits.csi_part1_nof_bits),
-                              units::bits(mac_pdu.uci_bits.harq_ack_nof_bits));
+                              units::bits(mac_pdu.uci_bits.harq_ack_nof_bits),
+                              units::bits(mac_pdu.uci_bits.csi_part1_nof_bits));
 }
 
 /// Gets the cyclic shift index (m0) for PUCCH Format 4, as per TS 38.211 Table 6.4.1.3.3.1-1.
@@ -111,8 +112,8 @@ static void fill_format4_parameters(fapi::ul_pucch_format_4_pdu_builder& builder
       .set_scrambling_parameters(f4.n_id_scrambling)
       .set_dmrs_parameters(res_f4.additional_dmrs, f4.n_id_0_scrambling, m0_format4)
       .set_payload_parameters(mac_pdu.uci_bits.sr_bits,
-                              units::bits(mac_pdu.uci_bits.csi_part1_nof_bits),
-                              units::bits(mac_pdu.uci_bits.harq_ack_nof_bits));
+                              units::bits(mac_pdu.uci_bits.harq_ack_nof_bits),
+                              units::bits(mac_pdu.uci_bits.csi_part1_nof_bits));
 }
 
 static void fill_format_parameters(fapi::ul_pucch_pdu_builder& builder, const pucch_info& mac_pdu)
@@ -156,9 +157,9 @@ void ocudu::fapi_adaptor::convert_pucch_mac_to_fapi(fapi::ul_pucch_pdu_builder& 
   builder.set_bwp_parameters(bwp_cfg.crbs, bwp_cfg.scs, bwp_cfg.cp)
       .set_frequency_allocation_parameters(mac_pdu.grant_prbs())
       .set_time_allocation_parameters(mac_pdu.res->syms)
-      .set_hopping_information_parameters(mac_pdu.res->second_hop_prb.has_value()
-                                              ? std::optional<uint16_t>(*mac_pdu.res->second_hop_prb)
-                                              : std::nullopt)
+      .set_frequency_hopping_parameters(mac_pdu.res->second_hop_prb.has_value()
+                                            ? std::optional<uint16_t>(*mac_pdu.res->second_hop_prb)
+                                            : std::nullopt)
       .set_multi_slot_tx_indicator(mac_pdu.repetition.has_value() ? mac_pdu.repetition->position
                                                                   : pucch_repetition_tx_slot::no_multi_slot);
 

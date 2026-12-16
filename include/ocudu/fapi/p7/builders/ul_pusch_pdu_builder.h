@@ -113,16 +113,32 @@ public:
 
   /// \brief Sets the PUSCH PDU frequency domain allocation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in tables PUSCH PDU and PUSCH maintenance FAPIv3.
-  ul_pusch_pdu_builder& set_frequency_allocation_parameters(vrb_interval         vrbs,
-                                                            uint16_t             tx_direct_current_location,
-                                                            ldpc_base_graph_type ldpc_base_graph,
-                                                            units::bytes         tb_size_lbrm_bytes)
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
+  ul_pusch_pdu_builder& set_frequency_allocation_parameters(vrb_interval vrbs, uint16_t tx_direct_current_location)
   {
     pdu.resource_allocation_1.vrbs = vrbs;
     pdu.tx_direct_current_location = tx_direct_current_location;
-    pdu.ldpc_base_graph            = ldpc_base_graph;
-    pdu.tb_size_lbrm_bytes         = tb_size_lbrm_bytes;
+
+    return *this;
+  }
+
+  /// \brief Sets the LDPC base graph of the PUSCH PDU and returns a reference to the builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH maintenance FAPIv3.
+  ul_pusch_pdu_builder& set_ldpc_base_graph(ldpc_base_graph_type ldpc_base_graph)
+  {
+    pdu.ldpc_base_graph = ldpc_base_graph;
+
+    return *this;
+  }
+
+  /// \brief Sets the transport block size for limited buffer rate matching (TBS_LBRM) of the PUSCH PDU and returns a
+  /// reference to the builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH maintenance FAPIv3.
+  ul_pusch_pdu_builder& set_tb_size_lbrm(units::bytes tb_size_lbrm_bytes)
+  {
+    pdu.tb_size_lbrm_bytes = tb_size_lbrm_bytes;
 
     return *this;
   }

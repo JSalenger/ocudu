@@ -30,11 +30,11 @@ public:
   /// \brief Sets the PRACH PDU PRACH parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.1, in table PRACH PDU.
-  ul_prach_pdu_builder& set_prach_parameters(uint8_t num_prach_ocas, uint16_t num_cs, prach_format_type prach_format)
+  ul_prach_pdu_builder& set_prach_parameters(uint8_t num_prach_ocas, prach_format_type prach_format, uint16_t num_cs)
   {
     pdu.num_prach_ocas = num_prach_ocas;
-    pdu.num_cs         = num_cs;
     pdu.prach_format   = prach_format;
+    pdu.num_cs         = num_cs;
 
     return *this;
   }

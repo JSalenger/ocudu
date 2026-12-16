@@ -64,11 +64,11 @@ public:
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3, in table PUCCH PDU.
   ul_pucch_format_3_pdu_builder&
-  set_payload_parameters(sr_nof_bits sr_bit_len, units::bits csi_part1_bit_length, units::bits bit_len_harq)
+  set_payload_parameters(sr_nof_bits sr_bit_len, units::bits bit_len_harq, units::bits csi_part1_bit_length)
   {
     pdu.sr_bit_len           = sr_bit_len;
-    pdu.csi_part1_bit_length = csi_part1_bit_length;
     pdu.bit_len_harq         = bit_len_harq;
+    pdu.csi_part1_bit_length = csi_part1_bit_length;
 
     return *this;
   }

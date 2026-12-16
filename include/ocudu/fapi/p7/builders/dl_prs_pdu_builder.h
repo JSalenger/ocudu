@@ -39,10 +39,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets the PRS PDU symbol parameters and returns a reference to the builder.
+  /// \brief Sets the PRS PDU time domain parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
-  dl_prs_pdu_builder& set_symbol_parameters(prs_num_symbols nof_symbols, unsigned first_symbol)
+  dl_prs_pdu_builder& set_time_domain_parameters(prs_num_symbols nof_symbols, unsigned first_symbol)
   {
     pdu.num_symbols  = nof_symbols;
     pdu.first_symbol = first_symbol;
@@ -50,10 +50,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets the PRS PDU RB parameters and returns a reference to the builder.
+  /// \brief Sets the PRS PDU resource block parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a, in table PRS PDU.
-  dl_prs_pdu_builder& set_rb_parameters(crb_interval crbs)
+  dl_prs_pdu_builder& set_resource_block_parameters(crb_interval crbs)
   {
     pdu.crbs = crbs;
 

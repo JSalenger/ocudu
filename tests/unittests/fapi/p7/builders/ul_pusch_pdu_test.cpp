@@ -140,19 +140,38 @@ TEST(ul_pusch_pdu_builder_test, time_allocation_parameters_are_stored)
 
 TEST(ul_pusch_pdu_builder_test, frequency_allocation_parameters_are_stored)
 {
-  static constexpr auto     base_graph        = ldpc_base_graph_type::BG2;
   static constexpr unsigned tx_direct_current = 3300;
 
   vrb_interval         vrbs = {13, 127};
+  ul_pusch_pdu         pdu;
+  ul_pusch_pdu_builder builder(pdu);
+
+  builder.set_frequency_allocation_parameters(vrbs, tx_direct_current);
+
+  EXPECT_EQ(vrbs, pdu.resource_allocation_1.vrbs);
+  EXPECT_EQ(tx_direct_current, pdu.tx_direct_current_location);
+}
+
+TEST(ul_pusch_pdu_builder_test, ldpc_base_graph_is_stored)
+{
+  static constexpr ldpc_base_graph_type base_graph = ldpc_base_graph_type::BG2;
+
+  ul_pusch_pdu         pdu;
+  ul_pusch_pdu_builder builder(pdu);
+
+  builder.set_ldpc_base_graph(base_graph);
+
+  EXPECT_EQ(base_graph, pdu.ldpc_base_graph);
+}
+
+TEST(ul_pusch_pdu_builder_test, lbrm_transport_block_size_is_stored)
+{
   units::bytes         tb_size_lbrm(3232);
   ul_pusch_pdu         pdu;
   ul_pusch_pdu_builder builder(pdu);
 
-  builder.set_frequency_allocation_parameters(vrbs, tx_direct_current, base_graph, tb_size_lbrm);
+  builder.set_tb_size_lbrm(tb_size_lbrm);
 
-  EXPECT_EQ(vrbs, pdu.resource_allocation_1.vrbs);
-  EXPECT_EQ(tx_direct_current, pdu.tx_direct_current_location);
-  EXPECT_EQ(base_graph, pdu.ldpc_base_graph);
   EXPECT_EQ(tb_size_lbrm, pdu.tb_size_lbrm_bytes);
 }
 
