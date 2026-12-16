@@ -203,8 +203,17 @@ int main(int argc, char** argv)
     report_error("Invalid configuration detected.\n");
   }
 
-  // Dry run mode, exit.
+  // Returns all the configuration values as YAML.
+  auto dump_config = [&]() {
+    YAML::Node node;
+    fill_du_appconfig_in_yaml_schema(node, du_cfg);
+    o_du_app_unit->dump_config(node);
+    return YAML::Dump(node);
+  };
+
+  // Dry run mode, print the configuration and exit.
   if (du_cfg.enable_dryrun) {
+    fmt::println("---\n{}", dump_config());
     return 0;
   }
 
@@ -225,10 +234,7 @@ int main(int argc, char** argv)
   // Log input configuration.
   ocudulog::basic_logger& config_logger = ocudulog::fetch_basic_logger("CONFIG");
   if (config_logger.debug.enabled()) {
-    YAML::Node node;
-    fill_du_appconfig_in_yaml_schema(node, du_cfg);
-    o_du_app_unit->dump_config(node);
-    config_logger.debug("DU input configuration (all values): \n{}", YAML::Dump(node));
+    config_logger.debug("DU input configuration (all values): \n{}", dump_config());
   } else {
     config_logger.info("DU input configuration (only non-default values): \n{}", app.config_to_str(false, false));
   }

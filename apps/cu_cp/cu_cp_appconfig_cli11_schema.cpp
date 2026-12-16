@@ -49,7 +49,8 @@ static void configure_cli11_f1ap_args(CLI::App& app, ocucp::f1ap_appconfig& f1ap
 
 void ocudu::configure_cli11_with_cu_cp_appconfig_schema(CLI::App& app, cu_cp_appconfig& cu_cp_cfg)
 {
-  app.add_flag("--dryrun", cu_cp_cfg.enable_dryrun, "Enable application dry run mode")->capture_default_str();
+  app.add_flag("--dryrun", cu_cp_cfg.enable_dryrun, "Validate the configuration, print all its values and exit")
+      ->capture_default_str();
 
   // Logging section.
   configure_cli11_with_logger_appconfig_schema(app, cu_cp_cfg.log_cfg);

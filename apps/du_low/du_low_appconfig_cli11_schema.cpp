@@ -18,7 +18,8 @@ using namespace ocudu;
 
 void ocudu::configure_cli11_with_du_low_appconfig_schema(CLI::App& app, du_low_appconfig& config)
 {
-  app.add_flag("--dryrun", config.enable_dryrun, "Enable application dry run mode")->capture_default_str();
+  app.add_flag("--dryrun", config.enable_dryrun, "Validate the configuration, print all its values and exit")
+      ->capture_default_str();
 
   // Loggers section.
   configure_cli11_with_logger_appconfig_schema(app, config.log_cfg);

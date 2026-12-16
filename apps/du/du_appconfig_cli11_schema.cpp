@@ -64,7 +64,8 @@ static void configure_cli11_f1u_args(CLI::App& app, odu::f1u_appconfig& f1u_para
 
 void ocudu::configure_cli11_with_du_appconfig_schema(CLI::App& app, du_appconfig& du_cfg)
 {
-  app.add_flag("--dryrun", du_cfg.enable_dryrun, "Enable application dry run mode")->capture_default_str();
+  app.add_flag("--dryrun", du_cfg.enable_dryrun, "Validate the configuration, print all its values and exit")
+      ->capture_default_str();
 
   // Loggers section.
   configure_cli11_with_logger_appconfig_schema(app, du_cfg.log_cfg);
