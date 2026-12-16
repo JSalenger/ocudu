@@ -178,7 +178,7 @@ void phy_to_fapi_results_event_fastpath_translator::notify_pusch_uci_indication(
 
   builder.set_slot(result.slot);
 
-  fapi::uci_pusch_pdu_builder builder_pdu = builder.add_pusch_pdu();
+  fapi::uci_pusch_pdu_builder builder_pdu = builder.select_pusch_pdu();
   builder_pdu.set_ue_specific_parameters(result.rnti);
 
   const channel_state_information& csi_info = result.csi;
@@ -331,7 +331,7 @@ static void add_format_0_1_pucch_pdu(fapi::uci_indication_builder& builder,
                                      float                         db_to_dbfs_conversion_factor)
 {
   const ul_pucch_context&                context          = result.context;
-  fapi::uci_pucch_pdu_format_0_1_builder builder_format01 = builder.add_format_0_1_pucch_pdu();
+  fapi::uci_pucch_pdu_format_0_1_builder builder_format01 = builder.select_pucch_pdu_format_0_1();
 
   builder_format01.set_ue_specific_parameters(context.rnti).set_format(context.format);
 
@@ -453,7 +453,7 @@ static void add_format_2_3_4_pucch_pdu(fapi::uci_indication_builder& builder,
                                        float                         dbfs_to_dbm_conversion_factor,
                                        float                         db_to_dbfs_conversion_factor)
 {
-  fapi::uci_pucch_pdu_format_2_3_4_builder builder_format234 = builder.add_format_2_3_4_pucch_pdu();
+  fapi::uci_pucch_pdu_format_2_3_4_builder builder_format234 = builder.select_pucch_pdu_format_2_3_4();
 
   builder_format234.set_ue_specific_parameters(result.context.rnti).set_format(result.context.format);
 

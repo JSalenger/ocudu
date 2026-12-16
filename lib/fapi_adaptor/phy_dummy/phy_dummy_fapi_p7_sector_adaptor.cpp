@@ -371,7 +371,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pusch_indications(slot_point slot,
     fapi::uci_indication_builder builder(msg);
     builder.set_slot(slot);
 
-    fapi::uci_pusch_pdu_builder builder_pdu = builder.add_pusch_pdu();
+    fapi::uci_pusch_pdu_builder builder_pdu = builder.select_pusch_pdu();
     builder_pdu.set_ue_specific_parameters(pusch.rnti);
     builder_pdu.set_metrics_parameters(ul_sinr_dB, time_advance, std::nullopt, std::nullopt);
 
@@ -431,7 +431,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pucch_indication(slot_point slot, 
   builder.set_slot(slot);
 
   if (pucch.format == pucch_format::FORMAT_0 || pucch.format == pucch_format::FORMAT_1) {
-    fapi::uci_pucch_pdu_format_0_1_builder builder_pdu = builder.add_format_0_1_pucch_pdu();
+    fapi::uci_pucch_pdu_format_0_1_builder builder_pdu = builder.select_pucch_pdu_format_0_1();
     builder_pdu.set_ue_specific_parameters(pucch.rnti).set_format(pucch.format);
     builder_pdu.set_time_advance(time_advance).set_metrics_parameters(ul_sinr_dB, std::nullopt, std::nullopt);
     if (pucch.sr_bits.value() > 0) {
@@ -447,7 +447,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pucch_indication(slot_point slot, 
     return;
   }
 
-  fapi::uci_pucch_pdu_format_2_3_4_builder builder_pdu = builder.add_format_2_3_4_pucch_pdu();
+  fapi::uci_pucch_pdu_format_2_3_4_builder builder_pdu = builder.select_pucch_pdu_format_2_3_4();
   builder_pdu.set_ue_specific_parameters(pucch.rnti).set_format(pucch.format);
   builder_pdu.set_metrics_parameters(ul_sinr_dB, time_advance, std::nullopt, std::nullopt);
 

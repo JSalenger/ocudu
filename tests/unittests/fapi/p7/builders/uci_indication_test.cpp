@@ -284,12 +284,12 @@ TEST(uci_indication_builder_test, set_slot_stores_the_slot)
   EXPECT_TRUE(std::holds_alternative<std::monostate>(msg.pdu));
 }
 
-TEST(uci_indication_builder_test, add_pusch_pdu_selects_the_pusch_pdu)
+TEST(uci_indication_builder_test, select_pusch_pdu_selects_the_pusch_pdu)
 {
   uci_indication         msg;
   uci_indication_builder builder(msg);
 
-  builder.add_pusch_pdu().set_ue_specific_parameters(test_rnti);
+  builder.select_pusch_pdu().set_ue_specific_parameters(test_rnti);
 
   const auto* pdu = std::get_if<uci_pusch_pdu>(&msg.pdu);
   ASSERT_NE(pdu, nullptr);
@@ -330,12 +330,12 @@ class uci_indication_builder_format_2_3_4_fixture : public ::testing::TestWithPa
 
 } // namespace
 
-TEST_P(uci_indication_builder_format_0_1_fixture, add_pucch_pdu_selects_the_pdu_and_stores_the_format)
+TEST_P(uci_indication_builder_format_0_1_fixture, select_pucch_pdu_selects_the_pdu_and_stores_the_format)
 {
   uci_indication         msg;
   uci_indication_builder builder(msg);
 
-  builder.add_format_0_1_pucch_pdu().set_ue_specific_parameters(test_rnti).set_format(GetParam().format);
+  builder.select_pucch_pdu_format_0_1().set_ue_specific_parameters(test_rnti).set_format(GetParam().format);
 
   const auto* pdu = std::get_if<uci_pucch_pdu_format_0_1>(&msg.pdu);
   ASSERT_NE(pdu, nullptr);
@@ -354,12 +354,12 @@ INSTANTIATE_TEST_SUITE_P(
       return fmt::format("format_{}", fmt::underlying(param_info.param.format));
     });
 
-TEST_P(uci_indication_builder_format_2_3_4_fixture, add_pucch_pdu_selects_the_pdu_and_stores_the_format)
+TEST_P(uci_indication_builder_format_2_3_4_fixture, select_pucch_pdu_selects_the_pdu_and_stores_the_format)
 {
   uci_indication         msg;
   uci_indication_builder builder(msg);
 
-  builder.add_format_2_3_4_pucch_pdu().set_ue_specific_parameters(test_rnti).set_format(GetParam().format);
+  builder.select_pucch_pdu_format_2_3_4().set_ue_specific_parameters(test_rnti).set_format(GetParam().format);
 
   const auto* pdu = std::get_if<uci_pucch_pdu_format_2_3_4>(&msg.pdu);
   ASSERT_NE(pdu, nullptr);

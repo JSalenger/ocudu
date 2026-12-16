@@ -153,11 +153,11 @@ public:
     return *this;
   }
 
-  /// \brief Adds optional PUSCH data information to the PUSCH PDU and returns a reference to the builder.
+  /// \brief Sets the optional PUSCH data information of the PUSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table optional PUSCH data information.
   ul_pusch_pdu_builder&
-  add_optional_pusch_data(uint8_t rv_index, harq_id_t harq_process_id, bool new_data, units::bytes tb_size)
+  set_data_parameters(uint8_t rv_index, harq_id_t harq_process_id, bool new_data, units::bytes tb_size)
   {
     pdu.pusch_data = std::make_optional(ul_pusch_data{
         .rv_index = rv_index, .harq_process_id = harq_process_id, .new_data = new_data, .tb_size = tb_size});
@@ -165,15 +165,15 @@ public:
     return *this;
   }
 
-  /// \brief Adds optional PUSCH UCI information to the PUSCH PDU and returns a reference to the builder.
+  /// \brief Sets the optional PUSCH UCI information of the PUSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table optional PUSCH UCI information.
-  ul_pusch_pdu_builder& add_optional_pusch_uci(units::bits       harq_ack_bit,
-                                               units::bits       csi_part1_bit,
-                                               alpha_scaling_opt alpha_scaling,
-                                               uint8_t           beta_offset_harq_ack,
-                                               uint8_t           beta_offset_csi1,
-                                               uint8_t           beta_offset_csi2)
+  ul_pusch_pdu_builder& set_uci_parameters(units::bits       harq_ack_bit,
+                                           units::bits       csi_part1_bit,
+                                           alpha_scaling_opt alpha_scaling,
+                                           uint8_t           beta_offset_harq_ack,
+                                           uint8_t           beta_offset_csi1,
+                                           uint8_t           beta_offset_csi2)
   {
     pdu.pusch_uci = std::make_optional(ul_pusch_uci{.harq_ack_bit         = harq_ack_bit,
                                                     .csi_part1_bit        = csi_part1_bit,
@@ -185,20 +185,20 @@ public:
     return *this;
   }
 
-  /// \brief Adds optional PUSCH RAPID to the PUSCH PDU and returns a reference to the builder.
+  /// \brief Sets the optional RAPID of the PUSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table optional PUSCH data information.
-  ul_pusch_pdu_builder& add_optional_rapid(uint8_t rapid)
+  ul_pusch_pdu_builder& set_rapid(uint8_t rapid)
   {
     pdu.rapid = rapid;
 
     return *this;
   }
 
-  /// \brief Adds optional TTI Bundling parameters to the PUSCH PDU and returns a reference to the builder.
+  /// \brief Sets the optional TTI bundling parameters of the PUSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table 3.4.3.2-10.
-  ul_pusch_pdu_builder& add_tti_bundling_parameters(uint8_t tb_over_ms_num_total_slots,
+  ul_pusch_pdu_builder& set_tti_bundling_parameters(uint8_t tb_over_ms_num_total_slots,
                                                     uint8_t tb_over_ms_remaining_slots)
   {
     pdu.repetitions.emplace(ul_pusch_pdu::tti_bundling{.tb_over_ms_num_total_slots = tb_over_ms_num_total_slots,

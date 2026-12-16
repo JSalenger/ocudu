@@ -163,7 +163,7 @@ TEST(ul_pusch_pdu_builder_test, pusch_data_parameters_are_stored)
   ul_pusch_pdu         pdu;
   ul_pusch_pdu_builder builder(pdu);
 
-  builder.add_optional_pusch_data(expected.rv_index, expected.harq_process_id, expected.new_data, expected.tb_size);
+  builder.set_data_parameters(expected.rv_index, expected.harq_process_id, expected.new_data, expected.tb_size);
 
   ASSERT_TRUE(pdu.pusch_data.has_value());
   EXPECT_EQ(expected.rv_index, pdu.pusch_data->rv_index);
@@ -186,12 +186,12 @@ TEST(ul_pusch_pdu_builder_test, pusch_uci_parameters_are_stored)
     ul_pusch_pdu         pdu;
     ul_pusch_pdu_builder builder(pdu);
 
-    builder.add_optional_pusch_uci(expected.harq_ack_bit,
-                                   expected.csi_part1_bit,
-                                   expected.alpha_scaling,
-                                   expected.beta_offset_harq_ack,
-                                   expected.beta_offset_csi1,
-                                   expected.beta_offset_csi2);
+    builder.set_uci_parameters(expected.harq_ack_bit,
+                               expected.csi_part1_bit,
+                               expected.alpha_scaling,
+                               expected.beta_offset_harq_ack,
+                               expected.beta_offset_csi1,
+                               expected.beta_offset_csi2);
 
     ASSERT_TRUE(pdu.pusch_uci.has_value());
     EXPECT_EQ(expected.harq_ack_bit, pdu.pusch_uci->harq_ack_bit);
@@ -234,7 +234,7 @@ TEST(ul_pusch_pdu_builder_test, rapid_is_stored)
   ul_pusch_pdu         pdu;
   ul_pusch_pdu_builder builder(pdu);
 
-  builder.add_optional_rapid(rapid);
+  builder.set_rapid(rapid);
 
   EXPECT_EQ(rapid, pdu.rapid);
 }
@@ -245,7 +245,7 @@ TEST(ul_pusch_pdu_builder_test, tti_bundling_parameters_are_stored)
   ul_pusch_pdu               pdu;
   ul_pusch_pdu_builder       builder(pdu);
 
-  builder.add_tti_bundling_parameters(expected.tb_over_ms_num_total_slots, expected.tb_over_ms_remaining_slots);
+  builder.set_tti_bundling_parameters(expected.tb_over_ms_num_total_slots, expected.tb_over_ms_remaining_slots);
 
   ASSERT_TRUE(pdu.repetitions.has_value());
   EXPECT_EQ(expected.tb_over_ms_num_total_slots, pdu.repetitions->tb_over_ms_num_total_slots);

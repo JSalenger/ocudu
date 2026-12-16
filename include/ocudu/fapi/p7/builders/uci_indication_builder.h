@@ -30,54 +30,45 @@ public:
     return *this;
   }
 
-  /// \brief Adds a PUSCH PDU to the \e UCI.indication message and returns a PUSCH PDU builder.
+  /// \brief Selects a PUSCH PDU as the PDU of the \e UCI.indication message and returns a PUSCH PDU builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 Section 3.4.9 in table UCI.indication message body.
-  uci_pusch_pdu_builder add_pusch_pdu()
+  /// \remark An assertion is triggered if a PDU was already selected for this message.
+  uci_pusch_pdu_builder select_pusch_pdu()
   {
-    ocudu_assert(msg.pdu.index() == 0 || std::holds_alternative<uci_pusch_pdu>(msg.pdu),
-                 "Builder of PDU already called for a different PDU: {}",
-                 msg.pdu.index());
-
-    auto& pusch_pdu = msg.pdu.emplace<uci_pusch_pdu>();
-
-    uci_pusch_pdu_builder builder(pusch_pdu);
-
-    return builder;
+    assert_no_pdu_selected();
+    return uci_pusch_pdu_builder(msg.pdu.emplace<uci_pusch_pdu>());
   }
 
-  /// \brief Adds a PUCCH Format 0 and Format 1 PDU to the \e UCI.indication message and returns a PUCCH Format 0 and
-  /// Format 1 PDU builder.
+  /// \brief Selects a PUCCH Format 0 or Format 1 PDU as the PDU of the \e UCI.indication message and returns a PUCCH
+  /// Format 0 and Format 1 PDU builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 Section 3.4.9 in table UCI.indication message body.
-  uci_pucch_pdu_format_0_1_builder add_format_0_1_pucch_pdu()
+  /// \remark An assertion is triggered if a PDU was already selected for this message.
+  uci_pucch_pdu_format_0_1_builder select_pucch_pdu_format_0_1()
   {
-    ocudu_assert(msg.pdu.index() == 0 || std::holds_alternative<uci_pucch_pdu_format_0_1>(msg.pdu),
-                 "Builder of PDU already called for a different PDU: {}",
-                 msg.pdu.index());
-
-    auto& format_0_1_pdu = msg.pdu.emplace<uci_pucch_pdu_format_0_1>();
-
-    uci_pucch_pdu_format_0_1_builder builder(format_0_1_pdu);
-
-    return builder;
+    assert_no_pdu_selected();
+    return uci_pucch_pdu_format_0_1_builder(msg.pdu.emplace<uci_pucch_pdu_format_0_1>());
   }
 
-  /// \brief Adds a PUCCH Format 2, Format 3 or Format 4 PDU to the \e UCI.indication message and returns a PUCCH
-  /// Format 2, Format 3 and Format 4 PDU builder.
+  /// \brief Selects a PUCCH Format 2, Format 3 or Format 4 PDU as the PDU of the \e UCI.indication message and returns
+  /// a PUCCH Format 2, Format 3 and Format 4 PDU builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 Section 3.4.9 in table UCI.indication message body.
-  uci_pucch_pdu_format_2_3_4_builder add_format_2_3_4_pucch_pdu()
+  /// \remark An assertion is triggered if a PDU was already selected for this message.
+  uci_pucch_pdu_format_2_3_4_builder select_pucch_pdu_format_2_3_4()
   {
-    ocudu_assert(msg.pdu.index() == 0 || std::holds_alternative<uci_pucch_pdu_format_2_3_4>(msg.pdu),
-                 "Builder of PDU already called for a different PDU: {}",
+    assert_no_pdu_selected();
+    return uci_pucch_pdu_format_2_3_4_builder(msg.pdu.emplace<uci_pucch_pdu_format_2_3_4>());
+  }
+
+private:
+  /// Checks that no PDU was selected yet for the message.
+  void assert_no_pdu_selected() const
+  {
+    ocudu_assert(std::holds_alternative<std::monostate>(msg.pdu),
+                 "UCI.indication PDU already selected, variant index {}",
                  msg.pdu.index());
-
-    auto& format_2_3_4_pdu = msg.pdu.emplace<uci_pucch_pdu_format_2_3_4>();
-
-    uci_pucch_pdu_format_2_3_4_builder builder(format_2_3_4_pdu);
-
-    return builder;
   }
 };
 

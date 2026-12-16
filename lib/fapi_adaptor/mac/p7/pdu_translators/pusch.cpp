@@ -52,7 +52,7 @@ static void fill_optional_uci_parameters(fapi::ul_pusch_pdu_builder&      builde
     }
   }
 
-  builder.add_optional_pusch_uci(
+  builder.set_uci_parameters(
       harq_ack_bit, csi_part1_bit, alpha_scaling, beta_offset_harq_ack, beta_offset_csi1, beta_offset_csi2);
 }
 
@@ -92,7 +92,7 @@ void ocudu::fapi_adaptor::convert_pusch_mac_to_fapi(fapi::ul_pusch_pdu_builder& 
   ocudu_assert(pusch_pdu.tb_size_bytes.value(), "Transport block of null size");
 
   // Add PUSCH Data.
-  builder.add_optional_pusch_data(
+  builder.set_data_parameters(
       pusch_pdu.rv_index, pusch_pdu.harq_id, pusch_pdu.new_data, units::bytes{pusch_pdu.tb_size_bytes});
 
   // NOTE: MAC uses the value of the target code rate x[1024], as per TS38.214, Section 6.1.4.1, Table 6.1.4.1-1.
@@ -110,11 +110,11 @@ void ocudu::fapi_adaptor::convert_pusch_mac_to_fapi(fapi::ul_pusch_pdu_builder& 
   fill_optional_uci_parameters(builder, mac_pdu.uci, part2_mapper);
 
   if (mac_pdu.context.rapid.has_value()) {
-    builder.add_optional_rapid(*mac_pdu.context.rapid);
+    builder.set_rapid(*mac_pdu.context.rapid);
   }
 
   if (pusch_pdu.repetitions.has_value()) {
-    builder.add_tti_bundling_parameters(pusch_pdu.repetitions->nof_repetitions,
+    builder.set_tti_bundling_parameters(pusch_pdu.repetitions->nof_repetitions,
                                         pusch_pdu.repetitions->nof_remaining_repetitions);
   }
 }
