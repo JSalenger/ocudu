@@ -4,6 +4,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "srs_cell_rrm_policy_aperiodic.h"
+#include "srs_resource_manager_helpers.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/ran/srs/srs_constants.h"
 #include "ocudu/scheduler/config/pusch_td_resource_indices.h"
@@ -51,20 +52,8 @@ static unsigned compute_slot_offset(const ran_cell_config& cell_cfg)
 
   // TDD Case.
 
-  // Get the target UL slot indices, i.e., the slots in which we aim at allocating the SRS. If present, we consider the
-  // special slots, else the first UL slot.
-  std::vector<unsigned> target_ul_slots_idx;
-  if (tdd_cfg.pattern1.nof_ul_symbols != 0) {
-    target_ul_slots_idx.emplace_back(tdd_cfg.pattern1.nof_dl_slots);
-  }
-  if (tdd_cfg.pattern2.has_value() and tdd_cfg.pattern2.value().nof_ul_slots != 0 and
-      tdd_cfg.pattern2.value().nof_dl_symbols != 0) {
-    target_ul_slots_idx.emplace_back(tdd_cfg.pattern1.dl_ul_tx_period_nof_slots +
-                                     tdd_cfg.pattern2.value().nof_dl_slots);
-  }
-  if (target_ul_slots_idx.empty()) {
-    target_ul_slots_idx.emplace_back(tdd_cfg.pattern1.dl_ul_tx_period_nof_slots - tdd_cfg.pattern1.nof_ul_slots);
-  }
+  // The scheduler triggers an aperiodic SRS only in these slots, so the slot offset must reach one of them.
+  const bounded_bitset<MAX_NOF_SLOTS_IN_TDD_PERIOD> srs_slots = srs_res_mng_details::get_aperiodic_srs_slots(tdd_cfg);
 
   const unsigned tdd_period_slots = nof_slots_per_tdd_period(tdd_cfg);
 
@@ -78,7 +67,10 @@ static unsigned compute_slot_offset(const ran_cell_config& cell_cfg)
       continue;
     }
     // Save the viable offsets that map the DL slots suitable for UL DCI to the candidate SRS UL slots.
-    for (const auto target_slot_idx : target_ul_slots_idx) {
+    for (unsigned target_slot_idx = 0, nof_slots = srs_slots.size(); target_slot_idx != nof_slots; ++target_slot_idx) {
+      if (not srs_slots.test(target_slot_idx)) {
+        continue;
+      }
       // Consider the offsets that spans over several TDD periods, otherwise the constraint
       // sl_offset > slot_offset_lower_bound might not be met.
       // The maximum period multiplier 3 is the for a 4-slot TDD period to cover the worst case for the constraint

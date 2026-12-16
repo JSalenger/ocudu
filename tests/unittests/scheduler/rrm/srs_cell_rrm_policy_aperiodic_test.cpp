@@ -500,6 +500,8 @@ INSTANTIATE_TEST_SUITE_P(
     srs_params{.tdd_cfg = tdd_ul_dl_config_common{subcarrier_spacing::kHz30,{6, 3, 8, 2, 4}, tdd_ul_dl_pattern{4, 1, 8, 2, 4}}, .min_k = 3, .slot_offset = 6},
     srs_params{.tdd_cfg = tdd_ul_dl_config_common{subcarrier_spacing::kHz30,{5, 3, 8, 1, 4}, tdd_ul_dl_pattern{5, 2, 8, 2, 4}}, .min_k = 3, .slot_offset = 6},
     srs_params{.tdd_cfg = tdd_ul_dl_config_common{subcarrier_spacing::kHz30,{6, 3, 8, 2, 4}, tdd_ul_dl_pattern{4, 4, 0, 0, 0}}, .slot_offset = 12},
+    // TDD with 2 patterns, where the special slot of pattern 2 has no UL symbols.
+    srs_params{.tdd_cfg = tdd_ul_dl_config_common{subcarrier_spacing::kHz30,{6, 3, 8, 2, 4}, tdd_ul_dl_pattern{4, 1, 8, 2, 0}}, .slot_offset = 10},
     // TDD UL-heavy.
     srs_params{.tdd_cfg = tdd_ul_dl_config_common{subcarrier_spacing::kHz30,{10, 3, 6, 6, 4}}, .slot_offset = 10},
     srs_params{.tdd_cfg = tdd_ul_dl_config_common{subcarrier_spacing::kHz30,{10, 3, 6, 6, 4}}, .min_k = 3, .slot_offset = 10},
@@ -511,3 +513,45 @@ INSTANTIATE_TEST_SUITE_P(
         // clang-format on
         ),
     [](const testing::TestParamInfo<srs_params>& params_item) { return fmt::format("{}", params_item.param); });
+
+// The aperiodic SRS slots of a TDD configuration, as a list of slot indices of the TDD period.
+static std::vector<unsigned> get_aperiodic_srs_slot_list(const tdd_ul_dl_config_common& tdd_cfg)
+{
+  const bounded_bitset<MAX_NOF_SLOTS_IN_TDD_PERIOD> srs_slots = srs_res_mng_details::get_aperiodic_srs_slots(tdd_cfg);
+  EXPECT_EQ(srs_slots.size(), nof_slots_per_tdd_period(tdd_cfg));
+  std::vector<unsigned> slot_list;
+  srs_slots.for_each(0, srs_slots.size(), [&slot_list](unsigned slot_idx) { slot_list.push_back(slot_idx); });
+  return slot_list;
+}
+
+TEST(aperiodic_srs_slots_test, special_slot_with_ul_symbols_holds_the_srs)
+{
+  const tdd_ul_dl_config_common tdd_cfg{subcarrier_spacing::kHz30, {10, 6, 8, 3, 4}};
+  ASSERT_EQ(get_aperiodic_srs_slot_list(tdd_cfg), std::vector<unsigned>{6});
+}
+
+TEST(aperiodic_srs_slots_test, without_ul_symbols_in_the_special_slot_the_first_ul_slot_holds_the_srs)
+{
+  const tdd_ul_dl_config_common tdd_cfg{subcarrier_spacing::kHz30, {10, 6, 12, 3, 0}};
+  ASSERT_EQ(get_aperiodic_srs_slot_list(tdd_cfg), std::vector<unsigned>{7});
+}
+
+TEST(aperiodic_srs_slots_test, special_slots_of_both_patterns_with_ul_symbols_hold_the_srs)
+{
+  const tdd_ul_dl_config_common tdd_cfg{subcarrier_spacing::kHz30, {6, 3, 8, 2, 4}, tdd_ul_dl_pattern{4, 1, 8, 2, 4}};
+  ASSERT_EQ(get_aperiodic_srs_slot_list(tdd_cfg), (std::vector<unsigned>{3, 7}));
+}
+
+TEST(aperiodic_srs_slots_test, special_slot_of_pattern2_without_ul_symbols_does_not_hold_the_srs)
+{
+  const tdd_ul_dl_config_common tdd_cfg{subcarrier_spacing::kHz30, {6, 3, 8, 2, 4}, tdd_ul_dl_pattern{4, 1, 8, 2, 0}};
+  ASSERT_EQ(get_aperiodic_srs_slot_list(tdd_cfg), std::vector<unsigned>{3});
+}
+
+TEST(aperiodic_srs_slots_test, without_ul_symbols_in_the_special_slot_of_pattern1_only_the_first_ul_slot_holds_the_srs)
+{
+  // The SRS resources of the cell do not use the special slot symbols, so they might not fit in the special slot of
+  // pattern 2.
+  const tdd_ul_dl_config_common tdd_cfg{subcarrier_spacing::kHz30, {6, 3, 12, 2, 0}, tdd_ul_dl_pattern{4, 1, 8, 2, 4}};
+  ASSERT_EQ(get_aperiodic_srs_slot_list(tdd_cfg), std::vector<unsigned>{4});
+}

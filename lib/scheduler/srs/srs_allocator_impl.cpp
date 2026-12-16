@@ -6,6 +6,7 @@
 #include "srs_allocator_impl.h"
 #include "../cell/resource_grid.h"
 #include "../config/ue_configuration.h"
+#include "../rrm/srs_resource_manager_helpers.h"
 #include "srs_helpers.h"
 
 using namespace ocudu;
@@ -31,29 +32,8 @@ srs_allocator_impl::srs_allocator_impl(const cell_configuration& cell_cfg_) :
     constexpr unsigned only_fdd_slot_idx = 0U;
     srs_slots.set(only_fdd_slot_idx);
   } else {
-    const auto&    tdd_cfg             = *cell_cfg.params.tdd_cfg;
-    const unsigned nof_slot_tdd_period = nof_slots_per_tdd_period(tdd_cfg);
-    srs_slots.resize(nof_slot_tdd_period);
-    srs_slots.reset();
-
-    // TODO: For future extensions, the viable SRS slots could be passed as part of the scheduler configuration.
-    // If there are no special slots, we take the first UL as SRS slot.
-    // It is assumed that (i.e, pre-validated in the config):
-    // - If no special slot is present, we take the first full UL slot.
-    // - If pattern 2 has a special slot, it must have the same number of symbols as pattern1 special slot, or 0
-    // symbols.
-    const std::optional<unsigned> first_ul_slot = find_next_tdd_ul_slot(tdd_cfg, /* start_slot_index */ 0U);
-    ocudu_assert(first_ul_slot.has_value(), "At least an UL slot in the TDD configuration is required.");
-    ocudu_assert(first_ul_slot.value() < srs_slots.size(), "UL slot exceeded bitset size");
-    srs_slots.set(first_ul_slot.value());
-
-    if (tdd_cfg.pattern2.has_value() and tdd_cfg.pattern2.value().nof_ul_symbols != 0) {
-      const std::optional<unsigned> second_special_slot =
-          find_next_tdd_ul_slot(tdd_cfg, tdd_cfg.pattern1.dl_ul_tx_period_nof_slots);
-      ocudu_assert(second_special_slot.has_value(), "At least an UL in the TDD configuration is required.");
-      ocudu_assert(second_special_slot.value() < srs_slots.size(), "Pattern 2 UL special slot exceeded bitset size");
-      srs_slots.set(second_special_slot.value());
-    }
+    // TODO: read the SRS slots from the cell configuration, once the RRM passes them to the scheduler.
+    srs_slots = srs_res_mng_details::get_aperiodic_srs_slots(*cell_cfg.params.tdd_cfg);
   }
 }
 

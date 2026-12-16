@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "ocudu/adt/bounded_bitset.h"
+#include "ocudu/ran/tdd/tdd_ul_dl_config.h"
 #include <optional>
 
 namespace ocudu {
@@ -23,6 +25,16 @@ std::optional<unsigned> compute_c_srs(unsigned nof_avail_rbs);
 /// \return The PRB start value for the SRS, relative to the start of the RB interval available for the SRS; this
 ///         value is computed in such a way that the SRS resources are placed at the center of that RB interval.
 unsigned compute_srs_rb_start(unsigned c_srs, unsigned nof_avail_rbs);
+
+/// Returns true if the aperiodic SRS uses only the UL symbols of the TDD special slots.
+bool aperiodic_srs_uses_special_slots(const tdd_ul_dl_config_common& tdd_cfg);
+
+/// \brief Returns the slots of the TDD period that can hold an aperiodic SRS.
+///
+/// These are the special slots with UL symbols, if the special slot of pattern 1 has UL symbols. Otherwise, it is the
+/// first slot of the TDD period with UL symbols.
+/// \return Bitset of size equal to the number of slots of the TDD period, with the bit of each SRS slot set.
+bounded_bitset<MAX_NOF_SLOTS_IN_TDD_PERIOD> get_aperiodic_srs_slots(const tdd_ul_dl_config_common& tdd_cfg);
 
 } // namespace srs_res_mng_details
 } // namespace ocudu

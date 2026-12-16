@@ -73,7 +73,8 @@ srs_cell_common ocudu::make_srs_cell_common(const ran_cell_config& cell_cfg)
   // NOTE: If there is pattern2, then we expect pattern 2 to have the same number of symbols in the special slot as
   // pattern1.
   const bool use_special_slot_only = srs_cfg.srs_type_enabled == srs_type::aperiodic and
-                                     cell_cfg.tdd_cfg.has_value() and cell_cfg.tdd_cfg->pattern1.nof_ul_symbols != 0;
+                                     cell_cfg.tdd_cfg.has_value() and
+                                     srs_res_mng_details::aperiodic_srs_uses_special_slots(*cell_cfg.tdd_cfg);
   common.cell_srs_res_list = generate_cell_srs_list(cell_cfg, use_special_slot_only);
 
   return common;

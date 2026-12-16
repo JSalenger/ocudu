@@ -59,3 +59,29 @@ unsigned ocudu::srs_res_mng_details::compute_srs_rb_start(unsigned c_srs, unsign
 
   return (nof_avail_rbs - srs_params.value().m_srs) / 2;
 }
+
+bool ocudu::srs_res_mng_details::aperiodic_srs_uses_special_slots(const tdd_ul_dl_config_common& tdd_cfg)
+{
+  return tdd_cfg.pattern1.nof_ul_symbols != 0;
+}
+
+bounded_bitset<MAX_NOF_SLOTS_IN_TDD_PERIOD>
+ocudu::srs_res_mng_details::get_aperiodic_srs_slots(const tdd_ul_dl_config_common& tdd_cfg)
+{
+  bounded_bitset<MAX_NOF_SLOTS_IN_TDD_PERIOD> srs_slots(nof_slots_per_tdd_period(tdd_cfg));
+
+  if (aperiodic_srs_uses_special_slots(tdd_cfg)) {
+    // The resource generator places the SRS resources in the UL symbols that both special slots share, and the DU
+    // checks that a resource fits in them. A special slot without UL symbols cannot hold the SRS.
+    srs_slots.set(tdd_cfg.pattern1.nof_dl_slots);
+    if (tdd_cfg.pattern2.has_value() and tdd_cfg.pattern2->nof_ul_symbols != 0) {
+      srs_slots.set(tdd_cfg.pattern1.dl_ul_tx_period_nof_slots + tdd_cfg.pattern2->nof_dl_slots);
+    }
+    return srs_slots;
+  }
+
+  const std::optional<unsigned> first_ul_slot = find_next_tdd_ul_slot(tdd_cfg);
+  ocudu_assert(first_ul_slot.has_value(), "The TDD configuration has no UL slot");
+  srs_slots.set(*first_ul_slot);
+  return srs_slots;
+}
