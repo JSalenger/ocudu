@@ -5,12 +5,28 @@
 
 #pragma once
 
+#include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu.h"
 #include "ocudu/mac/mac_cell_result.h"
 #include "ocudu/scheduler/result/sched_result_grid.h"
 #include <memory>
 
 namespace ocudu {
 namespace unittests {
+
+/// Returns the beams of the given wideband precoding and beamforming PDU, or an empty list if it carries none.
+inline precoding_beam_list get_beams(const fapi::tx_precoding_and_beamforming_pdu& pdu)
+{
+  const auto* semi_static = std::get_if<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.scheme);
+  return ((semi_static == nullptr) || semi_static->bfgs.empty()) ? precoding_beam_list() : semi_static->bfgs.front();
+}
+
+/// Returns the precoding matrix index of the given wideband precoding and beamforming PDU, or \c nullptr if it carries
+/// none.
+inline const fapi::precoding_matrix_index* get_pm_index(const fapi::tx_precoding_and_beamforming_pdu& pdu)
+{
+  const auto* semi_static = std::get_if<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.scheme);
+  return ((semi_static == nullptr) || semi_static->pmrgs.empty()) ? nullptr : &semi_static->pmrgs.front();
+}
 
 /// Builds and returns a valid CORESET#0 configuration, which is always interleaved.
 coreset_configuration build_valid_coreset0_configuration();

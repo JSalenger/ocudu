@@ -27,7 +27,6 @@ using namespace fapi_adaptor;
 mac_to_fapi_fastpath_translator::mac_to_fapi_fastpath_translator(
     const mac_to_fapi_fastpath_translator_config& config,
     mac_to_fapi_fastpath_translator_dependencies  dependencies) :
-  cell_nof_prbs(config.cell_nof_prbs),
   sector_id(config.sector_id),
   p7_gateway(dependencies.p7_gateway),
   p7_last_req_notifier(dependencies.p7_last_req_notifier),
@@ -55,8 +54,7 @@ template <typename builder_type, typename pdu_list_type>
 static void add_pdcch_pdus_to_builder(builder_type&                    builder,
                                       const pdu_list_type&             pdcch_info,
                                       span<const dci_payload>          payloads,
-                                      const precoding_codebook_mapper& pm_mapper,
-                                      unsigned                         cell_nof_prbs)
+                                      const precoding_codebook_mapper& pm_mapper)
 {
   static_assert(std::is_same_v<builder_type, fapi::dl_tti_request_builder> ||
                     std::is_same_v<builder_type, fapi::ul_dci_request_builder>,
@@ -71,18 +69,16 @@ static void add_pdcch_pdus_to_builder(builder_type&                    builder,
                  "CORESET0 must always be interleaved");
 
     fapi::dl_pdcch_pdu_builder pdcch_builder = builder.add_pdcch_pdu();
-    convert_pdcch_mac_to_fapi(pdcch_builder, pdcch_info[i].ctx, payloads[i], pm_mapper, cell_nof_prbs);
+    convert_pdcch_mac_to_fapi(pdcch_builder, pdcch_info[i].ctx, payloads[i], pm_mapper);
   }
 }
 
-static void add_ssb_pdus_to_dl_request(fapi::dl_tti_request_builder& builder,
-                                       span<const dl_ssb_pdu>        ssb_pdus,
-                                       slot_point                    slot,
-                                       unsigned                      cell_nof_prbs)
+static void
+add_ssb_pdus_to_dl_request(fapi::dl_tti_request_builder& builder, span<const dl_ssb_pdu> ssb_pdus, slot_point slot)
 {
   for (const auto& pdu : ssb_pdus) {
     fapi::dl_ssb_pdu_builder ssb_builder = builder.add_ssb_pdu();
-    convert_ssb_mac_to_fapi(ssb_builder, pdu, slot, cell_nof_prbs);
+    convert_ssb_mac_to_fapi(ssb_builder, pdu, slot);
   }
 }
 
@@ -95,11 +91,10 @@ static void add_csi_rs_pdus_to_dl_request(fapi::dl_tti_request_builder& builder,
 
 static void add_prs_pdus_to_dl_request(fapi::dl_tti_request_builder&    builder,
                                        span<const prs_info>             prs_list,
-                                       const precoding_codebook_mapper& pm_mapper,
-                                       unsigned                         cell_nof_prbs)
+                                       const precoding_codebook_mapper& pm_mapper)
 {
   for (const auto& pdu : prs_list) {
-    convert_prs_mac_to_fapi(builder, pdu, pm_mapper, cell_nof_prbs);
+    convert_prs_mac_to_fapi(builder, pdu, pm_mapper);
   }
 }
 
@@ -109,27 +104,26 @@ static void add_pdsch_pdus_to_dl_request(fapi::dl_tti_request_builder&    builde
                                          pdu_span<dl_msg_alloc>           ue_grants,
                                          span<const dl_paging_allocation> paging,
                                          unsigned                         nof_csi_pdus,
-                                         const precoding_codebook_mapper& pm_mapper,
-                                         unsigned                         cell_nof_prbs)
+                                         const precoding_codebook_mapper& pm_mapper)
 {
   for (const auto& pdu : sibs) {
     fapi::dl_pdsch_pdu_builder pdsch_builder = builder.add_pdsch_pdu();
-    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper, cell_nof_prbs);
+    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper);
   }
 
   for (const auto& pdu : rars) {
     fapi::dl_pdsch_pdu_builder pdsch_builder = builder.add_pdsch_pdu();
-    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper, cell_nof_prbs);
+    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper);
   }
 
   for (const auto& pdu : ue_grants) {
     fapi::dl_pdsch_pdu_builder pdsch_builder = builder.add_pdsch_pdu();
-    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper, cell_nof_prbs);
+    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper);
   }
 
   for (const auto& pdu : paging) {
     fapi::dl_pdsch_pdu_builder pdsch_builder = builder.add_pdsch_pdu();
-    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper, cell_nof_prbs);
+    convert_pdsch_mac_to_fapi(pdsch_builder, pdu, nof_csi_pdus, pm_mapper);
   }
 }
 
@@ -150,16 +144,16 @@ void mac_to_fapi_fastpath_translator::on_new_downlink_scheduler_results(const ma
   const auto csi_rs = dl_res.dl_res.csi_rs();
 
   // Add PDCCH PDUs to the DL_TTI.request message.
-  add_pdcch_pdus_to_builder(builder, dl_res.dl_res.dl_pdcchs(), dl_res.dl_pdcch_pdus, *pm_mapper, cell_nof_prbs);
+  add_pdcch_pdus_to_builder(builder, dl_res.dl_res.dl_pdcchs(), dl_res.dl_pdcch_pdus, *pm_mapper);
 
   // Add SSB PDUs to the DL_TTI.request message.
-  add_ssb_pdus_to_dl_request(builder, dl_res.ssb_pdus, dl_res.slot, cell_nof_prbs);
+  add_ssb_pdus_to_dl_request(builder, dl_res.ssb_pdus, dl_res.slot);
 
   // Add CSI-RS PDUs to the DL_TTI.request message.
   add_csi_rs_pdus_to_dl_request(builder, csi_rs);
 
   // Add DL-PRS PDUs to the DL_TTI.request message.
-  add_prs_pdus_to_dl_request(builder, dl_res.dl_res.prs(), *pm_mapper, cell_nof_prbs);
+  add_prs_pdus_to_dl_request(builder, dl_res.dl_res.prs(), *pm_mapper);
 
   // Add PDSCH PDUs to the DL_TTI.request message.
   add_pdsch_pdus_to_dl_request(builder,
@@ -168,8 +162,7 @@ void mac_to_fapi_fastpath_translator::on_new_downlink_scheduler_results(const ma
                                dl_res.dl_res.ue_grants(),
                                dl_res.dl_res.paging_grants(),
                                csi_rs.size(),
-                               *pm_mapper,
-                               cell_nof_prbs);
+                               *pm_mapper);
 
   if (OCUDU_UNLIKELY(fapi_logger.debug.enabled())) {
     fapi_logger.debug("Sector#{}: {}", sector_id, msg);
@@ -292,7 +285,7 @@ void mac_to_fapi_fastpath_translator::handle_ul_dci_request(pdu_span<pdcch_ul_in
 
   builder.set_slot(slot);
 
-  add_pdcch_pdus_to_builder(builder, pdcch_info, payloads, *pm_mapper, cell_nof_prbs);
+  add_pdcch_pdus_to_builder(builder, pdcch_info, payloads, *pm_mapper);
 
   if (OCUDU_UNLIKELY(fapi_logger.debug.enabled())) {
     fapi_logger.debug("Sector#{}: {}", sector_id, msg);

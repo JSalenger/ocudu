@@ -29,6 +29,7 @@
 #include "ocudu/phy/upper/uplink_request_processor.h"
 #include "ocudu/ran/cyclic_prefix.h"
 #include "ocudu/ran/prach/prach_format_type.h"
+#include "ocudu/ran/precoding/precoding_constants.h"
 
 using namespace ocudu;
 using namespace fapi_adaptor;
@@ -174,6 +175,14 @@ generate_csi_re_pattern_list(span<const fapi::dl_csi_rs_pdu> csi_rs_pdus, uint16
 
 /// \brief Translates, validates and returns the FAPI PDUs to PHY PDUs.
 /// \note If a PDU fails the validation, the whole DL_TTI.request message is dropped.
+/// \brief Returns true if the given number of PDSCH layers is within [1, MAX_NOF_LAYERS].
+///
+/// The identity precoding is built from the number of layers before the upper PHY validates the PDU.
+static bool is_pdsch_nof_layers_valid(unsigned nof_layers)
+{
+  return (nof_layers != 0) && (nof_layers <= precoding_constants::MAX_NOF_LAYERS);
+}
+
 static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_tti_request&   msg,
                                                                  const downlink_pdu_validator& dl_pdu_validator,
                                                                  ocudulog::basic_logger&       logger,
@@ -196,8 +205,13 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
     if (csi_rs_pdu.type == csi_rs_type::CSI_RS_ZP) {
       continue;
     }
+    if (error_type<std::string> precoding = validate_csi_rs_precoding(csi_rs_pdu); !precoding.has_value()) {
+      logger.warning(
+          "Sector#{}: Skipping DL_TTI.request: CSI-RS PDU with invalid precoding: {}", sector_id, precoding.error());
+      return make_unexpected(default_error_t{});
+    }
     nzp_csi_rs_generator::config_t& csi_pdu = pdus.csi_rs.emplace_back();
-    convert_csi_rs_fapi_to_phy(csi_pdu, csi_rs_pdu, msg.slot, cell_bandwidth_prb);
+    convert_csi_rs_fapi_to_phy(csi_pdu, csi_rs_pdu, msg.slot, cell_bandwidth_prb, pm_table);
     if (error_type<std::string> phy_csi_validator = dl_pdu_validator.is_valid(csi_pdu);
         !phy_csi_validator.has_value()) {
       logger.warning("Sector#{}: Skipping DL_TTI.request: NZP-CSI-RS PDU flagged as invalid by the Upper PHY with "
@@ -231,6 +245,12 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
   }
 
   for (const auto& pdsch_pdu : msg.pdsch_pdus) {
+    if (!is_pdsch_nof_layers_valid(pdsch_pdu.num_layers)) {
+      logger.warning("Sector#{}: Skipping DL_TTI.request: PDSCH PDU with invalid number of layers {}.",
+                     sector_id,
+                     pdsch_pdu.num_layers);
+      return make_unexpected(default_error_t{});
+    }
     if (error_type<std::string> precoding = validate_precoding(pdsch_pdu.precoding_and_beamforming, pm_table);
         !precoding.has_value()) {
       logger.warning(
@@ -250,6 +270,11 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
   }
 
   for (const auto& ssb_pdu : msg.ssb_pdus) {
+    if (error_type<std::string> precoding = validate_ssb_precoding(ssb_pdu); !precoding.has_value()) {
+      logger.warning(
+          "Sector#{}: Skipping DL_TTI.request: SSB PDU with invalid precoding: {}", sector_id, precoding.error());
+      return make_unexpected(default_error_t{});
+    }
     ssb_processor::pdu_t& ssb = pdus.ssb.emplace_back();
     convert_ssb_fapi_to_phy(ssb, ssb_pdu, msg.slot, scs_common);
     if (error_type<std::string> phy_ssb_validator = dl_pdu_validator.is_valid(ssb, cell_bandwidth_prb);

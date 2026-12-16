@@ -14,9 +14,6 @@ using namespace ocudu;
 using namespace fapi_adaptor;
 using namespace unittests;
 
-/// Number of PRBs of the cell, which is also the size of the precoding resource block groups.
-static constexpr unsigned nof_prbs = 51;
-
 namespace {
 
 /// Precoding mapper of the MAC side and precoding matrix table of the PHY side, built from the same configuration.
@@ -61,7 +58,7 @@ convert_pdsch(const MacPdu& mac_pdu, const precoding_codebook_mapper& pm_mapper,
 {
   fapi::dl_pdsch_pdu         fapi_pdu;
   fapi::dl_pdsch_pdu_builder builder(fapi_pdu);
-  convert_pdsch_mac_to_fapi(builder, mac_pdu, nof_csi_pdus, pm_mapper, nof_prbs);
+  convert_pdsch_mac_to_fapi(builder, mac_pdu, nof_csi_pdus, pm_mapper);
   return fapi_pdu;
 }
 
@@ -140,17 +137,13 @@ static void validate_precoding_matrix(const fapi::dl_pdsch_pdu& fapi_pdu,
                                       const precoding_tools&    pm_tools,
                                       const pdsch_information&  pdsch_cfg)
 {
-  const auto& precoding = fapi_pdu.precoding_and_beamforming;
-  EXPECT_EQ(nof_prbs, precoding.prg_size);
-
-  const auto* pmi = std::get_if<fapi::precoding_matrix_index>(&precoding.prg.precoding);
+  const auto* pmi = get_pm_index(fapi_pdu.precoding_and_beamforming);
   ASSERT_NE(pmi, nullptr);
 
   mac_pdsch_precoding_info info{.report = get_pmi_report(pdsch_cfg)};
   precoding_matrix_mapping mapping = pm_tools.mapper->map(info, pdsch_cfg.nof_layers);
   EXPECT_EQ(mapping.pm_index, *pmi);
-  EXPECT_TRUE(
-      std::equal(mapping.beams.begin(), mapping.beams.end(), precoding.prg.beams.begin(), precoding.prg.beams.end()));
+  EXPECT_EQ(mapping.beams, get_beams(fapi_pdu.precoding_and_beamforming));
   ASSERT_TRUE(pm_tools.pm_table->contains(*pmi));
   EXPECT_EQ(pdsch_cfg.nof_layers, pm_tools.pm_table->get_entry(*pmi).get_nof_layers());
 }
@@ -243,8 +236,8 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, beamformed_rar_carries_its_beam)
 
   fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_two_port_codebooks().mapper);
 
-  EXPECT_EQ(nof_prbs, fapi_pdu.precoding_and_beamforming.prg_size);
-  EXPECT_EQ(precoding_beam_list({beam_id}), fapi_pdu.precoding_and_beamforming.prg.beams);
+  EXPECT_EQ(get_pm_index(fapi_pdu.precoding_and_beamforming), nullptr);
+  EXPECT_EQ(precoding_beam_list({beam_id}), get_beams(fapi_pdu.precoding_and_beamforming));
 }
 
 namespace {
@@ -428,10 +421,10 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_on_a_beam_grid_carries_the_be
   fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *pm_tools.mapper);
 
   validate_precoding_matrix(fapi_pdu, pm_tools, pdsch);
-  const fapi::tx_precoding_and_beamforming_pdu::prgs_info& prg = fapi_pdu.precoding_and_beamforming.prg;
-  ASSERT_FALSE(prg.beams.empty());
-  EXPECT_EQ(prg.beams.size(),
-            pm_tools.pm_table->get_entry(std::get<fapi::precoding_matrix_index>(prg.precoding)).get_nof_ports());
+  precoding_beam_list beams = get_beams(fapi_pdu.precoding_and_beamforming);
+  ASSERT_FALSE(beams.empty());
+  EXPECT_EQ(beams.size(),
+            pm_tools.pm_table->get_entry(*get_pm_index(fapi_pdu.precoding_and_beamforming)).get_nof_ports());
 }
 
 TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_without_pmi_selects_the_omnidirectional_precoding_matrix)
@@ -465,12 +458,13 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_with_a_type_ii_pmi_carries_th
 
   fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().mapper);
 
-  EXPECT_EQ(nof_prbs, fapi_pdu.precoding_and_beamforming.prg_size);
-  const auto* weights = std::get_if<fapi::prg_precoding_weights>(&fapi_pdu.precoding_and_beamforming.prg.precoding);
-  ASSERT_NE(weights, nullptr) << "The Type II precoding does not fit the precoding matrix table, so weights are sent";
+  const auto* dynamic = std::get_if<fapi::tx_precoding_and_beamforming_pdu::dynamic_precoding>(
+      &fapi_pdu.precoding_and_beamforming.scheme);
+  ASSERT_NE(dynamic, nullptr) << "The Type II precoding does not fit the precoding matrix table, so weights are sent";
+  EXPECT_EQ(0, dynamic->prg_size);
   precoding_weight_matrix expected = make_precoding(precoding_matrix_indicator{pmi}, 1);
-  EXPECT_EQ(expected.get_nof_layers(), weights->get_nof_layers());
-  EXPECT_EQ(expected.get_nof_ports(), weights->get_nof_ports());
+  EXPECT_EQ(expected.get_nof_layers(), dynamic->weights.get_nof_layers());
+  EXPECT_EQ(expected.get_nof_ports(), dynamic->weights.get_nof_ports());
 }
 
 TEST(mac_fapi_pdsch_pdu_conversor_test, dl_message_context_carries_the_harq_process_k1_and_retransmissions)

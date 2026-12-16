@@ -24,12 +24,10 @@ class precoding_codebook_mapper;
 /// \param[in] mac_pdu SIB MAC PDU.
 /// \param[in] nof_csi_pdus Number of CSI-RS PDUs colliding with this PDSCH PDU.
 /// \param[in] pm_mapper Precoding codebook mapper.
-/// \param[in] cell_nof_prbs Number of physical resource blocks of the cell.
 void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                const sib_information&           mac_pdu,
                                unsigned                         nof_csi_pdus,
-                               const precoding_codebook_mapper& pm_mapper,
-                               unsigned                         cell_nof_prbs);
+                               const precoding_codebook_mapper& pm_mapper);
 
 /// \brief Helper function that converts from a RAR MAC PDU to a PDSCH FAPI PDU.
 ///
@@ -37,12 +35,10 @@ void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
 /// \param[in] mac_pdu RAR MAC PDU.
 /// \param[in] nof_csi_pdus Number of CSI-RS PDUs colliding with this PDSCH PDU.
 /// \param[in] pm_mapper Precoding codebook mapper.
-/// \param[in] cell_nof_prbs Number of physical resource blocks of the cell.
 void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                const rar_information&           mac_pdu,
                                unsigned                         nof_csi_pdus,
-                               const precoding_codebook_mapper& pm_mapper,
-                               unsigned                         cell_nof_prbs);
+                               const precoding_codebook_mapper& pm_mapper);
 
 /// \brief Helper function that converts from a UE MAC PDU to a PDSCH FAPI PDU.
 ///
@@ -50,12 +46,10 @@ void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
 /// \param[in] mac_pdu Grant MAC PDU.
 /// \param[in] nof_csi_pdus Number of CSI-RS PDUs colliding with this PDSCH PDU.
 /// \param[in] pm_mapper Precoding codebook mapper.
-/// \param[in] cell_nof_prbs Number of physical resource blocks of the cell.
 void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                const dl_msg_alloc&              mac_pdu,
                                unsigned                         nof_csi_pdus,
-                               const precoding_codebook_mapper& pm_mapper,
-                               unsigned                         cell_nof_prbs);
+                               const precoding_codebook_mapper& pm_mapper);
 
 /// \brief Helper function that converts from a Paging MAC PDU to a PDSCH FAPI PDU.
 ///
@@ -63,12 +57,10 @@ void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
 /// \param[in] mac_pdu Paging MAC PDU.
 /// \param[in] nof_csi_pdus Number of CSI-RS PDUs colliding with this PDSCH PDU.
 /// \param[in] pm_mapper Precoding codebook mapper.
-/// \param[in] cell_nof_prbs Number of physical resource blocks of the cell.
 void convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                const dl_paging_allocation&      mac_pdu,
                                unsigned                         nof_csi_pdus,
-                               const precoding_codebook_mapper& pm_mapper,
-                               unsigned                         cell_nof_prbs);
+                               const precoding_codebook_mapper& pm_mapper);
 
 } // namespace fapi_adaptor
 } // namespace ocudu

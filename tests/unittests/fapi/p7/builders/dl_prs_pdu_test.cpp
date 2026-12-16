@@ -115,14 +115,15 @@ TEST(dl_prs_pdu_builder_test, precoding_builder_writes_the_pdu_precoding)
 {
   OCUDU_TEST_REQUIREMENTS("MVP-FUNC-POS-16-2");
 
-  static constexpr unsigned prg_size = 52;
-
   beam_identifier    beam_id = to_beam_id(3);
   dl_prs_pdu         pdu;
   dl_prs_pdu_builder builder(pdu);
 
-  builder.get_tx_precoding_and_beamforming_pdu_builder().set_prg_parameters(prg_size).set_beams({beam_id});
+  builder.get_tx_precoding_and_beamforming_pdu_builder().set_beams({beam_id});
 
-  EXPECT_EQ(prg_size, pdu.precoding_and_beamforming.prg_size);
-  EXPECT_EQ(precoding_beam_list({beam_id}), pdu.precoding_and_beamforming.prg.beams);
+  const auto* semi_static =
+      std::get_if<tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.precoding_and_beamforming.scheme);
+  ASSERT_NE(semi_static, nullptr);
+  ASSERT_EQ(1, semi_static->bfgs.size());
+  EXPECT_EQ(precoding_beam_list({beam_id}), semi_static->bfgs.front());
 }

@@ -11,15 +11,12 @@ using namespace ocudu;
 using namespace fapi_adaptor;
 using namespace unittests;
 
-/// Number of PRBs of the cell, which is also the size of the precoding resource block groups.
-static constexpr unsigned nof_prbs = 51;
-
 /// Converts the given MAC SSB PDU, transmitted in the given slot, into a FAPI one.
 static fapi::dl_ssb_pdu convert_ssb(const ocudu::dl_ssb_pdu& mac_pdu, slot_point slot)
 {
   fapi::dl_ssb_pdu         fapi_pdu;
   fapi::dl_ssb_pdu_builder builder(fapi_pdu);
-  convert_ssb_mac_to_fapi(builder, mac_pdu, slot, nof_prbs);
+  convert_ssb_mac_to_fapi(builder, mac_pdu, slot);
   return fapi_pdu;
 }
 
@@ -41,8 +38,8 @@ TEST(mac_fapi_ssb_pdu_conversor_test, pdu_fields_are_converted)
   EXPECT_EQ(pdu.L_max, fapi_pdu.L_max);
   EXPECT_EQ(static_cast<unsigned>(pdu.scs), static_cast<unsigned>(fapi_pdu.scs));
   EXPECT_EQ(precoding_beam_list({std::get<beam_identifier>(pdu.precoding_and_beamforming)}),
-            fapi_pdu.precoding_and_beamforming.prg.beams);
-  EXPECT_EQ(nof_prbs, fapi_pdu.precoding_and_beamforming.prg_size);
+            get_beams(fapi_pdu.precoding_and_beamforming));
+  EXPECT_EQ(get_pm_index(fapi_pdu.precoding_and_beamforming), nullptr);
 }
 
 TEST(mac_fapi_ssb_pdu_conversor_test, bch_payload_packs_the_mib_fields)

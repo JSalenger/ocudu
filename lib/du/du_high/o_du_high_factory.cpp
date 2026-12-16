@@ -79,10 +79,7 @@ generate_fapi_fastpath_adaptor_config(const o_du_high_config& config)
   for (unsigned i = 0, e = config.du_hi.ran.cells.size(); i != e; ++i) {
     const auto&              du_cell    = config.du_hi.ran.cells[i];
     const subcarrier_spacing scs_common = du_cell.ran.dl_cfg_common.init_dl_bwp.generic_params.scs;
-    unsigned                 nof_prb    = get_max_Nprb(
-        du_cell.ran.dl_carrier.carrier_bw, scs_common, band_helper::get_freq_range(du_cell.ran.dl_carrier.band));
-    fapi_adaptor::mac_fapi_p7_sector_fastpath_adaptor_config p7_cfg = {
-        .sector_id = i, .cell_nof_prbs = nof_prb, .scs = scs_common};
+    fapi_adaptor::mac_fapi_p7_sector_fastpath_adaptor_config p7_cfg = {.sector_id = i, .scs = scs_common};
 
     out_config.sectors.push_back(
         {.p5_config = generate_fapi_p5_cell_config(du_cell, config.is_rt_mode_enabled), .p7_config = p7_cfg});

@@ -205,17 +205,15 @@ TEST(dl_pdcch_pdu_builder_test, dci_context_parameters_are_stored)
 
 TEST(dl_pdcch_pdu_builder_test, dci_precoding_builder_writes_the_dci_precoding)
 {
-  static constexpr unsigned prg_size = 273;
-
   beam_identifier      beam_id = to_beam_id(7);
   dl_pdcch_pdu         pdu;
   dl_pdcch_pdu_builder builder(pdu);
 
-  builder.get_dl_dci_pdu_builder()
-      .get_tx_precoding_and_beamforming_pdu_builder()
-      .set_prg_parameters(prg_size)
-      .set_beams({beam_id});
+  builder.get_dl_dci_pdu_builder().get_tx_precoding_and_beamforming_pdu_builder().set_beams({beam_id});
 
-  EXPECT_EQ(prg_size, pdu.dl_dci.precoding_and_beamforming.prg_size);
-  EXPECT_EQ(precoding_beam_list({beam_id}), pdu.dl_dci.precoding_and_beamforming.prg.beams);
+  const auto* semi_static = std::get_if<tx_precoding_and_beamforming_pdu::semi_static_precoding>(
+      &pdu.dl_dci.precoding_and_beamforming.scheme);
+  ASSERT_NE(semi_static, nullptr);
+  ASSERT_EQ(1, semi_static->bfgs.size());
+  EXPECT_EQ(precoding_beam_list({beam_id}), semi_static->bfgs.front());
 }

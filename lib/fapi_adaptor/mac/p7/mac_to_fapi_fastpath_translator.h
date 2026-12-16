@@ -24,8 +24,6 @@ namespace fapi_adaptor {
 
 /// MAC-to-FAPI fastpath translator configuration.
 struct mac_to_fapi_fastpath_translator_config {
-  /// Cell number of PRBs.
-  unsigned cell_nof_prbs;
   /// Sector identifier.
   unsigned sector_id;
 };
@@ -78,8 +76,6 @@ private:
   handle_ul_dci_request(pdu_span<pdcch_ul_information> pdcch_info, span<const dci_payload> payloads, slot_point slot);
 
 private:
-  /// Cell number of resource blocks.
-  const unsigned cell_nof_prbs;
   /// Sector identifier.
   const unsigned sector_id;
   /// FAPI P7 gateway.

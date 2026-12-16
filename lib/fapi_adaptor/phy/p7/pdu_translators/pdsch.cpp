@@ -148,7 +148,8 @@ void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&     
 
   fill_reserved_re_pattern(proc_pdu, fapi_pdu, csi_re_pattern_list);
 
-  proc_pdu.precoding_and_beamforming = get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_table);
+  proc_pdu.precoding_and_beamforming =
+      get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_table, fapi_pdu.num_layers);
 
   // Fill PDSCH context for logging.
   proc_pdu.context = fapi_pdu.context;

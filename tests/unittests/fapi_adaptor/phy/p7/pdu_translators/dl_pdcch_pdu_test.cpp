@@ -95,9 +95,7 @@ TEST(fapi_to_phy_pdcch_conversion_test, valid_pdu_conversion_success)
                       .set_control_channel_parameters(cce, aggregation);
 
                   builder_dci.set_profile_nr_tx_power_info_parameters(power_nr);
-                  builder_dci.get_tx_precoding_and_beamforming_pdu_builder()
-                      .set_prg_parameters(MAX_NOF_PRBS)
-                      .set_pmi(0);
+                  builder_dci.get_tx_precoding_and_beamforming_pdu_builder().set_pmi(0);
 
                   // Payload.
                   dci_payload payload = {1, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
@@ -178,9 +176,9 @@ TEST(fapi_to_phy_pdcch_conversion_test, beamformed_dci_is_mapped_onto_its_beam)
 
   const beam_identifier beam_id = to_beam_id(3);
 
-  fapi::dl_pdcch_pdu pdu                             = unittest::build_valid_dl_pdcch_pdu();
-  pdu.dl_dci.precoding_and_beamforming.prg.precoding = std::monostate{};
-  pdu.dl_dci.precoding_and_beamforming.prg.beams     = precoding_beam_list({beam_id});
+  fapi::dl_pdcch_pdu pdu               = unittest::build_valid_dl_pdcch_pdu();
+  pdu.dl_dci.precoding_and_beamforming = {};
+  fapi::tx_precoding_and_beamforming_pdu_builder(pdu.dl_dci.precoding_and_beamforming).set_beams({beam_id});
 
   pdcch_processor::pdu_t proc_pdu;
   convert_pdcch_fapi_to_phy(proc_pdu, pdu, slot_point(0, 0), pm_table);

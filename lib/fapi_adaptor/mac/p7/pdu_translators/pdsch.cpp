@@ -83,13 +83,9 @@ static void fill_power_parameters(fapi::dl_pdsch_pdu_builder& builder, const tx_
 static void fill_precoding_and_beamforming(fapi::dl_pdsch_pdu_builder&           builder,
                                            const precoding_and_beamforming_info& mac_info,
                                            const precoding_codebook_mapper&      pm_mapper,
-                                           unsigned                              nof_layers,
-                                           unsigned                              cell_nof_prbs)
+                                           unsigned                              nof_layers)
 {
   fapi::tx_precoding_and_beamforming_pdu_builder pm_bf_builder = builder.get_tx_precoding_and_beamforming_pdu_builder();
-  // FAPI carries a single PRG per transmission, spanning the complete allocation, which this interface expresses
-  // in cell PRBs.
-  pm_bf_builder.set_prg_parameters(cell_nof_prbs);
 
   if (const auto* beam_id = std::get_if<beam_identifier>(&mac_info)) {
     ocudu_assert(nof_layers == 1, "A beamformed PDSCH must carry one layer, but it carries {}.", nof_layers);
@@ -123,11 +119,9 @@ static void fill_precoding_and_beamforming(fapi::dl_pdsch_pdu_builder&          
 
 static void fill_omnidirectional_precoding(fapi::dl_pdsch_pdu_builder&      builder,
                                            const precoding_codebook_mapper& pm_mapper,
-                                           unsigned                         nof_layers,
-                                           unsigned                         cell_nof_prbs)
+                                           unsigned                         nof_layers)
 {
   fapi::tx_precoding_and_beamforming_pdu_builder pm_bf_builder = builder.get_tx_precoding_and_beamforming_pdu_builder();
-  pm_bf_builder.set_prg_parameters(cell_nof_prbs);
   pm_bf_builder.set_pmi(pm_mapper.map(mac_pdsch_precoding_info{}, nof_layers).pm_index);
 }
 
@@ -187,8 +181,7 @@ static void fill_pdsch_vrb_to_prb_configuration(fapi::dl_pdsch_pdu_builder& buil
 void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                                     const sib_information&           mac_pdu,
                                                     unsigned                         nof_csi_pdus,
-                                                    const precoding_codebook_mapper& pm_mapper,
-                                                    unsigned                         cell_nof_prbs)
+                                                    const precoding_codebook_mapper& pm_mapper)
 {
   ocudu_assert(mac_pdu.pdsch_cfg.codewords.size() == 1, "This version only supports one transport block");
   ocudu_assert(mac_pdu.pdsch_cfg.coreset_cfg, "Invalid CORESET configuration");
@@ -197,7 +190,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   fill_pdsch_information(builder, mac_pdu.pdsch_cfg);
 
   // Omnidirectional precoding.
-  fill_omnidirectional_precoding(builder, pm_mapper, mac_pdu.pdsch_cfg.nof_layers, cell_nof_prbs);
+  fill_omnidirectional_precoding(builder, pm_mapper, mac_pdu.pdsch_cfg.nof_layers);
 
   // Codeword information.
   fill_codeword_information(builder,
@@ -223,8 +216,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
 void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                                     const rar_information&           mac_pdu,
                                                     unsigned                         nof_csi_pdus,
-                                                    const precoding_codebook_mapper& pm_mapper,
-                                                    unsigned                         cell_nof_prbs)
+                                                    const precoding_codebook_mapper& pm_mapper)
 {
   ocudu_assert(mac_pdu.pdsch_cfg.codewords.size() == 1, "This version only supports one transport block");
   ocudu_assert(mac_pdu.pdsch_cfg.coreset_cfg, "Invalid CORESET configuration");
@@ -234,7 +226,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
 
   // Precoding and beamforming.
   fill_precoding_and_beamforming(
-      builder, mac_pdu.pdsch_cfg.precoding_and_beamforming, pm_mapper, mac_pdu.pdsch_cfg.nof_layers, cell_nof_prbs);
+      builder, mac_pdu.pdsch_cfg.precoding_and_beamforming, pm_mapper, mac_pdu.pdsch_cfg.nof_layers);
 
   // Codeword information.
   fill_codeword_information(
@@ -257,8 +249,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
 void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                                     const dl_msg_alloc&              mac_pdu,
                                                     unsigned                         nof_csi_pdus,
-                                                    const precoding_codebook_mapper& pm_mapper,
-                                                    unsigned                         cell_nof_prbs)
+                                                    const precoding_codebook_mapper& pm_mapper)
 {
   ocudu_assert(mac_pdu.pdsch_cfg.codewords.size() == 1, "This version only supports one transport block");
   ocudu_assert(mac_pdu.pdsch_cfg.coreset_cfg, "Invalid CORESET configuration");
@@ -268,7 +259,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
 
   // Precoding and beamforming.
   fill_precoding_and_beamforming(
-      builder, mac_pdu.pdsch_cfg.precoding_and_beamforming, pm_mapper, mac_pdu.pdsch_cfg.nof_layers, cell_nof_prbs);
+      builder, mac_pdu.pdsch_cfg.precoding_and_beamforming, pm_mapper, mac_pdu.pdsch_cfg.nof_layers);
 
   // Codeword information.
   fill_codeword_information(
@@ -294,8 +285,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
 void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder&      builder,
                                                     const dl_paging_allocation&      mac_pdu,
                                                     unsigned                         nof_csi_pdus,
-                                                    const precoding_codebook_mapper& pm_mapper,
-                                                    unsigned                         cell_nof_prbs)
+                                                    const precoding_codebook_mapper& pm_mapper)
 {
   ocudu_assert(mac_pdu.pdsch_cfg.codewords.size() == 1, "This version only supports one transport block");
   ocudu_assert(mac_pdu.pdsch_cfg.coreset_cfg, "Invalid CORESET configuration");
@@ -304,7 +294,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   fill_pdsch_information(builder, mac_pdu.pdsch_cfg);
 
   // Omnidirectional precoding.
-  fill_omnidirectional_precoding(builder, pm_mapper, mac_pdu.pdsch_cfg.nof_layers, cell_nof_prbs);
+  fill_omnidirectional_precoding(builder, pm_mapper, mac_pdu.pdsch_cfg.nof_layers);
 
   // Codeword information.
   fill_codeword_information(

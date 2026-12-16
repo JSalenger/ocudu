@@ -40,7 +40,8 @@ fill_dci(pdcch_processor::pdu_t& proc_pdu, const fapi::dl_pdcch_pdu& fapi_pdu, c
   dci.payload.resize(fapi_dci.payload.size());
   fapi_dci.payload.to_unpacked_bits(span<uint8_t>{dci.payload.data(), dci.payload.size()});
 
-  dci.precoding_and_beamforming = get_precoding_config(fapi_dci.precoding_and_beamforming, pm_table);
+  // The PDCCH is transmitted on a single layer.
+  dci.precoding_and_beamforming = get_precoding_config(fapi_dci.precoding_and_beamforming, pm_table, 1);
 
   // Fill PDCCH context for logging.
   proc_pdu.context = fapi_pdu.dl_dci.context;

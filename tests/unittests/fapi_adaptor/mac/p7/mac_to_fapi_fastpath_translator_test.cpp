@@ -52,11 +52,10 @@ class mac_to_fapi_translator_fixture : public ::testing::Test
       std::pair<std::unique_ptr<uci_part2_correspondence_mapper>, std::unique_ptr<uci_part2_correspondence_repository>>;
 
 protected:
-  static constexpr unsigned nof_prbs  = 51U;
   static constexpr unsigned sector_id = 1U;
 
   mac_to_fapi_translator_fixture() :
-    translator(mac_to_fapi_fastpath_translator_config{.cell_nof_prbs = nof_prbs, .sector_id = sector_id},
+    translator(mac_to_fapi_fastpath_translator_config{.sector_id = sector_id},
                mac_to_fapi_fastpath_translator_dependencies{.p7_gateway           = gateway_spy,
                                                             .p7_last_req_notifier = notifier_spy,
                                                             .pm_mapper            = std::move(pm_mapper),

@@ -27,5 +27,6 @@ void ocudu::fapi_adaptor::convert_prs_fapi_to_phy(prs_generator_configuration&  
   generator_config.prb_start       = fapi_pdu.crbs.start();
   generator_config.freq_alloc      = interval<uint16_t>::start_and_len(fapi_pdu.crbs.start(), fapi_pdu.crbs.length());
   generator_config.power_offset_dB = fapi_pdu.prs_power_offset_db.value_or(.0f);
-  generator_config.precoding_and_beamforming = get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_table);
+  // The PRS is transmitted on a single layer.
+  generator_config.precoding_and_beamforming = get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_table, 1);
 }

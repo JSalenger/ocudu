@@ -4,7 +4,9 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "ssb.h"
+#include "precoding.h"
 #include "ocudu/ocuduvec/bit.h"
+#include <fmt/format.h>
 
 using namespace ocudu;
 using namespace fapi_adaptor;
@@ -35,6 +37,26 @@ static ssb_pss_to_sss_epre convert_to_beta_pss(const fapi::dl_ssb_pdu& fapi_pdu)
   return ssb_pss_to_sss_epre::dB_0;
 }
 
+error_type<std::string> ocudu::fapi_adaptor::validate_ssb_precoding(const fapi::dl_ssb_pdu& fapi_pdu)
+{
+  const fapi::tx_precoding_and_beamforming_pdu& pdu = fapi_pdu.precoding_and_beamforming;
+  if (error_type<std::string> groups = validate_wideband_groups(pdu); !groups.has_value()) {
+    return groups;
+  }
+
+  const auto* semi_static = std::get_if<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.scheme);
+  if (semi_static == nullptr || !semi_static->pmrgs.empty() || semi_static->bfgs.empty()) {
+    return make_unexpected(std::string("The SS/PBCH block must carry one beam and no precoding."));
+  }
+
+  if (semi_static->bfgs.front().size() != 1) {
+    return make_unexpected(
+        fmt::format("The SS/PBCH block must carry one beam, but carries {}.", semi_static->bfgs.front().size()));
+  }
+
+  return {};
+}
+
 void ocudu::fapi_adaptor::convert_ssb_fapi_to_phy(ssb_processor::pdu_t&   proc_pdu,
                                                   const fapi::dl_ssb_pdu& fapi_pdu,
                                                   slot_point              slot,
@@ -54,9 +76,14 @@ void ocudu::fapi_adaptor::convert_ssb_fapi_to_phy(ssb_processor::pdu_t&   proc_p
 
   // The SS/PBCH block is transmitted on a single antenna port, as per TS38.211 Section 7.4.3. It carries one layer
   // and no MIMO precoding applies, so one beam carries the complete block.
-  ocudu_assert(fapi_pdu.precoding_and_beamforming.prg.beams.size() == 1,
-               "The SS/PBCH block must select one beam, but it selects {}.",
-               fapi_pdu.precoding_and_beamforming.prg.beams.size());
-  proc_pdu.precoding_and_beamforming =
-      precoding_beamforming_configuration::make_wideband(fapi_pdu.precoding_and_beamforming.prg.beams);
+  const auto* semi_static = std::get_if<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(
+      &fapi_pdu.precoding_and_beamforming.scheme);
+
+  ocudu_assert((semi_static != nullptr) && semi_static->pmrgs.empty(), "The SS/PBCH block must select no precoding.");
+  ocudu_assert((semi_static->bfgs.size() == 1) && (semi_static->bfgs.front().size() == 1),
+               "The SS/PBCH block must select one BFG with one beam, but selects {} BFGs with {} beams.",
+               semi_static->bfgs.size(),
+               semi_static->bfgs.empty() ? 0 : semi_static->bfgs.front().size());
+
+  proc_pdu.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(semi_static->bfgs.front());
 }

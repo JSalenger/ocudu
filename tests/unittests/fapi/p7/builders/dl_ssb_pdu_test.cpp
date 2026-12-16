@@ -35,7 +35,12 @@ TEST(dl_ssb_pdu_builder_test, builder_methods_store_the_ssb_parameters)
   EXPECT_EQ(offset_pointA, pdu.ssb_offset_pointA.value());
   EXPECT_EQ(case_type, pdu.case_type);
   EXPECT_EQ(L_max, pdu.L_max);
-  EXPECT_EQ(precoding_beam_list({beam_id}), pdu.precoding_and_beamforming.prg.beams);
+  const auto* semi_static =
+      std::get_if<tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.precoding_and_beamforming.scheme);
+  ASSERT_NE(semi_static, nullptr);
+  ASSERT_EQ(1, semi_static->bfgs.size());
+  EXPECT_EQ(precoding_beam_list({beam_id}), semi_static->bfgs.front());
+  EXPECT_TRUE(semi_static->pmrgs.empty());
 }
 
 TEST(dl_ssb_pdu_builder_test, nr_power_parameters_select_the_nr_power_profile)

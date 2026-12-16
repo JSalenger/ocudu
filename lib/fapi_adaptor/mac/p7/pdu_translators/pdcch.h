@@ -19,12 +19,10 @@ class precoding_codebook_mapper;
 /// \param[in] context_information MACX DCI context information.
 /// \param[in] payload MACX DCI payload.
 /// \param[in] pm_mapper Precoding codebook mapper.
-/// \param[in] cell_nof_prbs Cell number of PRBs.
 void convert_pdcch_mac_to_fapi(fapi::dl_pdcch_pdu_builder&      builder,
                                const dci_context_information&   context_information,
                                const dci_payload&               payload,
-                               const precoding_codebook_mapper& pm_mapper,
-                               unsigned                         cell_nof_prbs);
+                               const precoding_codebook_mapper& pm_mapper);
 
 } // namespace fapi_adaptor
 } // namespace ocudu

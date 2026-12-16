@@ -21,14 +21,12 @@ enum class coreset_kind { coreset0, non_coreset0_interleaved, non_coreset0_non_i
 class mac_fapi_pdcch_pdu_conversor_test : public ::testing::Test
 {
 protected:
-  static constexpr unsigned nof_prbs = 51;
-
   /// Converts the DCI context and payload of the fixture into a FAPI PDCCH PDU.
   fapi::dl_pdcch_pdu convert() const
   {
     fapi::dl_pdcch_pdu         fapi_pdu;
     fapi::dl_pdcch_pdu_builder builder(fapi_pdu);
-    convert_pdcch_mac_to_fapi(builder, context, payload, *pm_mapper, nof_prbs);
+    convert_pdcch_mac_to_fapi(builder, context, payload, *pm_mapper);
     return fapi_pdu;
   }
 
@@ -156,7 +154,7 @@ TEST_F(mac_fapi_pdcch_pdu_conversor_test, beamformed_dci_carries_its_beam)
 
   fapi::dl_pdcch_pdu fapi_pdu = convert();
 
-  EXPECT_EQ(precoding_beam_list({beam_id}), fapi_pdu.dl_dci.precoding_and_beamforming.prg.beams);
+  EXPECT_EQ(precoding_beam_list({beam_id}), get_beams(fapi_pdu.dl_dci.precoding_and_beamforming));
 }
 
 TEST_F(mac_fapi_pdcch_pdu_conversor_test, dci_without_a_beam_selects_a_precoding_matrix)
@@ -165,9 +163,8 @@ TEST_F(mac_fapi_pdcch_pdu_conversor_test, dci_without_a_beam_selects_a_precoding
 
   fapi::dl_pdcch_pdu fapi_pdu = convert();
 
-  const auto& precoding = fapi_pdu.dl_dci.precoding_and_beamforming.prg;
-  EXPECT_TRUE(precoding.beams.empty());
-  const auto* pmi = std::get_if<fapi::precoding_matrix_index>(&precoding.precoding);
+  EXPECT_TRUE(get_beams(fapi_pdu.dl_dci.precoding_and_beamforming).empty());
+  const auto* pmi = get_pm_index(fapi_pdu.dl_dci.precoding_and_beamforming);
   ASSERT_NE(pmi, nullptr);
   EXPECT_EQ(pm_mapper->map(mac_pdcch_precoding_info{}), *pmi);
 }

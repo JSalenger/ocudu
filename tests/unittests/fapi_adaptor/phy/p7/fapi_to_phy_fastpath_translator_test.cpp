@@ -11,6 +11,7 @@
 #include "ocudu/adt/format.h"
 #include "ocudu/fapi/common/error_indication.h"
 #include "ocudu/fapi/p7/builders/slot_indication_builder.h"
+#include "ocudu/fapi/p7/builders/tx_precoding_and_beamforming_pdu_builder.h"
 #include "ocudu/fapi/p7/p7_slot_indication_notifier.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_generator.h"
 #include "ocudu/fapi_adaptor/uci_part2_correspondence_generator.h"
@@ -22,6 +23,8 @@
 #include "ocudu/phy/upper/uplink_request_processor.h"
 #include "ocudu/phy/upper/upper_phy_timing_context.h"
 #include "ocudu/ran/beamforming/beam_weights_codebook_generator.h"
+#include "ocudu/ran/csi_rs/csi_rs_config_helpers.h"
+#include "ocudu/ran/precoding/precoding_constants.h"
 #include "ocudu/support/executors/manual_task_worker.h"
 #include <gtest/gtest.h>
 
@@ -730,8 +733,9 @@ TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_precoding_matrix_index_out
   fapi::dl_tti_request msg;
   msg.slot = slot;
   {
-    auto& pdsch                                   = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
-    pdsch.precoding_and_beamforming.prg.precoding = fapi::precoding_matrix_index{std::numeric_limits<uint16_t>::max()};
+    auto& pdsch = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    std::get<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(pdsch.precoding_and_beamforming.scheme)
+        .pmrgs = {fapi::precoding_matrix_index{std::numeric_limits<uint16_t>::max()}};
   }
   translator.send_dl_tti_request(msg);
 
@@ -749,9 +753,252 @@ TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_beams_not_matching_precodi
   fapi::dl_tti_request msg;
   msg.slot = slot;
   {
-    auto& pdsch                                   = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
-    pdsch.precoding_and_beamforming.prg.precoding = fapi::precoding_matrix_index{0};
-    pdsch.precoding_and_beamforming.prg.beams     = precoding_beam_list({to_beam_id(0), to_beam_id(1)});
+    auto& pdsch                     = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    pdsch.precoding_and_beamforming = {};
+    fapi::tx_precoding_and_beamforming_pdu_builder(pdsch.precoding_and_beamforming)
+        .set_pmi(0)
+        .set_beams({to_beam_id(0), to_beam_id(1)});
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a PDSCH PDU carrying a semi-static precoding with neither PMRG nor BFG is rejected.
+TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_empty_semi_static_precoding_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& pdsch = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    pdsch.precoding_and_beamforming.scheme.emplace<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>();
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a CSI-RS PDU without precoding nor beamforming is rejected when it has more ports than layers the
+/// identity precoding supports.
+TEST_F(fapi_to_phy_translator_fixture, csi_rs_pdu_without_precoding_with_too_many_ports_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    // Row 11 of TS 38.211 Table 7.4.1.5.3-1 carries 16 ports.
+    auto& csi_rs        = msg.csi_rs_pdus.emplace_back(unittest::build_valid_dl_csi_pdu());
+    csi_rs.row          = 11;
+    csi_rs.freq_domain  = {1, 1, 1, 1, 0, 0};
+    csi_rs.cdm_type     = csi_rs_cdm_type::fd_CDM2;
+    csi_rs.freq_density = csi_rs_freq_density_type::one;
+    ASSERT_TRUE(std::holds_alternative<std::monostate>(csi_rs.precoding_and_beamforming.scheme));
+    ASSERT_GT(csi_rs::get_nof_csi_rs_ports(csi_rs.row), precoding_constants::MAX_NOF_LAYERS);
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a CSI-RS PDU carrying one beam per port is accepted.
+TEST_F(fapi_to_phy_translator_fixture, csi_rs_pdu_with_one_beam_per_port_is_accepted)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& csi_rs = msg.csi_rs_pdus.emplace_back(unittest::build_valid_dl_csi_pdu());
+    ASSERT_EQ(csi_rs::get_nof_csi_rs_ports(csi_rs.row), 1);
+    fapi::tx_precoding_and_beamforming_pdu_builder(csi_rs.precoding_and_beamforming).set_beams({to_beam_id(3)});
+  }
+  translator.send_dl_tti_request(msg);
+
+  ASSERT_FALSE(error_notifier_spy.has_on_error_indication_been_called());
+}
+
+/// Verify that a CSI-RS PDU carrying a number of beams different from its ports is rejected.
+TEST_F(fapi_to_phy_translator_fixture, csi_rs_pdu_with_beams_not_matching_ports_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& csi_rs = msg.csi_rs_pdus.emplace_back(unittest::build_valid_dl_csi_pdu());
+    ASSERT_EQ(csi_rs::get_nof_csi_rs_ports(csi_rs.row), 1);
+    fapi::tx_precoding_and_beamforming_pdu_builder(csi_rs.precoding_and_beamforming)
+        .set_beams({to_beam_id(0), to_beam_id(1)});
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a precoded CSI-RS PDU is rejected.
+TEST_F(fapi_to_phy_translator_fixture, csi_rs_pdu_with_precoding_matrix_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& csi_rs = msg.csi_rs_pdus.emplace_back(unittest::build_valid_dl_csi_pdu());
+    fapi::tx_precoding_and_beamforming_pdu_builder(csi_rs.precoding_and_beamforming).set_pmi(0);
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a PDSCH PDU without precoding nor beamforming is rejected when it has more layers than the identity
+/// precoding supports.
+TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_too_many_layers_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& pdsch                     = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    pdsch.precoding_and_beamforming = {};
+    pdsch.num_layers                = precoding_constants::MAX_NOF_LAYERS + 1;
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that an SSB PDU without beamforming is rejected.
+TEST_F(fapi_to_phy_translator_fixture, ssb_pdu_without_beam_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& ssb                     = msg.ssb_pdus.emplace_back(unittest::build_valid_dl_ssb_pdu());
+    ssb.precoding_and_beamforming = {};
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that an SSB PDU carrying more than one beam is rejected.
+TEST_F(fapi_to_phy_translator_fixture, ssb_pdu_with_several_beams_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& ssb                     = msg.ssb_pdus.emplace_back(unittest::build_valid_dl_ssb_pdu());
+    ssb.precoding_and_beamforming = {};
+    fapi::tx_precoding_and_beamforming_pdu_builder(ssb.precoding_and_beamforming)
+        .set_beams({to_beam_id(0), to_beam_id(1)});
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a precoded SSB PDU is rejected.
+TEST_F(fapi_to_phy_translator_fixture, ssb_pdu_with_precoding_matrix_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& ssb = msg.ssb_pdus.emplace_back(unittest::build_valid_dl_ssb_pdu());
+    fapi::tx_precoding_and_beamforming_pdu_builder(ssb.precoding_and_beamforming).set_pmi(0);
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a PDSCH PDU with a non-wideband PMRG is rejected.
+TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_subband_pmrg_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& pdsch = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    std::get<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(pdsch.precoding_and_beamforming.scheme)
+        .pmrg_size = 4;
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a PDSCH PDU with dynamic precoding on a non-wideband PRG is rejected.
+TEST_F(fapi_to_phy_translator_fixture, pdsch_pdu_with_subband_prg_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& pdsch = msg.pdsch_pdus.emplace_back(unittest::build_valid_dl_pdsch_pdu());
+    pdsch.precoding_and_beamforming.scheme =
+        fapi::tx_precoding_and_beamforming_pdu::dynamic_precoding{.prg_size = 4, .weights = {}};
+  }
+  translator.send_dl_tti_request(msg);
+
+  // The DL_TTI.request must be reported as invalid.
+  ASSERT_TRUE(error_notifier_spy.has_on_error_indication_been_called());
+  const fapi::error_indication& error_msg = error_notifier_spy.get_message();
+  ASSERT_EQ(error_msg.message_id, fapi::message_type_id::dl_tti_request);
+  ASSERT_EQ(error_msg.error_code, fapi::error_code_id::msg_slot_err);
+  ASSERT_EQ(error_msg.slot, slot);
+}
+
+/// Verify that a CSI-RS PDU with a non-wideband BFG is rejected.
+TEST_F(fapi_to_phy_translator_fixture, csi_rs_pdu_with_subband_bfg_is_rejected)
+{
+  fapi::dl_tti_request msg;
+  msg.slot = slot;
+  {
+    auto& csi_rs = msg.csi_rs_pdus.emplace_back(unittest::build_valid_dl_csi_pdu());
+    fapi::tx_precoding_and_beamforming_pdu_builder(csi_rs.precoding_and_beamforming).set_beams({to_beam_id(3)});
+    std::get<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(csi_rs.precoding_and_beamforming.scheme)
+        .bfg_size = 4;
   }
   translator.send_dl_tti_request(msg);
 

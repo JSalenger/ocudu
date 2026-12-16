@@ -5,6 +5,8 @@
 #pragma once
 
 #include "ocudu/fapi/p7/messages/power_control_offset_ss.h"
+#include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu.h"
+#include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu_formatters.h"
 #include "ocudu/ran/csi_rs/csi_rs_types.h"
 #include "ocudu/ran/csi_rs/frequency_allocation_type.h"
 #include "ocudu/ran/cyclic_prefix.h"
@@ -42,6 +44,7 @@ struct dl_csi_rs_pdu {
   uint16_t                                          scramb_id;
   std::variant<power_profile_nr, power_profile_sss> power_config;
   crb_interval                                      bwp;
+  tx_precoding_and_beamforming_pdu                  precoding_and_beamforming;
 };
 
 } // namespace fapi
@@ -61,7 +64,7 @@ struct formatter<ocudu::fapi::dl_csi_rs_pdu> {
   {
     format_to(ctx.out(),
               "\n\t- CSI-RS type={} scs={} cp={} crbs={} row={} freq_domain={} symbL0={} symbL1={} cdm_type={} "
-              "freq_density={} scramb_id={} bwp={}",
+              "freq_density={} scramb_id={} bwp={} {}",
               to_string(pdu.type),
               to_string(pdu.scs),
               pdu.cp.to_string(),
@@ -72,8 +75,9 @@ struct formatter<ocudu::fapi::dl_csi_rs_pdu> {
               pdu.symb_L1,
               to_string(pdu.cdm_type),
               to_string(pdu.freq_density),
+              pdu.scramb_id,
               pdu.bwp,
-              pdu.scramb_id);
+              pdu.precoding_and_beamforming);
 
     if (const auto* profile_nr = std::get_if<ocudu::fapi::dl_csi_rs_pdu::power_profile_nr>(&pdu.power_config)) {
       format_to(

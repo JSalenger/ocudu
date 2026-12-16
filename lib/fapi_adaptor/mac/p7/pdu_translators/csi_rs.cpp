@@ -9,6 +9,21 @@
 using namespace ocudu;
 using namespace fapi_adaptor;
 
+/// Fills the precoding and beamforming of the CSI-RS, which is either mapped onto a beam or neither precoded nor
+/// beamformed.
+static void fill_precoding_and_beamforming(fapi::dl_csi_rs_pdu_builder&          builder,
+                                           const precoding_and_beamforming_info& mac_info)
+{
+  if (const auto* beam_id = std::get_if<beam_identifier>(&mac_info)) {
+    builder.get_tx_precoding_and_beamforming_pdu_builder().set_beams({*beam_id});
+    return;
+  }
+
+  // The default precoding of the PDU maps each CSI-RS port onto the antenna port with the same index.
+  ocudu_assert(std::holds_alternative<std::monostate>(std::get<precoding_matrix_indicator>(mac_info)),
+               "A CSI-RS must not be precoded.");
+}
+
 void ocudu::fapi_adaptor::convert_csi_rs_mac_to_fapi(fapi::dl_tti_request_builder& builder,
                                                      const csi_rs_info&            csi_rs_pdu)
 {
@@ -23,4 +38,6 @@ void ocudu::fapi_adaptor::convert_csi_rs_mac_to_fapi(fapi::dl_tti_request_builde
       .set_bwp_parameters(csi_rs_pdu.bwp_cfg->scs, csi_rs_pdu.bwp_cfg->cp, csi_rs_pdu.bwp_cfg->crbs)
       .set_profile_nr_tx_power_info_parameters(csi_rs_pdu.power_ctrl_offset,
                                                fapi::to_power_control_offset_ss(csi_rs_pdu.power_ctrl_offset_ss));
+
+  fill_precoding_and_beamforming(csi_builder, csi_rs_pdu.precoding_and_beamforming);
 }

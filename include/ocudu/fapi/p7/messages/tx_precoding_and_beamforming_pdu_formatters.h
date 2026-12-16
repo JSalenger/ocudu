@@ -6,14 +6,13 @@
 
 #include "ocudu/adt/format.h"
 #include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu.h"
+#include "ocudu/ran/beamforming/beam_identifier_formatters.h"
 
 namespace fmt {
 
-/// \brief Custom formatter for \c ocudu::fapi::tx_precoding_and_beamforming_pdu::prg_precoding.
-///
-/// It formats the complete field name, as the name depends on the alternative that the PRG precoding holds.
+/// Custom formatter for \c ocudu::fapi::tx_precoding_and_beamforming_pdu.
 template <>
-struct formatter<ocudu::fapi::tx_precoding_and_beamforming_pdu::prg_precoding> {
+struct formatter<ocudu::fapi::tx_precoding_and_beamforming_pdu> {
   template <typename ParseContext>
   auto parse(ParseContext& ctx)
   {
@@ -21,19 +20,42 @@ struct formatter<ocudu::fapi::tx_precoding_and_beamforming_pdu::prg_precoding> {
   }
 
   template <typename FormatContext>
-  auto format(const ocudu::fapi::tx_precoding_and_beamforming_pdu::prg_precoding& prg, FormatContext& ctx) const
+  auto format(const ocudu::fapi::tx_precoding_and_beamforming_pdu& pdu, FormatContext& ctx) const
   {
-    if (std::holds_alternative<std::monostate>(prg)) {
-      return format_to(ctx.out(), "pm_index=na");
+    if (std::holds_alternative<std::monostate>(pdu.scheme)) {
+      return format_to(ctx.out(), "precoding_and_beamforming=none");
     }
 
-    if (const auto* index = std::get_if<ocudu::fapi::precoding_matrix_index>(&prg)) {
-      return format_to(ctx.out(), "pm_index={}", *index);
+    if (const auto* dynamic =
+            std::get_if<ocudu::fapi::tx_precoding_and_beamforming_pdu::dynamic_precoding>(&pdu.scheme)) {
+      return format_to(ctx.out(),
+                       "precoding_and_beamforming.prg_size={} precoding_and_beamforming.weights={}x{}",
+                       dynamic->prg_size,
+                       dynamic->weights.get_nof_layers(),
+                       dynamic->weights.get_nof_ports());
     }
 
-    const auto& weights = std::get<ocudu::fapi::prg_precoding_weights>(prg);
+    const auto& semi_static =
+        std::get<ocudu::fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(pdu.scheme);
+    format_to(
+        ctx.out(), "precoding_and_beamforming.pmrg_size={} precoding_and_beamforming.pm_index=", semi_static.pmrg_size);
+    if (semi_static.pmrgs.empty()) {
+      format_to(ctx.out(), "na");
+    } else {
+      format_to(ctx.out(), "{{{}}}", fmt::join(semi_static.pmrgs, ", "));
+    }
 
-    return format_to(ctx.out(), "pm_weights={}x{}", weights.get_nof_layers(), weights.get_nof_ports());
+    format_to(
+        ctx.out(), " precoding_and_beamforming.bfg_size={} precoding_and_beamforming.beams=", semi_static.bfg_size);
+    if (semi_static.bfgs.empty()) {
+      return format_to(ctx.out(), "na");
+    }
+
+    format_to(ctx.out(), "{{");
+    for (unsigned i_bfg = 0, nof_bfgs = semi_static.bfgs.size(); i_bfg != nof_bfgs; ++i_bfg) {
+      format_to(ctx.out(), "{}[{}]", (i_bfg == 0) ? "" : ", ", fmt::join(semi_static.bfgs[i_bfg], ", "));
+    }
+    return format_to(ctx.out(), "}}");
   }
 };
 

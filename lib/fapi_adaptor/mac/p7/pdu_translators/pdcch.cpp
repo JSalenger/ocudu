@@ -42,11 +42,9 @@ static void fill_coreset_parameters(fapi::dl_pdcch_pdu_builder&  builder,
 
 static void fill_precoding_and_beamforming(fapi::dl_dci_pdu_builder&             builder,
                                            const precoding_and_beamforming_info& mac_info,
-                                           const precoding_codebook_mapper&      pm_mapper,
-                                           unsigned                              cell_nof_prbs)
+                                           const precoding_codebook_mapper&      pm_mapper)
 {
   fapi::tx_precoding_and_beamforming_pdu_builder pm_bf_builder = builder.get_tx_precoding_and_beamforming_pdu_builder();
-  pm_bf_builder.set_prg_parameters(cell_nof_prbs);
 
   if (const auto* beam_id = std::get_if<beam_identifier>(&mac_info)) {
     pm_bf_builder.set_beams({*beam_id});
@@ -61,8 +59,7 @@ static void fill_precoding_and_beamforming(fapi::dl_dci_pdu_builder&            
 void ocudu::fapi_adaptor::convert_pdcch_mac_to_fapi(fapi::dl_pdcch_pdu_builder&      builder,
                                                     const dci_context_information&   context_information,
                                                     const dci_payload&               payload,
-                                                    const precoding_codebook_mapper& pm_mapper,
-                                                    unsigned                         cell_nof_prbs)
+                                                    const precoding_codebook_mapper& pm_mapper)
 {
   const coreset_configuration& coreset_cfg = *context_information.coreset_cfg;
 
@@ -84,7 +81,7 @@ void ocudu::fapi_adaptor::convert_pdcch_mac_to_fapi(fapi::dl_pdcch_pdu_builder& 
   // Fill the DCI.
   fapi::dl_dci_pdu_builder dci_builder = builder.get_dl_dci_pdu_builder();
 
-  fill_precoding_and_beamforming(dci_builder, context_information.precoding_and_beamforming, pm_mapper, cell_nof_prbs);
+  fill_precoding_and_beamforming(dci_builder, context_information.precoding_and_beamforming, pm_mapper);
 
   dci_builder.set_ue_specific_parameters(context_information.rnti)
       .set_control_channel_parameters(context_information.cces.ncce, context_information.cces.aggr_lvl)

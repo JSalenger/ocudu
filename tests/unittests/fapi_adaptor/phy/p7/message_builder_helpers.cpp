@@ -5,6 +5,7 @@
 
 #include "message_builder_helpers.h"
 #include "ocudu/adt/format.h"
+#include "ocudu/fapi/p7/builders/tx_precoding_and_beamforming_pdu_builder.h"
 #include <random>
 
 static std::mt19937 gen(0);
@@ -164,8 +165,7 @@ dl_ssb_pdu unittest::build_valid_dl_ssb_pdu()
   pdu.L_max             = 4;
 
   // One beam carries the complete SS/PBCH block.
-  pdu.precoding_and_beamforming           = build_valid_tx_precoding_and_beamforming_pdu();
-  pdu.precoding_and_beamforming.prg.beams = ocudu::precoding_beam_list({ocudu::to_beam_id(0)});
+  tx_precoding_and_beamforming_pdu_builder(pdu.precoding_and_beamforming).set_beams({ocudu::to_beam_id(0)});
 
   return pdu;
 }
@@ -260,9 +260,7 @@ ocudu::fapi::dl_prs_pdu unittest::build_valid_dl_prs_pdu()
   pdu.prs_power_offset_db = -13.3;
 
   // Precoding.
-  pdu.precoding_and_beamforming.prg_size = 276;
-  // Use identity matrix
-  pdu.precoding_and_beamforming.prg.precoding = fapi::precoding_matrix_index{0};
+  tx_precoding_and_beamforming_pdu_builder(pdu.precoding_and_beamforming).set_pmi(0);
 
   return pdu;
 }
@@ -622,9 +620,7 @@ ul_pusch_pdu unittest::build_valid_ul_pusch_pdu()
 ocudu::fapi::tx_precoding_and_beamforming_pdu unittest::build_valid_tx_precoding_and_beamforming_pdu()
 {
   ocudu::fapi::tx_precoding_and_beamforming_pdu pdu;
-
-  pdu.prg_size      = 1U;
-  pdu.prg.precoding = ocudu::fapi::precoding_matrix_index{3U};
+  ocudu::fapi::tx_precoding_and_beamforming_pdu_builder(pdu).set_pmi(3U);
 
   return pdu;
 }

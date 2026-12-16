@@ -304,16 +304,16 @@ TEST(dl_pdsch_pdu_builder_test, vendor_specific_context_is_stored)
 
 TEST(dl_pdsch_pdu_builder_test, precoding_builder_writes_the_pdu_precoding)
 {
-  static constexpr unsigned prg_size = 273;
   static constexpr unsigned pm_index = 3;
 
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.get_tx_precoding_and_beamforming_pdu_builder().set_prg_parameters(prg_size).set_pmi(pm_index);
+  builder.get_tx_precoding_and_beamforming_pdu_builder().set_pmi(pm_index);
 
-  EXPECT_EQ(prg_size, pdu.precoding_and_beamforming.prg_size);
-  const auto* index = std::get_if<precoding_matrix_index>(&pdu.precoding_and_beamforming.prg.precoding);
-  ASSERT_NE(index, nullptr);
-  EXPECT_EQ(pm_index, *index);
+  const auto* semi_static =
+      std::get_if<tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.precoding_and_beamforming.scheme);
+  ASSERT_NE(semi_static, nullptr);
+  ASSERT_EQ(1, semi_static->pmrgs.size());
+  EXPECT_EQ(pm_index, semi_static->pmrgs.front());
 }

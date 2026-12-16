@@ -25,8 +25,6 @@ namespace fapi_adaptor {
 struct mac_fapi_p7_sector_fastpath_adaptor_config {
   /// Base station sector identifier.
   unsigned sector_id;
-  /// Cell number of resource blocks.
-  unsigned cell_nof_prbs;
   /// Subcarrier spacing as per TS38.331 Section 6.2.2.
   subcarrier_spacing scs;
 };

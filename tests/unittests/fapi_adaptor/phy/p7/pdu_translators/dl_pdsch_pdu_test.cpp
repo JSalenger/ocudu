@@ -9,6 +9,7 @@
 #include "ocudu/fapi/p7/builders/dl_pdsch_pdu_builder.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_generator.h"
 #include "ocudu/ran/pdcch/dci_format.h"
+#include "ocudu/ran/precoding/precoding_codebooks.h"
 #include <gtest/gtest.h>
 #include <random>
 
@@ -201,7 +202,7 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
                     builder.set_profile_nr_tx_power_info_parameters(power_profile_nr, power_ss_profile_nr);
 
                     builder.set_ldpc_base_graph(ldpc_graph);
-                    builder.get_tx_precoding_and_beamforming_pdu_builder().set_pmi(0).set_prg_parameters(51);
+                    builder.get_tx_precoding_and_beamforming_pdu_builder().set_pmi(0);
 
                     set_vrb_to_prb_mapping_into_fapi_pdu(
                         builder, vrb_prb_mapping, dci_format, ss, coreset_start, ref_point, initial_bwp_size);
@@ -295,13 +296,32 @@ TEST(fapi_to_phy_pdsch_conversion_test, beamformed_pdsch_is_mapped_onto_its_beam
 
   const beam_identifier beam_id = to_beam_id(3);
 
-  fapi::dl_pdsch_pdu fapi_pdu                      = unittest::build_valid_dl_pdsch_pdu();
-  fapi_pdu.precoding_and_beamforming.prg.precoding = std::monostate{};
-  fapi_pdu.precoding_and_beamforming.prg.beams     = precoding_beam_list({beam_id});
+  fapi::dl_pdsch_pdu fapi_pdu        = unittest::build_valid_dl_pdsch_pdu();
+  fapi_pdu.precoding_and_beamforming = {};
+  fapi::tx_precoding_and_beamforming_pdu_builder(fapi_pdu.precoding_and_beamforming).set_beams({beam_id});
 
   pdsch_processor::pdu_t proc_pdu;
   convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_table);
 
   ASSERT_EQ(proc_pdu.precoding_and_beamforming,
             precoding_beamforming_configuration::make_wideband(precoding_beam_list({beam_id})));
+}
+
+TEST(fapi_to_phy_pdsch_conversion_test, pdsch_without_precoding_maps_each_layer_onto_its_antenna_port)
+{
+  static constexpr unsigned nof_layers = 2;
+
+  std::unique_ptr<const precoding_matrix_table> pm_table_ptr =
+      generate_pm_table(pmi_codebook_one_port{}, antenna_topology::one_port);
+  const precoding_matrix_table& pm_table = *pm_table_ptr;
+
+  fapi::dl_pdsch_pdu fapi_pdu        = unittest::build_valid_dl_pdsch_pdu();
+  fapi_pdu.precoding_and_beamforming = {};
+  fapi_pdu.num_layers                = nof_layers;
+
+  pdsch_processor::pdu_t proc_pdu;
+  convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_table);
+
+  ASSERT_EQ(proc_pdu.precoding_and_beamforming,
+            precoding_beamforming_configuration::make_wideband(make_identity(nof_layers)));
 }

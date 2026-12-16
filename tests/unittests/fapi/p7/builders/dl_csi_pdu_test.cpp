@@ -153,3 +153,18 @@ INSTANTIATE_TEST_SUITE_P(
     [](const ::testing::TestParamInfo<power_control_offset_ss_param>& param_info) {
       return fmt::format("{}{}dB", param_info.param.value_dB < 0 ? "minus_" : "", std::abs(param_info.param.value_dB));
     });
+
+TEST(dl_csi_rs_pdu_builder_test, precoding_builder_writes_the_pdu_precoding)
+{
+  beam_identifier       beam_id = to_beam_id(5);
+  dl_csi_rs_pdu         pdu;
+  dl_csi_rs_pdu_builder builder(pdu);
+
+  builder.get_tx_precoding_and_beamforming_pdu_builder().set_beams({beam_id});
+
+  const auto* semi_static =
+      std::get_if<tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.precoding_and_beamforming.scheme);
+  ASSERT_NE(semi_static, nullptr);
+  ASSERT_EQ(1, semi_static->bfgs.size());
+  EXPECT_EQ(precoding_beam_list({beam_id}), semi_static->bfgs.front());
+}

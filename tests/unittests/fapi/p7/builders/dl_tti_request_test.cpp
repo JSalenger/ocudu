@@ -68,7 +68,11 @@ TEST(dl_tti_request_builder_test, pdu_builders_write_into_the_message_pdus)
   EXPECT_EQ(pci, msg.ssb_pdus.front().phys_cell_id);
   EXPECT_EQ(crbs, msg.csi_rs_pdus.front().crbs);
   EXPECT_EQ(n_id, msg.prs_pdus.front().nid_prs);
-  EXPECT_EQ(precoding_beam_list({beam_id}), msg.prs_pdus.front().precoding_and_beamforming.prg.beams);
+  const auto* semi_static = std::get_if<tx_precoding_and_beamforming_pdu::semi_static_precoding>(
+      &msg.prs_pdus.front().precoding_and_beamforming.scheme);
+  ASSERT_NE(semi_static, nullptr);
+  ASSERT_EQ(1, semi_static->bfgs.size());
+  EXPECT_EQ(precoding_beam_list({beam_id}), semi_static->bfgs.front());
 }
 
 namespace {

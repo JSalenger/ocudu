@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "ocudu/fapi/p7/builders/tx_precoding_and_beamforming_pdu_builder.h"
 #include "ocudu/fapi/p7/messages/dl_csi_rs_pdu.h"
 
 namespace ocudu {
@@ -99,6 +100,14 @@ public:
     power.pwr_offset_db = pwr_offset_db;
 
     return *this;
+  }
+
+  /// \brief Returns a Tx precoding and beamforming PDU builder of this CSI-RS PDU.
+  ///
+  /// These parameters are specified in SCF-222 v10.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
+  tx_precoding_and_beamforming_pdu_builder get_tx_precoding_and_beamforming_pdu_builder()
+  {
+    return tx_precoding_and_beamforming_pdu_builder(pdu.precoding_and_beamforming);
   }
 };
 

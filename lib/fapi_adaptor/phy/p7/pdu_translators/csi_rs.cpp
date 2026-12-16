@@ -4,11 +4,13 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "csi_rs.h"
+#include "precoding.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/ocuduvec/bit.h"
 #include "ocudu/ran/csi_rs/csi_rs_config_helpers.h"
 #include "ocudu/ran/csi_rs/frequency_allocation_type.h"
-#include "ocudu/ran/precoding/precoding_codebooks.h"
+#include "ocudu/ran/precoding/precoding_constants.h"
+#include <fmt/format.h>
 
 using namespace ocudu;
 using namespace fapi_adaptor;
@@ -20,10 +22,44 @@ static float translate_amplitude(fapi::power_control_offset_ss power)
   return convert_dB_to_amplitude(power_dB);
 }
 
+error_type<std::string> ocudu::fapi_adaptor::validate_csi_rs_precoding(const fapi::dl_csi_rs_pdu& fapi_pdu)
+{
+  unsigned                                      nof_ports = csi_rs::get_nof_csi_rs_ports(fapi_pdu.row);
+  const fapi::tx_precoding_and_beamforming_pdu& pdu       = fapi_pdu.precoding_and_beamforming;
+
+  // The identity precoding holds up to MAX_NOF_LAYERS ports.
+  if (std::holds_alternative<std::monostate>(pdu.scheme)) {
+    if (nof_ports > precoding_constants::MAX_NOF_LAYERS) {
+      return make_unexpected(fmt::format("Identity precoding supports up to {} ports, but the CSI-RS has {}.",
+                                         precoding_constants::MAX_NOF_LAYERS,
+                                         nof_ports));
+    }
+    return {};
+  }
+
+  if (error_type<std::string> groups = validate_wideband_groups(pdu); !groups.has_value()) {
+    return groups;
+  }
+
+  const auto* semi_static = std::get_if<fapi::tx_precoding_and_beamforming_pdu::semi_static_precoding>(&pdu.scheme);
+  if ((semi_static == nullptr) || !semi_static->pmrgs.empty() || semi_static->bfgs.empty()) {
+    return make_unexpected(std::string("The CSI-RS must carry beams and no precoding."));
+  }
+
+  // The NZP-CSI-RS generator maps each port onto its own beam.
+  if (semi_static->bfgs.front().size() != nof_ports) {
+    return make_unexpected(fmt::format(
+        "The BFG carries {} beams, but the CSI-RS has {} ports.", semi_static->bfgs.front().size(), nof_ports));
+  }
+
+  return {};
+}
+
 void ocudu::fapi_adaptor::convert_csi_rs_fapi_to_phy(nzp_csi_rs_generator::config_t& proc_pdu,
                                                      const fapi::dl_csi_rs_pdu&      fapi_pdu,
                                                      slot_point                      slot,
-                                                     uint16_t                        cell_bandwidth_prb)
+                                                     uint16_t                        cell_bandwidth_prb,
+                                                     const precoding_matrix_table&   pm_table)
 {
   proc_pdu.slot = slot;
   proc_pdu.cp   = fapi_pdu.cp;
@@ -46,8 +82,8 @@ void ocudu::fapi_adaptor::convert_csi_rs_fapi_to_phy(nzp_csi_rs_generator::confi
     proc_pdu.amplitude = convert_dB_to_amplitude(profile_sss->pwr_offset_db);
   }
 
-  unsigned nof_ports                 = csi_rs::get_nof_csi_rs_ports(fapi_pdu.row);
-  proc_pdu.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(make_identity(nof_ports));
+  proc_pdu.precoding_and_beamforming =
+      get_precoding_config(fapi_pdu.precoding_and_beamforming, pm_table, csi_rs::get_nof_csi_rs_ports(fapi_pdu.row));
 }
 
 void ocudu::fapi_adaptor::get_csi_rs_pattern_from_fapi_pdu(csi_rs_pattern&            pattern,

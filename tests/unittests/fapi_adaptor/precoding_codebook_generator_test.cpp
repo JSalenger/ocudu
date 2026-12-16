@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "precoding.h"
+#include "ocudu/fapi/p7/builders/tx_precoding_and_beamforming_pdu_builder.h"
 #include "ocudu/fapi_adaptor/digital_beam_table.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_generator.h"
 #include "ocudu/ran/beamforming/beam_identifier_helpers.h"
@@ -78,10 +79,13 @@ static std::vector<pmi_typeI_single_panel> get_all_pmis(const pmi_codebook_typeI
 static precoding_beamforming_configuration resolve(const precoding_matrix_mapping& mapping,
                                                    const precoding_matrix_table&   pm_table)
 {
-  fapi::tx_precoding_and_beamforming_pdu pdu;
-  pdu.prg.precoding = static_cast<fapi::precoding_matrix_index>(mapping.pm_index);
-  pdu.prg.beams     = mapping.beams;
-  return get_precoding_config(pdu, pm_table);
+  fapi::tx_precoding_and_beamforming_pdu         pdu;
+  fapi::tx_precoding_and_beamforming_pdu_builder builder(pdu);
+  builder.set_pmi(mapping.pm_index);
+  if (!mapping.beams.empty()) {
+    builder.set_beams(mapping.beams);
+  }
+  return get_precoding_config(pdu, pm_table, pm_table.get_entry(mapping.pm_index).get_nof_layers());
 }
 
 /// Returns the precoding configuration built from the given precoding matrix over the antenna ports.

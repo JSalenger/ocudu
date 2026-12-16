@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu.h"
+#include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu_formatters.h"
 #include "ocudu/ran/cyclic_prefix.h"
 #include "ocudu/ran/prs/prs.h"
 #include "ocudu/ran/resource_allocation/rb_interval.h"
@@ -45,8 +46,7 @@ struct formatter<ocudu::fapi::dl_prs_pdu> {
   auto format(const ocudu::fapi::dl_prs_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PRS scs={} cp={} nid_prs={} comb_size={} comb_offset={} symb={}:{} CRBs={} Precoding and "
-              "Beamforming prg_size={}",
+              "\n\t- PRS scs={} cp={} nid_prs={} comb_size={} comb_offset={} symb={}:{} CRBs={} {}",
               to_string(pdu.scs),
               pdu.cp.to_string(),
               pdu.nid_prs,
@@ -55,7 +55,7 @@ struct formatter<ocudu::fapi::dl_prs_pdu> {
               pdu.first_symbol,
               static_cast<std::underlying_type_t<ocudu::prs_num_symbols>>(pdu.num_symbols),
               pdu.crbs,
-              pdu.precoding_and_beamforming.prg_size);
+              pdu.precoding_and_beamforming);
 
     if (pdu.prs_power_offset_db.has_value()) {
       format_to(ctx.out(), " prs_power_offset_db={}", *pdu.prs_power_offset_db);

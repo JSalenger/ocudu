@@ -13,7 +13,7 @@ using namespace fapi_adaptor;
 static mac_to_fapi_fastpath_translator_config
 generate_translator_config(const mac_fapi_p7_sector_fastpath_adaptor_config& config)
 {
-  return {.cell_nof_prbs = config.cell_nof_prbs, .sector_id = config.sector_id};
+  return {.sector_id = config.sector_id};
 }
 
 static mac_to_fapi_fastpath_translator_dependencies
