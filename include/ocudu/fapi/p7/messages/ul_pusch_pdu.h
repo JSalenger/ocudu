@@ -108,14 +108,14 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
   auto format(const ocudu::fapi::ul_pusch_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PUSCH rnti={} bwp={} scs={} cp={} target_code_rate={} modulation={} mcs_index={} "
+              "\n\t- PUSCH rnti={} bwp={} scs_khz={} cp={} target_code_rate={} modulation={} mcs_index={} "
               "mcs_table={} nid_pusch={} num_layers={} ul_dmrs_symb_pos={} dmrs_type={} pusch_dmrs_scrambling_id={} "
               "nscid={} dmrs_ports={} tx_direct_current_location={} symb={} ldpc_base_graph={} tb_size_lbrm_bytes={} "
-              "Resource Allocation Type 1 vrbs={}",
+              "Resource allocation type 1: vrbs={}",
               pdu.rnti,
               pdu.bwp,
-              to_string(pdu.scs),
-              pdu.cp,
+              scs_to_khz(pdu.scs),
+              pdu.cp.to_string(),
               pdu.target_code_rate,
               to_string(pdu.qam_mod_order),
               pdu.mcs_index,
@@ -130,7 +130,7 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
               pdu.tx_direct_current_location,
               pdu.symbols,
               underlying(pdu.ldpc_base_graph),
-              pdu.tb_size_lbrm_bytes.value(),
+              pdu.tb_size_lbrm_bytes,
               pdu.resource_allocation_1.vrbs);
 
     if (const auto* tp_enabled =
@@ -145,7 +145,7 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
 
     if (pdu.pusch_data.has_value()) {
       format_to(ctx.out(),
-                " CW: rv_idx={} harq_id={} new_data={} tbs={}",
+                " CW: rv_idx={} harq_id={} new_data={} tbs_bytes={}",
                 pdu.pusch_data->rv_index,
                 underlying(pdu.pusch_data->harq_process_id),
                 pdu.pusch_data->new_data,

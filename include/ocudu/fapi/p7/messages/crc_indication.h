@@ -58,13 +58,13 @@ struct formatter<ocudu::fapi::crc_indication> {
     ocudu::fapi::append_time_advance(ctx, msg.pdu.timing_advance_offset, msg.slot.scs());
 
     if (msg.pdu.ul_sinr_metric_dB.has_value()) {
-      format_to(ctx.out(), " sinr={:.1f}dB", *msg.pdu.ul_sinr_metric_dB);
+      format_to(ctx.out(), " sinr_db={:.1f}", *msg.pdu.ul_sinr_metric_dB);
     }
     if (msg.pdu.rssi.has_value()) {
-      format_to(ctx.out(), " rssi={}", *msg.pdu.rssi);
+      format_to(ctx.out(), " rssi_db={}", *msg.pdu.rssi);
     }
     if (msg.pdu.rsrp.has_value()) {
-      format_to(ctx.out(), " rsrp={}", *msg.pdu.rsrp);
+      format_to(ctx.out(), " rsrp_db={}", *msg.pdu.rsrp);
     }
 
     return ctx.out();

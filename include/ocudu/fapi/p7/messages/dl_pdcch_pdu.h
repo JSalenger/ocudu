@@ -128,9 +128,9 @@ struct formatter<ocudu::fapi::dl_pdcch_pdu> {
   auto format(const ocudu::fapi::dl_pdcch_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PDCCH bwp={} scs={} cp={} symb={} freq_domain_resource={} precoder_granularity={} {}",
+              "\n\t- PDCCH bwp={} scs_khz={} cp={} symb={} freq_domain_resource={} precoder_granularity={} {}",
               pdu.coreset_bwp,
-              to_string(pdu.scs),
+              scs_to_khz(pdu.scs),
               pdu.cp.to_string(),
               pdu.symbols,
               pdu.freq_domain_resource,
@@ -139,7 +139,7 @@ struct formatter<ocudu::fapi::dl_pdcch_pdu> {
 
     if (const auto* dci_coreset_0 = std::get_if<ocudu::fapi::dl_pdcch_pdu::mapping_coreset_0>(&pdu.mapping)) {
       format_to(ctx.out(),
-                " CORESET0 reg_bundle_sz={} interleaver_sz={} shift_index={}",
+                " mapping=coreset0 reg_bundle_sz={} interleaver_sz={} shift_index={}",
                 dci_coreset_0->interleaved.reg_bundle_sz,
                 dci_coreset_0->interleaved.interleaver_sz,
                 dci_coreset_0->interleaved.shift_index);
@@ -147,14 +147,14 @@ struct formatter<ocudu::fapi::dl_pdcch_pdu> {
     } else if (const auto* dci_interleaved =
                    std::get_if<ocudu::fapi::dl_pdcch_pdu::mapping_interleaved>(&pdu.mapping)) {
       format_to(ctx.out(),
-                " INTERLEAVED reg_bundle_sz={} interleaver_sz={} shift_index={}",
+                " mapping=interleaved reg_bundle_sz={} interleaver_sz={} shift_index={}",
                 dci_interleaved->interleaved.reg_bundle_sz,
                 dci_interleaved->interleaved.interleaver_sz,
                 dci_interleaved->interleaved.shift_index);
 
     } else if (const auto* dci_non_interleaved =
                    std::get_if<ocudu::fapi::dl_pdcch_pdu::mapping_non_interleaved>(&pdu.mapping)) {
-      format_to(ctx.out(), " NON INTERLEAVED reg_bundle_sz={}", dci_non_interleaved->reg_bundle_sz);
+      format_to(ctx.out(), " mapping=non-interleaved reg_bundle_sz={}", dci_non_interleaved->reg_bundle_sz);
     }
 
     return ctx.out();

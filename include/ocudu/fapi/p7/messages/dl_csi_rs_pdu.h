@@ -60,10 +60,10 @@ struct formatter<ocudu::fapi::dl_csi_rs_pdu> {
   auto format(const ocudu::fapi::dl_csi_rs_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- CSI-RS type={} scs={} cp={} crbs={} row={} freq_domain={} symbL0={} symbL1={} cdm_type={} "
+              "\n\t- CSI-RS type={} scs_khz={} cp={} crbs={} row={} freq_domain={} symbL0={} symbL1={} cdm_type={} "
               "freq_density={} scramb_id={} bwp={}",
               to_string(pdu.type),
-              to_string(pdu.scs),
+              scs_to_khz(pdu.scs),
               pdu.cp.to_string(),
               pdu.crbs,
               pdu.row,

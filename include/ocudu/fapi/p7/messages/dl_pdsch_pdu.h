@@ -126,13 +126,13 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
   auto format(const ocudu::fapi::dl_pdsch_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PDSCH rnti={} bwp={} scs={} cp={} nid_pdsch={} num_layers={} ref_point={} dl_dmrs_symb_pos={} "
+              "\n\t- PDSCH rnti={} bwp={} scs_khz={} cp={} nid_pdsch={} num_layers={} ref_point={} dl_dmrs_symb_pos={} "
               "pdsch_dmrs_scrambling_id={} dmrs_type={} nscid={} num_dmrs_cdm_grps_no_data={} dmrs_ports={} "
               "vrb_to_prb_mapping={} symb={} precoding_and_beamforming.{} precoding_and_beamforming.prg_size={} "
-              "tb_size_lbrm={} ldpc_base_graph={} nof_csi_pdus_for_rm={}",
+              "tb_size_lbrm_bytes={} ldpc_base_graph={} nof_csi_pdus_for_rm={}",
               pdu.rnti,
               pdu.bwp,
-              to_string(pdu.scs),
+              scs_to_khz(pdu.scs),
               pdu.cp.to_string(),
               pdu.nid_pdsch,
               pdu.num_layers,
@@ -153,7 +153,7 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
 
     for (const auto& cw : pdu.cws) {
       format_to(ctx.out(),
-                " CW: mod={} mcs_index={} mcs_table={} rv_idx={} tbs={}",
+                " CW: mod={} mcs_index={} mcs_table={} rv_idx={} tbs_bytes={}",
                 to_string(cw.qam_mod_order),
                 cw.mcs_index,
                 to_string(cw.mcs_table),
@@ -183,24 +183,24 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
     if (const auto* non_interleaved_common_ss_mapping =
             std::get_if<ocudu::fapi::dl_pdsch_pdu::non_interleaved_common_ss>(&pdu.mapping)) {
       format_to(ctx.out(),
-                " VRB to PRB mapping non-interleaved common: coreset_start={}",
+                " vrb_to_prb=non-interleaved-common coreset_start={}",
                 non_interleaved_common_ss_mapping->N_start_coreset);
     } else if (std::get_if<ocudu::fapi::dl_pdsch_pdu::non_interleaved_other>(&pdu.mapping)) {
-      format_to(ctx.out(), " VRB to PRB mapping non-interleaved other");
+      format_to(ctx.out(), " vrb_to_prb=non-interleaved-other");
     } else if (const auto* interleaved_common_type0_coreset0_mapping =
                    std::get_if<ocudu::fapi::dl_pdsch_pdu::interleaved_common_type0_coreset0>(&pdu.mapping)) {
       format_to(ctx.out(),
-                " VRB to PRB mapping interleaved common type0 coreset0: coreset_start={} bwp_init_size={}",
+                " vrb_to_prb=interleaved-common-type0-coreset0 coreset_start={} bwp_init_size={}",
                 interleaved_common_type0_coreset0_mapping->N_start_coreset,
                 interleaved_common_type0_coreset0_mapping->N_bwp_init_size);
     } else if (const auto* interleaved_common_any_coreset0_present_mapping =
                    std::get_if<ocudu::fapi::dl_pdsch_pdu::interleaved_common_any_coreset0_present>(&pdu.mapping)) {
       format_to(ctx.out(),
-                " VRB to PRB mapping interleaved common any coreset0: coreset_start={} bwp_init_size={}",
+                " vrb_to_prb=interleaved-common-any-coreset0-present coreset_start={} bwp_init_size={}",
                 interleaved_common_any_coreset0_present_mapping->N_start_coreset,
                 interleaved_common_any_coreset0_present_mapping->N_bwp_init_size);
     } else if (std::get_if<ocudu::fapi::dl_pdsch_pdu::interleaved_other>(&pdu.mapping)) {
-      format_to(ctx.out(), " VRB to PRB mapping interleaved other");
+      format_to(ctx.out(), " vrb_to_prb=interleaved-other");
     }
 
     return ctx.out();

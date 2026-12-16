@@ -62,21 +62,21 @@ struct formatter<ocudu::fapi::srs_indication> {
 
     if (msg.pdu.positioning.has_value()) {
       if (msg.pdu.positioning->ul_relative_toa.has_value()) {
-        format_to(ctx.out(), " RTOA_s={}", msg.pdu.positioning->ul_relative_toa->to_seconds<>());
+        format_to(ctx.out(), " rtoa_s={}", msg.pdu.positioning->ul_relative_toa->to_seconds<>());
       }
       if (msg.pdu.positioning->rsrp.has_value()) {
-        format_to(ctx.out(), " RSRP={}", *msg.pdu.positioning->rsrp);
+        format_to(ctx.out(), " rsrp_db={}", *msg.pdu.positioning->rsrp);
       }
       if (msg.pdu.positioning->azimuth_aoa_deg.has_value()) {
-        format_to(ctx.out(), " azimuth_AoA={:.1f}", *msg.pdu.positioning->azimuth_aoa_deg);
+        format_to(ctx.out(), " azimuth_aoa_deg={:.1f}", *msg.pdu.positioning->azimuth_aoa_deg);
       }
       if (msg.pdu.positioning->zenith_aoa_deg.has_value()) {
-        format_to(ctx.out(), " zenith_AoA={:.1f}", *msg.pdu.positioning->zenith_aoa_deg);
+        format_to(ctx.out(), " zenith_aoa_deg={:.1f}", *msg.pdu.positioning->zenith_aoa_deg);
       }
     }
 
     if (msg.pdu.matrix.has_value()) {
-      format_to(ctx.out(), " With channel matrix");
+      format_to(ctx.out(), " with channel matrix");
     }
 
     return ctx.out();

@@ -59,17 +59,16 @@ struct formatter<ocudu::fapi::ul_srs_pdu> {
   auto format(const ocudu::fapi::ul_srs_pdu& pdu, FormatContext& ctx) const
   {
     return format_to(ctx.out(),
-                     "\n\t- SRS rnti={} bwp={} scs={} cp={} nof_ports={} symb={}:{} config_idx={} sequence_id={} "
+                     "\n\t- SRS rnti={} bwp={} scs_khz={} cp={} nof_ports={} symb={} config_idx={} sequence_id={} "
                      "bandwidth_index={} comb=(size={} offset={} cyclic_shift={}) freq_position={} freq_shift={} "
                      "freq_hopping={} group_or_sequence_hopping={} type={} srs_periodicity={} slot_offset={} "
                      "normalized_channel_iq_matrix_req={} positioning_report_req={}",
                      pdu.rnti,
                      pdu.bwp,
-                     to_string(pdu.scs),
+                     scs_to_khz(pdu.scs),
                      pdu.cp.to_string(),
                      underlying(pdu.num_ant_ports),
-                     pdu.ofdm_symbols.start(),
-                     pdu.ofdm_symbols.length(),
+                     pdu.ofdm_symbols,
                      pdu.config_index,
                      pdu.sequence_id,
                      pdu.bandwidth_index,

@@ -232,10 +232,10 @@ struct formatter<ocudu::fapi::ul_pucch_pdu> {
   auto format(const ocudu::fapi::ul_pucch_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PUCCH rnti={} bwp={} scs={} cp={} prb={} symb={} multi_slot={}",
+              "\n\t- PUCCH rnti={} bwp={} scs_khz={} cp={} prb={} symb={} multi_slot={}",
               pdu.rnti,
               pdu.bwp,
-              to_string(pdu.scs),
+              scs_to_khz(pdu.scs),
               pdu.cp.to_string(),
               pdu.prbs,
               pdu.symbols,

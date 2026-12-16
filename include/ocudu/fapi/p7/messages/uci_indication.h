@@ -9,6 +9,7 @@
 #include "ocudu/fapi/p7/messages/uci_pucch_pdu_format_2_3_4.h"
 #include "ocudu/fapi/p7/messages/uci_pusch_pdu.h"
 #include "ocudu/ran/slot_point.h"
+#include "ocudu/ran/uci/uci_mapping.h"
 #include <variant>
 
 namespace ocudu {
@@ -31,6 +32,24 @@ namespace fmt {
 template <>
 struct formatter<ocudu::fapi::uci_indication> {
 private:
+  /// Returns the text of the given UCI detection status.
+  static const char* detection_status_to_string(ocudu::uci_pusch_or_pucch_f2_3_4_detection_status status)
+  {
+    switch (status) {
+      case ocudu::uci_pusch_or_pucch_f2_3_4_detection_status::crc_pass:
+        return "crc_pass";
+      case ocudu::uci_pusch_or_pucch_f2_3_4_detection_status::crc_failure:
+        return "crc_failure";
+      case ocudu::uci_pusch_or_pucch_f2_3_4_detection_status::dtx:
+        return "dtx";
+      case ocudu::uci_pusch_or_pucch_f2_3_4_detection_status::no_dtx:
+        return "no_dtx";
+      case ocudu::uci_pusch_or_pucch_f2_3_4_detection_status::dtx_not_checked:
+        return "dtx_not_checked";
+    }
+    return "invalid";
+  }
+
   /// Logs the UCI PUSCH PDU.
   template <typename FormatContext>
   static auto
@@ -39,38 +58,38 @@ private:
     format_to(ctx.out(), " PUSCH rnti={}", pdu.rnti);
 
     if (pdu.ul_sinr_metric_dB.has_value()) {
-      format_to(ctx.out(), " sinr={:.1f}dB", *pdu.ul_sinr_metric_dB);
+      format_to(ctx.out(), " sinr_db={:.1f}", *pdu.ul_sinr_metric_dB);
     }
 
     ocudu::fapi::append_time_advance(ctx, pdu.timing_advance_offset, scs);
 
     if (pdu.rssi.has_value()) {
-      format_to(ctx.out(), " rssi={}", *pdu.rssi);
+      format_to(ctx.out(), " rssi_db={}", *pdu.rssi);
     }
 
     if (pdu.rsrp.has_value()) {
-      format_to(ctx.out(), " rsrp={}", *pdu.rsrp);
+      format_to(ctx.out(), " rsrp_db={}", *pdu.rsrp);
     }
 
     if (pdu.harq.has_value()) {
       format_to(ctx.out(),
                 " HARQ: detection={} bit_len={}",
-                underlying(pdu.harq->detection_status),
-                pdu.harq->expected_bit_length);
+                detection_status_to_string(pdu.harq->detection_status),
+                pdu.harq->expected_bit_length.value());
     }
 
     if (pdu.csi_part1.has_value()) {
       format_to(ctx.out(),
                 " CSI1: detection={} bit_len={}",
-                underlying(pdu.csi_part1->detection_status),
-                pdu.csi_part1->expected_bit_length);
+                detection_status_to_string(pdu.csi_part1->detection_status),
+                pdu.csi_part1->expected_bit_length.value());
     }
 
     if (pdu.csi_part2.has_value()) {
       format_to(ctx.out(),
                 " CSI2: detection={} bit_len={}",
-                underlying(pdu.csi_part2->detection_status),
-                pdu.csi_part2->expected_bit_length);
+                detection_status_to_string(pdu.csi_part2->detection_status),
+                pdu.csi_part2->expected_bit_length.value());
     }
 
     return ctx.out();
@@ -85,17 +104,17 @@ private:
     format_to(ctx.out(), " PUCCH format 0/1 format={} rnti={}", underlying(pdu.pucch_format), pdu.rnti);
 
     if (pdu.ul_sinr_metric_dB.has_value()) {
-      format_to(ctx.out(), " sinr={:.1f}dB", *pdu.ul_sinr_metric_dB);
+      format_to(ctx.out(), " sinr_db={:.1f}", *pdu.ul_sinr_metric_dB);
     }
 
     ocudu::fapi::append_time_advance(ctx, pdu.timing_advance_offset, scs);
 
     if (pdu.rssi.has_value()) {
-      format_to(ctx.out(), " rssi={}", *pdu.rssi);
+      format_to(ctx.out(), " rssi_db={}", *pdu.rssi);
     }
 
     if (pdu.rsrp.has_value()) {
-      format_to(ctx.out(), " rsrp={}", *pdu.rsrp);
+      format_to(ctx.out(), " rsrp_db={}", *pdu.rsrp);
     }
 
     if (pdu.sr.has_value()) {
@@ -124,17 +143,17 @@ private:
     format_to(ctx.out(), " PUCCH format 2/3/4 format={} rnti={}", underlying(pdu.pucch_format) + 2, pdu.rnti);
 
     if (pdu.ul_sinr_metric_dB.has_value()) {
-      format_to(ctx.out(), " sinr={:.1f}dB", *pdu.ul_sinr_metric_dB);
+      format_to(ctx.out(), " sinr_db={:.1f}", *pdu.ul_sinr_metric_dB);
     }
 
     ocudu::fapi::append_time_advance(ctx, pdu.timing_advance_offset, scs);
 
     if (pdu.rssi.has_value()) {
-      format_to(ctx.out(), " rssi={}", *pdu.rssi);
+      format_to(ctx.out(), " rssi_db={}", *pdu.rssi);
     }
 
     if (pdu.rsrp.has_value()) {
-      format_to(ctx.out(), " rsrp={}", *pdu.rsrp);
+      format_to(ctx.out(), " rsrp_db={}", *pdu.rsrp);
     }
 
     if (pdu.sr.has_value()) {
@@ -144,22 +163,22 @@ private:
     if (pdu.harq.has_value()) {
       format_to(ctx.out(),
                 " HARQ: detection={} bit_len={}",
-                underlying(pdu.harq->detection_status),
-                pdu.harq->expected_bit_length);
+                detection_status_to_string(pdu.harq->detection_status),
+                pdu.harq->expected_bit_length.value());
     }
 
     if (pdu.csi_part1.has_value()) {
       format_to(ctx.out(),
                 " CSI1: detection={} bit_len={}",
-                underlying(pdu.csi_part1->detection_status),
-                pdu.csi_part1->expected_bit_length);
+                detection_status_to_string(pdu.csi_part1->detection_status),
+                pdu.csi_part1->expected_bit_length.value());
     }
 
     if (pdu.csi_part2.has_value()) {
       format_to(ctx.out(),
                 " CSI2: detection={} bit_len={}",
-                underlying(pdu.csi_part2->detection_status),
-                pdu.csi_part2->expected_bit_length);
+                detection_status_to_string(pdu.csi_part2->detection_status),
+                pdu.csi_part2->expected_bit_length.value());
     }
 
     return ctx.out();

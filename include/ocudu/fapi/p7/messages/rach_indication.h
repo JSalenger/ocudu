@@ -63,11 +63,11 @@ struct formatter<ocudu::fapi::rach_indication> {
               msg.pdu.preambles.size());
 
     if (msg.pdu.avg_snr_dB.has_value()) {
-      format_to(ctx.out(), " avg_snr={:.1f}dB", *msg.pdu.avg_snr_dB);
+      format_to(ctx.out(), " avg_snr_db={:.1f}", *msg.pdu.avg_snr_dB);
     }
 
     if (msg.pdu.avg_rssi.has_value()) {
-      format_to(ctx.out(), " rssi={}", *msg.pdu.avg_rssi);
+      format_to(ctx.out(), " avg_rssi_db={}", *msg.pdu.avg_rssi);
     }
 
     // Log the preambles.
@@ -77,10 +77,10 @@ struct formatter<ocudu::fapi::rach_indication> {
       ocudu::fapi::append_time_advance(ctx, preamble.timing_advance_offset, msg.slot.scs());
 
       if (preamble.preamble_pwr.has_value()) {
-        format_to(ctx.out(), " pwr={}", *preamble.preamble_pwr);
+        format_to(ctx.out(), " pwr_db={}", *preamble.preamble_pwr);
       }
       if (preamble.preamble_snr_dB.has_value()) {
-        format_to(ctx.out(), " snr={:.1f}dB", *preamble.preamble_snr_dB);
+        format_to(ctx.out(), " snr_db={:.1f}", *preamble.preamble_snr_dB);
       }
     }
 

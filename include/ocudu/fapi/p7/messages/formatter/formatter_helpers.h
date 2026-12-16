@@ -20,7 +20,7 @@ inline auto append_time_advance(FormatContext& ctx, std::optional<phy_time_unit>
 
   // The measured timing advance can be negative, use the signed conversion.
   return format_to(
-      ctx.out(), " ta={} ({:.1f}ns)", timing_advance->to_Ta_signed(scs), timing_advance->to_seconds() * 1e9);
+      ctx.out(), " ta={} ta_ns={:.1f}", timing_advance->to_Ta_signed(scs), timing_advance->to_seconds() * 1e9);
 }
 
 } // namespace fapi

@@ -7,6 +7,7 @@
 #include "ocudu/fapi/p7/messages/tx_precoding_and_beamforming_pdu.h"
 #include "ocudu/ran/cyclic_prefix.h"
 #include "ocudu/ran/prs/prs.h"
+#include "ocudu/ran/resource_allocation/ofdm_symbol_range.h"
 #include "ocudu/ran/resource_allocation/rb_interval.h"
 #include "ocudu/ran/subcarrier_spacing.h"
 #include <optional>
@@ -45,15 +46,15 @@ struct formatter<ocudu::fapi::dl_prs_pdu> {
   auto format(const ocudu::fapi::dl_prs_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PRS scs={} cp={} nid_prs={} comb_size={} comb_offset={} symb={}:{} CRBs={} Precoding and "
-              "Beamforming prg_size={}",
-              to_string(pdu.scs),
+              "\n\t- PRS scs_khz={} cp={} nid_prs={} comb_size={} comb_offset={} symb={} crbs={} "
+              "precoding_and_beamforming.prg_size={}",
+              scs_to_khz(pdu.scs),
               pdu.cp.to_string(),
               pdu.nid_prs,
               static_cast<std::underlying_type_t<ocudu::prs_comb_size>>(pdu.comb_size),
               pdu.comb_offset,
-              pdu.first_symbol,
-              static_cast<std::underlying_type_t<ocudu::prs_num_symbols>>(pdu.num_symbols),
+              ocudu::ofdm_symbol_range::start_and_len(
+                  pdu.first_symbol, static_cast<std::underlying_type_t<ocudu::prs_num_symbols>>(pdu.num_symbols)),
               pdu.crbs,
               pdu.precoding_and_beamforming.prg_size);
 
