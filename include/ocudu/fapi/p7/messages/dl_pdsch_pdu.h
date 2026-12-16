@@ -156,7 +156,7 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
                 " CW: mod={} mcs_index={} mcs_table={} rv_idx={} tbs={}",
                 to_string(cw.qam_mod_order),
                 cw.mcs_index,
-                underlying(cw.mcs_table),
+                to_string(cw.mcs_table),
                 cw.rv_index,
                 cw.tb_size);
     }
@@ -169,9 +169,9 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
 
     if (const auto* power_prof_nr = std::get_if<ocudu::fapi::dl_pdsch_pdu::power_profile_nr>(&pdu.power_config)) {
       format_to(ctx.out(),
-                " Power configuration profile NR: power_control_offset_db={} power_control_offset_ss={}",
+                " Power configuration profile NR: power_control_offset_db={} power_control_offset_ss_db={}",
                 power_prof_nr->pwr_control_offset_db,
-                underlying(power_prof_nr->pwr_control_offset_ss));
+                ocudu::fapi::to_int(power_prof_nr->pwr_control_offset_ss));
     } else if (const auto* power_prof_sss =
                    std::get_if<ocudu::fapi::dl_pdsch_pdu::power_profile_sss>(&pdu.power_config)) {
       format_to(ctx.out(),

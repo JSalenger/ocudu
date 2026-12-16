@@ -92,7 +92,7 @@ struct formatter<ocudu::fapi::dl_dci_pdu> {
                    pdu.nid_pdcch_dmrs,
                    pdu.nrnti_pdcch_data,
                    pdu.cce_index,
-                   fmt::underlying(pdu.dci_aggregation_level),
+                   ocudu::to_nof_cces(pdu.dci_aggregation_level),
                    pdu.payload.size());
 
     if (const auto* power_profile_nr_in_pdu =
