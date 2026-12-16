@@ -108,7 +108,7 @@ struct formatter<ocudu::fapi::ul_pusch_pdu> {
   auto format(const ocudu::fapi::ul_pusch_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- PUSCH rnti={} bwp={} scs_khz={} cp={} target_code_rate={} modulation={} mcs_index={} "
+              "\n\t- PUSCH rnti={} bwp={} scs_khz={} cp={} target_code_rate={:.1f} modulation={} mcs_index={} "
               "mcs_table={} nid_pusch={} num_layers={} ul_dmrs_symb_pos={} dmrs_type={} pusch_dmrs_scrambling_id={} "
               "nscid={} dmrs_ports={} tx_direct_current_location={} symb={} ldpc_base_graph={} tb_size_lbrm_bytes={} "
               "Resource allocation type 1: vrbs={}",

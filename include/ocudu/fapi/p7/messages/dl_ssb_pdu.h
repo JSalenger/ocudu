@@ -73,7 +73,7 @@ struct formatter<ocudu::fapi::dl_ssb_pdu> {
                 " Power configuration profile NR: beta_pss_db={}",
                 profile_nr->beta_pss == ocudu::ssb_pss_to_sss_epre::dB_0 ? 0 : 3);
     } else if (const auto* profile_sss = std::get_if<ocudu::fapi::dl_ssb_pdu::power_profile_sss>(&pdu.power_config)) {
-      format_to(ctx.out(), " Power configuration profile SSS: beta_pss_db={}", profile_sss->beta_pss_db);
+      format_to(ctx.out(), " Power configuration profile SSS: beta_pss_db={:.1f}", profile_sss->beta_pss_db);
     }
 
     return ctx.out();

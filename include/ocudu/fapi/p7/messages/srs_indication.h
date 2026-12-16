@@ -62,7 +62,7 @@ struct formatter<ocudu::fapi::srs_indication> {
 
     if (msg.pdu.positioning.has_value()) {
       if (msg.pdu.positioning->ul_relative_toa.has_value()) {
-        format_to(ctx.out(), " rtoa_s={}", msg.pdu.positioning->ul_relative_toa->to_seconds<>());
+        format_to(ctx.out(), " rtoa_ns={:.1f}", msg.pdu.positioning->ul_relative_toa->to_seconds() * 1e9);
       }
       if (msg.pdu.positioning->rsrp.has_value()) {
         format_to(ctx.out(), " rsrp_db={}", *msg.pdu.positioning->rsrp);

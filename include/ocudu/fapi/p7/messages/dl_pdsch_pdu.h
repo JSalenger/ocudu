@@ -175,7 +175,7 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
     } else if (const auto* power_prof_sss =
                    std::get_if<ocudu::fapi::dl_pdsch_pdu::power_profile_sss>(&pdu.power_config)) {
       format_to(ctx.out(),
-                " Power configuration profile SSS: dmrs_power_offset_db={} data_power_offset_db={}",
+                " Power configuration profile SSS: dmrs_power_offset_db={:.1f} data_power_offset_db={:.1f}",
                 power_prof_sss->dmrs_pwr_offset_db,
                 power_prof_sss->data_pwr_offset_db);
     }

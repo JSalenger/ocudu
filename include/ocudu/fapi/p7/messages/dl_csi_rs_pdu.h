@@ -82,7 +82,7 @@ struct formatter<ocudu::fapi::dl_csi_rs_pdu> {
                 ocudu::fapi::to_int(profile_nr->pwr_control_offset_ss));
     } else if (const auto* profile_sss =
                    std::get_if<ocudu::fapi::dl_csi_rs_pdu::power_profile_sss>(&pdu.power_config)) {
-      format_to(ctx.out(), " Power configuration profile SSS: power_offset_db={}", profile_sss->pwr_offset_db);
+      format_to(ctx.out(), " Power configuration profile SSS: power_offset_db={:.1f}", profile_sss->pwr_offset_db);
     }
 
     return ctx.out();

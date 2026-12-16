@@ -59,7 +59,7 @@ struct formatter<ocudu::fapi::dl_prs_pdu> {
               pdu.precoding_and_beamforming.prg_size);
 
     if (pdu.prs_power_offset_db.has_value()) {
-      format_to(ctx.out(), " prs_power_offset_db={}", *pdu.prs_power_offset_db);
+      format_to(ctx.out(), " prs_power_offset_db={:.1f}", *pdu.prs_power_offset_db);
     }
 
     return ctx.out();
