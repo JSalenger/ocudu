@@ -58,13 +58,13 @@ public:
   void set_p7_indications_notifier(fapi::p7_indications_notifier& fapi_p7_notifier) { p7_notifier = &fapi_p7_notifier; }
 
 private:
-  /// Notifies a new FAPI \e CRC.indication through the data notifier.
+  /// Notifies a new FAPI CRC.indication through the data notifier.
   void notify_crc_indication(const ul_pusch_results_data& result);
 
-  /// Notifies a new FAPI \e Rx_Data.indication through the data notifier.
+  /// Notifies a new FAPI RX_DATA.indication through the data notifier.
   void notify_rx_data_indication(const ul_pusch_results_data& result);
 
-  ///  Notifies a new FAPI \e UCI.indication through the data notifier that carries a PUSCH PDU.
+  /// Notifies a new FAPI UCI.indication through the data notifier that carries a PUSCH PDU.
   void notify_pusch_uci_indication(const ul_pusch_results_control& result);
 
 private:

@@ -50,7 +50,7 @@ static mac_cell_slot_handler::error_event to_error_event(fapi::error_code_id cod
       }
       break;
     case fapi::error_code_id::msg_invalid_sfn:
-      // UL_DCI.request OR Tx_Data.request.
+      // UL_DCI.request OR TX_DATA.request.
       if (id == fapi::message_type_id::ul_dci_request) {
         mac_event.pdcch_discarded = true;
       } else {
@@ -62,7 +62,7 @@ static mac_cell_slot_handler::error_event to_error_event(fapi::error_code_id cod
       mac_event.pdcch_discarded = true;
       break;
     case fapi::error_code_id::msg_tx_err:
-      // Tx_Data.request only.
+      // TX_DATA.request only.
       mac_event.pdsch_discarded = true;
       break;
     default:

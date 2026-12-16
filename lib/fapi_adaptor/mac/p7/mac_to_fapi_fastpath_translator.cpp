@@ -213,16 +213,16 @@ void mac_to_fapi_fastpath_translator::on_new_downlink_data(const mac_dl_data_res
 
   // Make sure PDUs are added to the builder in the same order as for the DL_TTI.request message.
 
-  // Add SIB1 PDUs to the Tx_Data.request message.
+  // Add SIB1 PDUs to the TX_DATA.request message.
   add_tx_data_pdus(builder, dl_data.si_pdus);
 
-  // Add RAR PDUs to the Tx_Data.request message.
+  // Add RAR PDUs to the TX_DATA.request message.
   add_tx_data_pdus(builder, dl_data.rar_pdus);
 
-  // Add UE specific PDUs to the Tx_Data.request message.
+  // Add UE specific PDUs to the TX_DATA.request message.
   add_tx_data_pdus(builder, dl_data.ue_pdus);
 
-  // Add Paging PDU to the Tx_Data.request message.
+  // Add Paging PDU to the TX_DATA.request message.
   add_tx_data_pdus(builder, dl_data.paging_pdus);
 
   if (OCUDU_UNLIKELY(fapi_logger.debug.enabled())) {

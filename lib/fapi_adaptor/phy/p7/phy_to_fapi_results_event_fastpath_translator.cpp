@@ -70,7 +70,7 @@ void phy_to_fapi_results_event_fastpath_translator::on_new_prach_results(const u
           result.result.preambles.end(),
           [](const prach_detection_result::preamble_indication& ind) { return ind.time_advance.to_seconds() < 0.0; })) {
     logger.warning("Sector#{}: All detected PRACH preambles have a negative TA value in slot={} td_occasion={}, no "
-                   "PRACH.ind message will be generated",
+                   "RACH.indication message will be generated",
                    sector_id,
                    slot,
                    result.context.td_occasion);
@@ -87,10 +87,10 @@ void phy_to_fapi_results_event_fastpath_translator::on_new_prach_results(const u
   static constexpr unsigned         fd_ra_index = 0U;
   fapi::rach_indication_pdu_builder builder_pdu = builder.get_pdu_builder();
   builder_pdu
-      .set_time_domain_parameters(
-          result.context.start_symbol + result.context.td_occasion * get_preamble_duration(result.context.format),
-          ra_helper::get_prach_occasion_slot_index(
-              dl_to_ue_ul_slot(slot, ntn_k_mac_slots), result.context.format, msg1_scs))
+      .set_time_domain_parameters(result.context.start_symbol +
+                                      result.context.td_occasion * get_preamble_duration(result.context.format),
+                                  ra_helper::get_prach_occasion_slot_index(
+                                      dl_to_ue_ul_slot(slot, ntn_k_mac_slots), result.context.format, msg1_scs))
       .set_frequency_domain_parameters(fd_ra_index)
       .set_power_parameters(
           fapi::fapi_power_unit(result.result.rssi_dB, dbfs_to_dbm_conversion_factor, db_to_dbfs_conversion_factor),
