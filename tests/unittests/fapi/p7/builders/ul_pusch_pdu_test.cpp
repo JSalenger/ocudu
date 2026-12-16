@@ -154,7 +154,7 @@ TEST(ul_pusch_pdu_builder_test, frequency_allocation_parameters_are_stored)
 
 TEST(ul_pusch_pdu_builder_test, ldpc_base_graph_is_stored)
 {
-  static constexpr ldpc_base_graph_type base_graph = ldpc_base_graph_type::BG2;
+  static constexpr auto base_graph = ldpc_base_graph_type::BG2;
 
   ul_pusch_pdu         pdu;
   ul_pusch_pdu_builder builder(pdu);

@@ -14,8 +14,6 @@ namespace fapi {
 
 /// TX_DATA.request PDU information.
 struct tx_data_req_pdu {
-  tx_data_req_pdu() = default;
-
   tx_data_req_pdu(uint8_t cw_index_, shared_transport_block pdu_) : cw_index(cw_index_), pdu(std::move(pdu_)) {}
 
   uint8_t                cw_index;

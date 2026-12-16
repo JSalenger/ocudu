@@ -38,8 +38,8 @@ TEST(ul_srs_pdu_builder_test, bwp_parameters_are_stored)
 
 TEST(ul_srs_pdu_builder_test, periodicity_parameters_are_stored)
 {
-  static constexpr unsigned        t_offset = 17;
-  static constexpr srs_periodicity t_srs    = srs_periodicity::sl20;
+  static constexpr unsigned t_offset = 17;
+  static constexpr auto     t_srs    = srs_periodicity::sl20;
 
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
