@@ -187,7 +187,7 @@ public:
 
   /// \brief Sets the optional RAPID of the PUSCH PDU and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table optional PUSCH data information.
+  /// The RAPID is the random access preamble index used to scramble a MsgA PUSCH, as per TS 38.211 Section 6.3.1.1.
   ul_pusch_pdu_builder& set_rapid(uint8_t rapid)
   {
     pdu.rapid = rapid;

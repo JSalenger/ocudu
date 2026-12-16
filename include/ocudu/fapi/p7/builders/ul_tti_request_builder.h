@@ -73,7 +73,7 @@ public:
 
   /// \brief Adds an SRS PDU to the message and returns a builder that helps to fill the parameters.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table SRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.4 in table SRS PDU.
   ul_srs_pdu_builder add_srs_pdu() { return ul_srs_pdu_builder(msg.srs_pdus.emplace_back()); }
 };
 

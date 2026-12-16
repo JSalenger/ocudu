@@ -91,7 +91,8 @@ public:
   /// Use this function when the PHY generates the timing PBCH information.
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table MAC generated MIB PDU.
   /// This function assumes that given bch_payload value is codified as: 0,0,0,0,0,0,0,0,a0,a1,a2,...,a21,a22,a23,
-  /// with the most significant bit being the leftmost (in this case a0 in position 24 of the uint32_t).
+  /// with the most significant bit being the leftmost (in this case a0 in bit 23 and a23 in bit 0, counting from the
+  /// LSB).
   dl_ssb_pdu_builder& set_bch_payload_phy_timing_info(uint32_t bch_payload)
   {
     static constexpr unsigned MAX_SIZE = (1U << 24U);

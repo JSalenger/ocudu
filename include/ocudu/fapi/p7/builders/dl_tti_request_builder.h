@@ -22,7 +22,6 @@ public:
 
   /// \brief Sets the DL_TTI.request slot point and returns a reference to the builder.
   ///
-  /// nPDUs and nPDUsOfEachType properties are filled by the add_*_pdu() functions.
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2 in table DL_TTI.request message body.
   dl_tti_request_builder& set_slot(slot_point slot)
   {
@@ -31,8 +30,7 @@ public:
     return *this;
   }
 
-  /// Adds a PDCCH PDU to the message, fills its basic parameters using the given arguments and returns a PDCCH PDU
-  /// builder.
+  /// Adds a PDCCH PDU to the message and returns a PDCCH PDU builder.
   dl_pdcch_pdu_builder add_pdcch_pdu() { return dl_pdcch_pdu_builder(msg.pdcch_pdus.emplace_back()); }
 
   /// Adds a PDSCH PDU to the message, fills its basic parameters using the given arguments and returns a PDSCH PDU
@@ -45,8 +43,7 @@ public:
     return builder;
   }
 
-  /// Adds a PDSCH PDU to the message, fills its basic parameters using the given arguments and returns a PDSCH PDU
-  /// builder.
+  /// Adds a PDSCH PDU to the message and returns a PDSCH PDU builder.
   dl_pdsch_pdu_builder add_pdsch_pdu() { return dl_pdsch_pdu_builder(msg.pdsch_pdus.emplace_back()); }
 
   /// Adds a CSI-RS PDU to the message and returns a CSI-RS PDU builder.

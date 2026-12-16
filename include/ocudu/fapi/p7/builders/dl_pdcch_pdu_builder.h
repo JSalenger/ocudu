@@ -174,7 +174,7 @@ public:
   dl_pdcch_pdu_builder& set_non_interleaved_parameters(freq_resource_bitmap freq_domain_resource)
   {
     pdu.freq_domain_resource = freq_domain_resource;
-    // This value is defined in TS 38.213 section 3.4.2.1.
+    // The REG bundle size is 6 for non-interleaved CCE-to-REG mapping, as per TS 38.211 Section 7.3.2.2.
     static constexpr auto NON_INTERLEAVED_REG_BUNDLE_SIZE = 6U;
     auto&                 mapping = pdu.mapping.emplace<dl_pdcch_pdu::mapping_non_interleaved>();
     mapping.reg_bundle_sz         = NON_INTERLEAVED_REG_BUNDLE_SIZE;
@@ -187,7 +187,6 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU.
   dl_dci_pdu_builder get_dl_dci_pdu_builder()
   {
-    // Set the DL DCI index.
     dl_dci_pdu_builder builder(pdu.dl_dci);
 
     return builder;
