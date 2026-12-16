@@ -15,7 +15,7 @@ namespace ocudu {
 namespace fapi {
 
 /// SR PDU for format 2, 3, or 4.
-struct sr_pdu_format_2_3_4 {
+struct uci_sr_pdu_format_2_3_4 {
   /// Maximum number of supported SR bits in this message.
   static constexpr unsigned MAX_SR_PAYLOAD_SIZE_BITS = 4;
 
@@ -26,17 +26,17 @@ struct sr_pdu_format_2_3_4 {
 struct uci_pucch_pdu_format_2_3_4 {
   enum class format_type : uint8_t { format_2, format_3, format_4 };
 
-  uint32_t                           handle = 0U;
-  rnti_t                             rnti;
-  format_type                        pucch_format;
-  std::optional<float>               ul_sinr_metric_dB;
-  std::optional<phy_time_unit>       timing_advance_offset;
-  std::optional<fapi_power_unit>     rssi;
-  std::optional<fapi_power_unit>     rsrp;
-  std::optional<sr_pdu_format_2_3_4> sr;
-  std::optional<uci_harq_pdu>        harq;
-  std::optional<uci_csi_part1>       csi_part1;
-  std::optional<uci_csi_part2>       csi_part2;
+  uint32_t                               handle = 0U;
+  rnti_t                                 rnti;
+  format_type                            pucch_format;
+  std::optional<float>                   ul_sinr_metric_dB;
+  std::optional<phy_time_unit>           timing_advance_offset;
+  std::optional<fapi_power_unit>         rssi;
+  std::optional<fapi_power_unit>         rsrp;
+  std::optional<uci_sr_pdu_format_2_3_4> sr;
+  std::optional<uci_harq_pdu>            harq;
+  std::optional<uci_csi_part1_pdu>       csi_part1;
+  std::optional<uci_csi_part2_pdu>       csi_part2;
 };
 
 } // namespace fapi

@@ -79,9 +79,9 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.9.4, in table SR PDU for Format 2, Format 3 or
   /// Format 4.
   uci_pucch_pdu_format_2_3_4_builder&
-  set_sr_parameters(const bounded_bitset<sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>& sr_payload)
+  set_sr_parameters(const bounded_bitset<uci_sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>& sr_payload)
   {
-    pdu.sr = sr_pdu_format_2_3_4{.sr_payload = sr_payload};
+    pdu.sr = uci_sr_pdu_format_2_3_4{.sr_payload = sr_payload};
 
     return *this;
   }
@@ -108,7 +108,7 @@ public:
                            units::bits                                expected_bit_length,
                            const uci_payload_type&                    payload)
   {
-    pdu.csi_part1 = uci_csi_part1{
+    pdu.csi_part1 = uci_csi_part1_pdu{
         .detection_status = detection_status, .expected_bit_length = expected_bit_length, .payload = payload};
 
     return *this;
@@ -122,7 +122,7 @@ public:
                            units::bits                                expected_bit_length,
                            const uci_payload_type&                    payload)
   {
-    pdu.csi_part2 = uci_csi_part2{
+    pdu.csi_part2 = uci_csi_part2_pdu{
         .detection_status = detection_status, .expected_bit_length = expected_bit_length, .payload = payload};
 
     return *this;

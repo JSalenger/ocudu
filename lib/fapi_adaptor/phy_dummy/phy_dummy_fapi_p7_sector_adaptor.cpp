@@ -438,8 +438,8 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pucch_indication(slot_point slot, 
       builder_pdu.set_sr_parameters(false);
     }
     if (pucch.harq_ack_bits.value() > 0) {
-      static_vector<uci_pucch_f0_or_f1_harq_values, fapi::uci_harq_format_0_1::MAX_NUM_HARQ> harq(
-          std::min<size_t>(pucch.harq_ack_bits.value(), fapi::uci_harq_format_0_1::MAX_NUM_HARQ),
+      static_vector<uci_pucch_f0_or_f1_harq_values, fapi::uci_harq_pdu_format_0_1::MAX_NUM_HARQ> harq(
+          std::min<size_t>(pucch.harq_ack_bits.value(), fapi::uci_harq_pdu_format_0_1::MAX_NUM_HARQ),
           uci_pucch_f0_or_f1_harq_values::ack);
       builder_pdu.set_harq_parameters(harq);
     }
@@ -455,7 +455,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pucch_indication(slot_point slot, 
       get_uci_detection_status(pucch.sr_bits + pucch.harq_ack_bits + pucch.csi_part1_bits);
   if (pucch.sr_bits.value() > 0) {
     builder_pdu.set_sr_parameters(
-        bounded_bitset<fapi::sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>(pucch.sr_bits.value()));
+        bounded_bitset<fapi::uci_sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>(pucch.sr_bits.value()));
   }
   if (pucch.harq_ack_bits.value() > 0) {
     builder_pdu.set_harq_parameters(status, pucch.harq_ack_bits, get_harq_ack_payload(pucch.harq_ack_bits));

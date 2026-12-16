@@ -309,7 +309,7 @@ static void fill_format_0_1_harq(fapi::uci_pucch_pdu_format_0_1_builder& builder
   }
 
   // Initialize with DTX.
-  static_vector<uci_pucch_f0_or_f1_harq_values, fapi::uci_harq_format_0_1::MAX_NUM_HARQ> harq(
+  static_vector<uci_pucch_f0_or_f1_harq_values, fapi::uci_harq_pdu_format_0_1::MAX_NUM_HARQ> harq(
       nof_harq_bits, uci_pucch_f0_or_f1_harq_values::dtx);
 
   // Write the contents when the uci status is valid.
@@ -395,11 +395,11 @@ static void fill_format_2_3_4_sr(fapi::uci_pucch_pdu_format_2_3_4_builder& build
 
   // Set the payload to 0s on detection failure.
   if (!is_fapi_uci_payload_valid(status)) {
-    builder.set_sr_parameters(bounded_bitset<fapi::sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>(sr_len.value()));
+    builder.set_sr_parameters(bounded_bitset<fapi::uci_sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>(sr_len.value()));
     return;
   }
 
-  builder.set_sr_parameters(bounded_bitset<fapi::sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>(
+  builder.set_sr_parameters(bounded_bitset<fapi::uci_sr_pdu_format_2_3_4::MAX_SR_PAYLOAD_SIZE_BITS>(
       message.get_sr_bits().begin(), message.get_sr_bits().end()));
 }
 

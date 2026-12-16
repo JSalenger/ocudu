@@ -81,16 +81,16 @@ static fapi::uci_harq_pdu make_undetected_harq(unsigned expected_nof_bits)
 }
 
 /// Builds a CSI Part 1 report with the given detection status and a payload of the expected length.
-static fapi::uci_csi_part1 make_csi_part1(detection_status status, unsigned nof_bits)
+static fapi::uci_csi_part1_pdu make_csi_part1(detection_status status, unsigned nof_bits)
 {
-  return fapi::uci_csi_part1{
+  return fapi::uci_csi_part1_pdu{
       .detection_status = status, .expected_bit_length = units::bits(nof_bits), .payload = make_payload(nof_bits)};
 }
 
 /// Builds a CSI Part 2 report with the given detection status and a payload of the expected length.
-static fapi::uci_csi_part2 make_csi_part2(detection_status status, unsigned nof_bits)
+static fapi::uci_csi_part2_pdu make_csi_part2(detection_status status, unsigned nof_bits)
 {
-  return fapi::uci_csi_part2{
+  return fapi::uci_csi_part2_pdu{
       .detection_status = status, .expected_bit_length = units::bits(nof_bits), .payload = make_payload(nof_bits)};
 }
 
@@ -585,7 +585,7 @@ TEST_F(mac_uci_indication_fixture, pucch_format_0_1_uci_with_sr_and_harq_is_conv
   static constexpr float rssi_dB = -41.F;
   static constexpr float rsrp_dB = -46.F;
 
-  fapi::uci_harq_format_0_1 harq{.harq_values = {}};
+  fapi::uci_harq_pdu_format_0_1 harq{.harq_values = {}};
   harq.harq_values.push_back(uci_pucch_f0_or_f1_harq_values::ack);
   harq.harq_values.push_back(uci_pucch_f0_or_f1_harq_values::nack);
 
@@ -596,7 +596,7 @@ TEST_F(mac_uci_indication_fixture, pucch_format_0_1_uci_with_sr_and_harq_is_conv
                                           .timing_advance_offset = phy_time_unit::from_units_of_Tc(84),
                                           .rssi                  = make_power(rssi_dB),
                                           .rsrp                  = make_power(rsrp_dB),
-                                          .sr                    = fapi::sr_pdu_format_0_1{.sr_detected = true},
+                                          .sr                    = fapi::uci_sr_pdu_format_0_1{.sr_detected = true},
                                           .harq                  = harq};
 
   ASSERT_TRUE(send(fapi_pdu));
@@ -644,7 +644,7 @@ TEST_F(mac_uci_indication_fixture, pucch_format_0_1_sr_not_detected_is_forwarded
                                           .timing_advance_offset = std::nullopt,
                                           .rssi                  = std::nullopt,
                                           .rsrp                  = std::nullopt,
-                                          .sr                    = fapi::sr_pdu_format_0_1{.sr_detected = false},
+                                          .sr                    = fapi::uci_sr_pdu_format_0_1{.sr_detected = false},
                                           .harq                  = std::nullopt};
 
   ASSERT_TRUE(send(fapi_pdu));
@@ -670,7 +670,7 @@ TEST_F(mac_uci_indication_fixture, pucch_format_2_3_4_uci_with_all_reports_is_co
                                             .timing_advance_offset = phy_time_unit::from_units_of_Tc(112),
                                             .rssi                  = make_power(rssi_dB),
                                             .rsrp                  = make_power(rsrp_dB),
-                                            .sr        = fapi::sr_pdu_format_2_3_4{.sr_payload = sr_payload},
+                                            .sr        = fapi::uci_sr_pdu_format_2_3_4{.sr_payload = sr_payload},
                                             .harq      = make_harq(detection_status::crc_pass, 4),
                                             .csi_part1 = make_csi_part1(detection_status::crc_pass, 8),
                                             .csi_part2 = make_csi_part2(detection_status::crc_failure, 10)};

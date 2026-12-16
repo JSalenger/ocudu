@@ -64,7 +64,7 @@ public:
                                                   units::bits                                expected_bit_length,
                                                   const uci_payload_type&                    payload)
   {
-    pdu.csi_part1 = uci_csi_part1{
+    pdu.csi_part1 = uci_csi_part1_pdu{
         .detection_status = detection_status, .expected_bit_length = expected_bit_length, .payload = payload};
 
     return *this;
@@ -77,7 +77,7 @@ public:
                                                   units::bits                                expected_bit_length,
                                                   const uci_payload_type&                    payload)
   {
-    pdu.csi_part2 = uci_csi_part2{
+    pdu.csi_part2 = uci_csi_part2_pdu{
         .detection_status = detection_status, .expected_bit_length = expected_bit_length, .payload = payload};
 
     return *this;

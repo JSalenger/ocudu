@@ -15,12 +15,12 @@ namespace ocudu {
 namespace fapi {
 
 /// SR PDU for format 0 or 1.
-struct sr_pdu_format_0_1 {
+struct uci_sr_pdu_format_0_1 {
   bool sr_detected;
 };
 
 /// UCI HARQ PDU for format 0 or 1.
-struct uci_harq_format_0_1 {
+struct uci_harq_pdu_format_0_1 {
   /// Maximum number of HARQs.
   static constexpr unsigned MAX_NUM_HARQ = 2U;
 
@@ -31,15 +31,15 @@ struct uci_harq_format_0_1 {
 struct uci_pucch_pdu_format_0_1 {
   enum class format_type : uint8_t { format_0, format_1 };
 
-  uint32_t                           handle = 0U;
-  rnti_t                             rnti;
-  format_type                        pucch_format;
-  std::optional<float>               ul_sinr_metric_dB;
-  std::optional<phy_time_unit>       timing_advance_offset;
-  std::optional<fapi_power_unit>     rssi;
-  std::optional<fapi_power_unit>     rsrp;
-  std::optional<sr_pdu_format_0_1>   sr;
-  std::optional<uci_harq_format_0_1> harq;
+  uint32_t                               handle = 0U;
+  rnti_t                                 rnti;
+  format_type                            pucch_format;
+  std::optional<float>                   ul_sinr_metric_dB;
+  std::optional<phy_time_unit>           timing_advance_offset;
+  std::optional<fapi_power_unit>         rssi;
+  std::optional<fapi_power_unit>         rsrp;
+  std::optional<uci_sr_pdu_format_0_1>   sr;
+  std::optional<uci_harq_pdu_format_0_1> harq;
 };
 
 } // namespace fapi

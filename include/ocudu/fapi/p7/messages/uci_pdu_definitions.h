@@ -12,14 +12,14 @@ namespace ocudu {
 namespace fapi {
 
 /// UCI CSI Part 1 information.
-struct uci_csi_part1 {
+struct uci_csi_part1_pdu {
   uci_pusch_or_pucch_f2_3_4_detection_status detection_status;
   units::bits                                expected_bit_length;
   uci_payload_type                           payload;
 };
 
 /// UCI CSI Part 2 information.
-struct uci_csi_part2 {
+struct uci_csi_part2_pdu {
   uci_pusch_or_pucch_f2_3_4_detection_status detection_status;
   units::bits                                expected_bit_length;
   uci_payload_type                           payload;
