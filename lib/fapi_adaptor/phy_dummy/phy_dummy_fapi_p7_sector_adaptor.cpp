@@ -397,7 +397,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pusch_indications(slot_point slot,
   crc_builder.set_slot(slot);
   crc_builder.set_pdu(pusch.rnti, pusch.harq_id, true, ul_sinr_dB, time_advance, std::nullopt, std::nullopt);
   if (pusch.rapid.has_value()) {
-    crc_builder.set_rapid_parameter(*pusch.rapid);
+    crc_builder.set_rapid(*pusch.rapid);
   }
   p7_notifier->on_crc_indication(crc_msg);
 
@@ -417,7 +417,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pusch_indications(slot_point slot,
       pusch.harq_id,
       span<const uint8_t>(padding_pdu).first(std::min<size_t>(pusch.tb_size->value(), padding_pdu.size())));
   if (pusch.rapid.has_value()) {
-    rx_builder.set_rapid_parameter(*pusch.rapid);
+    rx_builder.set_rapid(*pusch.rapid);
   }
   p7_notifier->on_rx_data_indication(rx_msg);
 }

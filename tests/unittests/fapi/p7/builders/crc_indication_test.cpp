@@ -111,14 +111,14 @@ TEST(crc_indication_builder_test, pdu_without_metrics_leaves_the_metrics_empty)
   EXPECT_FALSE(pdu.rsrp.has_value());
 }
 
-TEST(crc_indication_builder_test, set_rapid_parameter_stores_the_rapid)
+TEST(crc_indication_builder_test, set_rapid_stores_the_rapid)
 {
   static constexpr uint8_t rapid = 42;
 
   crc_indication         msg;
   crc_indication_builder builder(msg);
 
-  builder.set_rapid_parameter(rapid);
+  builder.set_rapid(rapid);
 
   EXPECT_EQ(rapid, msg.pdu.rapid);
 }

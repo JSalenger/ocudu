@@ -78,9 +78,9 @@ TEST(fapi_to_phy_pdcch_conversion_test, valid_pdu_conversion_success)
                             (uint8_t)reg_bundle, (uint8_t)interleaver_size, (uint16_t)shift_index},
                         freq_domain);
                   } else if (interleaved == 0U) {
-                    builder.set_non_interleaver_parameters(freq_domain);
+                    builder.set_non_interleaved_parameters(freq_domain);
                   } else {
-                    builder.set_interleaver_parameters(
+                    builder.set_interleaved_parameters(
                         coreset_configuration::interleaved_mapping_type{
                             (uint8_t)reg_bundle, (uint8_t)interleaver_size, (uint16_t)shift_index},
                         freq_domain);

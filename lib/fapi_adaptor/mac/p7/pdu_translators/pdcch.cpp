@@ -76,9 +76,9 @@ void ocudu::fapi_adaptor::convert_pdcch_mac_to_fapi(fapi::dl_pdcch_pdu_builder& 
     builder.set_coreset_0_parameters(*coreset_cfg.interleaved_mapping(),
                                      calculate_coreset0_freq_res_bitmap(coreset_cfg));
   } else if (coreset_cfg.interleaved_mapping().has_value()) {
-    builder.set_interleaver_parameters(*coreset_cfg.interleaved_mapping(), coreset_cfg.freq_domain_resources());
+    builder.set_interleaved_parameters(*coreset_cfg.interleaved_mapping(), coreset_cfg.freq_domain_resources());
   } else {
-    builder.set_non_interleaver_parameters(coreset_cfg.freq_domain_resources());
+    builder.set_non_interleaved_parameters(coreset_cfg.freq_domain_resources());
   }
 
   // Fill the DCI.

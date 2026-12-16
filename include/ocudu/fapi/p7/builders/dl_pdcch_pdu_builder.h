@@ -155,10 +155,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets the Interleaver parameters for the fields of the PDCCH PDU.
+  /// \brief Sets the interleaved parameters for the fields of the PDCCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU.
-  dl_pdcch_pdu_builder& set_interleaver_parameters(coreset_configuration::interleaved_mapping_type interleaved,
+  dl_pdcch_pdu_builder& set_interleaved_parameters(coreset_configuration::interleaved_mapping_type interleaved,
                                                    freq_resource_bitmap                            freq_domain_resource)
   {
     pdu.freq_domain_resource = freq_domain_resource;
@@ -168,10 +168,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets the Non interleaver parameters for the fields of the PDCCH PDU.
+  /// \brief Sets the non interleaved parameters for the fields of the PDCCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU.
-  dl_pdcch_pdu_builder& set_non_interleaver_parameters(freq_resource_bitmap freq_domain_resource)
+  dl_pdcch_pdu_builder& set_non_interleaved_parameters(freq_resource_bitmap freq_domain_resource)
   {
     pdu.freq_domain_resource = freq_domain_resource;
     // This value is defined in TS 38.213 section 3.4.2.1.

@@ -52,7 +52,7 @@ public:
   /// \brief Sets the rapid parameter and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.8 in table CRC.indication message body.
-  crc_indication_builder& set_rapid_parameter(uint8_t rapid)
+  crc_indication_builder& set_rapid(uint8_t rapid)
   {
     msg.pdu.rapid = rapid;
 

@@ -38,14 +38,14 @@ TEST(rx_data_indication_builder_test, set_pdu_references_the_transport_block)
   EXPECT_EQ(transport_block.size(), pdu.transport_block.size());
 }
 
-TEST(rx_data_indication_builder_test, set_rapid_parameter_stores_the_rapid)
+TEST(rx_data_indication_builder_test, set_rapid_stores_the_rapid)
 {
   static constexpr uint8_t rapid = 42;
 
   rx_data_indication         msg;
   rx_data_indication_builder builder(msg);
 
-  builder.set_rapid_parameter(rapid);
+  builder.set_rapid(rapid);
 
   EXPECT_EQ(rapid, msg.pdu.rapid);
 }

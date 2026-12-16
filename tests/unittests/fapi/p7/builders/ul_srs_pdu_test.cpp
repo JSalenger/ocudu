@@ -45,7 +45,7 @@ TEST(ul_srs_pdu_builder_test, timing_parameters_are_stored)
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
 
-  builder.set_timing_params(time_start_position, t_srs, t_offset);
+  builder.set_timing_parameters(time_start_position, t_srs, t_offset);
 
   EXPECT_EQ(time_start_position, pdu.time_start_position);
   EXPECT_EQ(t_srs, pdu.t_srs);
@@ -60,7 +60,7 @@ TEST(ul_srs_pdu_builder_test, comb_parameters_are_stored)
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
 
-  builder.set_comb_params(comb_size, comb_offset);
+  builder.set_comb_parameters(comb_size, comb_offset);
 
   EXPECT_EQ(comb_size, pdu.comb_size);
   EXPECT_EQ(comb_offset, pdu.comb_offset);
@@ -76,7 +76,7 @@ TEST(ul_srs_pdu_builder_test, frequency_parameters_are_stored)
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
 
-  builder.set_frequency_params(frequency_position, frequency_shift, frequency_hopping, hopping);
+  builder.set_frequency_parameters(frequency_position, frequency_shift, frequency_hopping, hopping);
 
   EXPECT_EQ(frequency_position, pdu.frequency_position);
   EXPECT_EQ(frequency_shift, pdu.frequency_shift);
@@ -100,7 +100,7 @@ TEST(ul_srs_pdu_builder_test, report_parameters_enable_each_report_independently
       ul_srs_pdu         pdu;
       ul_srs_pdu_builder builder(pdu);
 
-      builder.set_report_params(enable_iq_report, enable_positioning_report);
+      builder.set_report_parameters(enable_iq_report, enable_positioning_report);
 
       EXPECT_EQ(enable_iq_report, pdu.enable_normalized_iq_matrix_report);
       EXPECT_EQ(enable_positioning_report, pdu.enable_positioning_report);
@@ -123,14 +123,14 @@ TEST(ul_srs_pdu_builder_test, srs_parameters_are_stored)
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
 
-  builder.set_srs_params(nof_antenna_ports,
-                         ofdm_symbols,
-                         nof_repetitions,
-                         config_index,
-                         sequence_id,
-                         bandwidth_index,
-                         cyclic_shift,
-                         resource_type);
+  builder.set_srs_parameters(nof_antenna_ports,
+                             ofdm_symbols,
+                             nof_repetitions,
+                             config_index,
+                             sequence_id,
+                             bandwidth_index,
+                             cyclic_shift,
+                             resource_type);
 
   EXPECT_EQ(nof_antenna_ports, pdu.num_ant_ports);
   EXPECT_EQ(ofdm_symbols, pdu.ofdm_symbols);

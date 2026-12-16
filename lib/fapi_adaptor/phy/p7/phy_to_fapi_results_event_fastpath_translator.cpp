@@ -262,7 +262,7 @@ void phy_to_fapi_results_event_fastpath_translator::notify_crc_indication(const 
                   rsrp);
 
   if (result.n_rapid.has_value()) {
-    builder.set_rapid_parameter(*result.n_rapid);
+    builder.set_rapid(*result.n_rapid);
   }
 
   p7_notifier->on_crc_indication(msg);
@@ -278,7 +278,7 @@ void phy_to_fapi_results_event_fastpath_translator::notify_rx_data_indication(co
   builder.set_pdu(result.rnti, result.harq_id, result.payload);
 
   if (result.n_rapid.has_value()) {
-    builder.set_rapid_parameter(*result.n_rapid);
+    builder.set_rapid(*result.n_rapid);
   }
 
   p7_notifier->on_rx_data_indication(msg);

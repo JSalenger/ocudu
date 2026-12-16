@@ -67,13 +67,13 @@ TEST(dl_pdcch_pdu_builder_test, coreset_0_parameters_select_the_coreset_0_mappin
   EXPECT_EQ(freq_domain, pdu.freq_domain_resource);
 }
 
-TEST(dl_pdcch_pdu_builder_test, interleaver_parameters_select_the_interleaved_mapping)
+TEST(dl_pdcch_pdu_builder_test, interleaved_parameters_select_the_interleaved_mapping)
 {
   freq_resource_bitmap freq_domain = build_freq_domain_resources();
   dl_pdcch_pdu         pdu;
   dl_pdcch_pdu_builder builder(pdu);
 
-  builder.set_interleaver_parameters(test_interleaved_mapping, freq_domain);
+  builder.set_interleaved_parameters(test_interleaved_mapping, freq_domain);
 
   const auto* mapping = std::get_if<dl_pdcch_pdu::mapping_interleaved>(&pdu.mapping);
   ASSERT_NE(mapping, nullptr);
@@ -81,13 +81,13 @@ TEST(dl_pdcch_pdu_builder_test, interleaver_parameters_select_the_interleaved_ma
   EXPECT_EQ(freq_domain, pdu.freq_domain_resource);
 }
 
-TEST(dl_pdcch_pdu_builder_test, non_interleaver_parameters_use_a_reg_bundle_of_six)
+TEST(dl_pdcch_pdu_builder_test, non_interleaved_parameters_use_a_reg_bundle_of_six)
 {
   freq_resource_bitmap freq_domain = build_freq_domain_resources();
   dl_pdcch_pdu         pdu;
   dl_pdcch_pdu_builder builder(pdu);
 
-  builder.set_non_interleaver_parameters(freq_domain);
+  builder.set_non_interleaved_parameters(freq_domain);
 
   const auto* mapping = std::get_if<dl_pdcch_pdu::mapping_non_interleaved>(&pdu.mapping);
   ASSERT_NE(mapping, nullptr);
