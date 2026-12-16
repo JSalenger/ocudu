@@ -153,10 +153,8 @@ public:
   dl_pdsch_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
                                                                 power_control_offset_ss pwr_control_offset_ss)
   {
-    auto& power = pdu.power_config.emplace<dl_pdsch_pdu::power_profile_nr>();
-
-    power.pwr_control_offset_db = pwr_control_offset_db;
-    power.pwr_control_offset_ss = pwr_control_offset_ss;
+    pdu.power_config = dl_pdsch_pdu::power_profile_nr{.pwr_control_offset_db = pwr_control_offset_db,
+                                                      .pwr_control_offset_ss = pwr_control_offset_ss};
 
     return *this;
   }
@@ -166,9 +164,8 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_profile_sss_tx_power_info_parameters(float dmrs_pwr_offset_db, float data_pwr_offset_db)
   {
-    auto& power              = pdu.power_config.emplace<dl_pdsch_pdu::power_profile_sss>();
-    power.data_pwr_offset_db = data_pwr_offset_db;
-    power.dmrs_pwr_offset_db = dmrs_pwr_offset_db;
+    pdu.power_config = dl_pdsch_pdu::power_profile_sss{.dmrs_pwr_offset_db = dmrs_pwr_offset_db,
+                                                       .data_pwr_offset_db = data_pwr_offset_db};
 
     return *this;
   }
@@ -191,8 +188,7 @@ public:
   ///                            Section 7.3.1.6.
   dl_pdsch_pdu_builder& set_vrb_to_prb_non_interleaved_common_ss_parameters(unsigned N_start_coreset)
   {
-    auto& pdu_vrb_to_prb_mapping           = pdu.mapping.emplace<dl_pdsch_pdu::non_interleaved_common_ss>();
-    pdu_vrb_to_prb_mapping.N_start_coreset = N_start_coreset;
+    pdu.mapping = dl_pdsch_pdu::non_interleaved_common_ss{.N_start_coreset = N_start_coreset};
 
     return *this;
   }
@@ -203,7 +199,7 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_vrb_to_prb_non_interleaved_other_parameters()
   {
-    pdu.mapping.emplace<dl_pdsch_pdu::non_interleaved_other>();
+    pdu.mapping = dl_pdsch_pdu::non_interleaved_other{};
 
     return *this;
   }
@@ -218,9 +214,8 @@ public:
   dl_pdsch_pdu_builder& set_vrb_to_prb_interleaved_common_type0_coreset0_parameters(unsigned N_start_coreset,
                                                                                     unsigned N_bwp_init_size)
   {
-    auto& pdu_vrb_to_prb_mapping           = pdu.mapping.emplace<dl_pdsch_pdu::interleaved_common_type0_coreset0>();
-    pdu_vrb_to_prb_mapping.N_start_coreset = N_start_coreset;
-    pdu_vrb_to_prb_mapping.N_bwp_init_size = N_bwp_init_size;
+    pdu.mapping = dl_pdsch_pdu::interleaved_common_type0_coreset0{.N_start_coreset = N_start_coreset,
+                                                                  .N_bwp_init_size = N_bwp_init_size};
 
     return *this;
   }
@@ -235,9 +230,8 @@ public:
   dl_pdsch_pdu_builder& set_vrb_to_prb_interleaved_common_any_coreset0_present_parameters(unsigned N_start_coreset,
                                                                                           unsigned N_bwp_init_size)
   {
-    auto& pdu_vrb_to_prb_mapping = pdu.mapping.emplace<dl_pdsch_pdu::interleaved_common_any_coreset0_present>();
-    pdu_vrb_to_prb_mapping.N_start_coreset = N_start_coreset;
-    pdu_vrb_to_prb_mapping.N_bwp_init_size = N_bwp_init_size;
+    pdu.mapping = dl_pdsch_pdu::interleaved_common_any_coreset0_present{.N_start_coreset = N_start_coreset,
+                                                                        .N_bwp_init_size = N_bwp_init_size};
 
     return *this;
   }
@@ -247,7 +241,7 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_vrb_to_prb_interleaved_other_parameters()
   {
-    pdu.mapping.emplace<dl_pdsch_pdu::interleaved_other>();
+    pdu.mapping = dl_pdsch_pdu::interleaved_other{};
 
     return *this;
   }

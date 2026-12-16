@@ -62,12 +62,10 @@ public:
                                             std::optional<float>           preamble_snr_dB)
 
   {
-    auto& preamble = pdu.preambles.emplace_back();
-
-    preamble.preamble_index        = preamble_index;
-    preamble.timing_advance_offset = timing_advance_offset;
-    preamble.preamble_pwr          = preamble_power;
-    preamble.preamble_snr_dB       = preamble_snr_dB;
+    pdu.preambles.push_back(rach_indication_pdu_preamble{.preamble_index        = preamble_index,
+                                                         .timing_advance_offset = timing_advance_offset,
+                                                         .preamble_pwr          = preamble_power,
+                                                         .preamble_snr_dB       = preamble_snr_dB});
 
     return *this;
   }

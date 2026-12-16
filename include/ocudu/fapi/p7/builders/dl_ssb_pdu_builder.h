@@ -41,8 +41,7 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
   dl_ssb_pdu_builder& set_profile_nr_tx_power_info_parameters(ssb_pss_to_sss_epre beta_pss)
   {
-    auto& power    = pdu.power_config.emplace<dl_ssb_pdu::power_profile_nr>();
-    power.beta_pss = beta_pss;
+    pdu.power_config = dl_ssb_pdu::power_profile_nr{.beta_pss = beta_pss};
 
     return *this;
   }
@@ -52,8 +51,7 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU maintenance FAPIv3.
   dl_ssb_pdu_builder& set_profile_sss_tx_power_info_parameters(float beta_pss_db)
   {
-    auto& power       = pdu.power_config.emplace<dl_ssb_pdu::power_profile_sss>();
-    power.beta_pss_db = beta_pss_db;
+    pdu.power_config = dl_ssb_pdu::power_profile_sss{.beta_pss_db = beta_pss_db};
 
     return *this;
   }

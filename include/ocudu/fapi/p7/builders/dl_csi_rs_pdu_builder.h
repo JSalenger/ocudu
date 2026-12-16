@@ -82,10 +82,8 @@ public:
   dl_csi_rs_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
                                                                  power_control_offset_ss pwr_control_offset_ss)
   {
-    auto& power = pdu.power_config.emplace<dl_csi_rs_pdu::power_profile_nr>();
-
-    power.pwr_control_offset_db = pwr_control_offset_db;
-    power.pwr_control_offset_ss = pwr_control_offset_ss;
+    pdu.power_config = dl_csi_rs_pdu::power_profile_nr{.pwr_control_offset_db = pwr_control_offset_db,
+                                                       .pwr_control_offset_ss = pwr_control_offset_ss};
 
     return *this;
   }
@@ -96,8 +94,7 @@ public:
   /// FAPIv3.
   dl_csi_rs_pdu_builder& set_profile_sss_tx_power_info_parameters(float pwr_offset_db)
   {
-    auto& power         = pdu.power_config.emplace<dl_csi_rs_pdu::power_profile_sss>();
-    power.pwr_offset_db = pwr_offset_db;
+    pdu.power_config = dl_csi_rs_pdu::power_profile_sss{.pwr_offset_db = pwr_offset_db};
 
     return *this;
   }

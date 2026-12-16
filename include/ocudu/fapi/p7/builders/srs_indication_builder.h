@@ -56,10 +56,10 @@ public:
                                                                 std::optional<float>           azimuth_aoa_deg,
                                                                 std::optional<float>           zenith_aoa_deg)
   {
-    pdu.positioning = std::make_optional<srs_positioning_report>({.ul_relative_toa = ul_relative_toa,
-                                                                  .rsrp            = rsrp,
-                                                                  .azimuth_aoa_deg = azimuth_aoa_deg,
-                                                                  .zenith_aoa_deg  = zenith_aoa_deg});
+    pdu.positioning = srs_positioning_report{.ul_relative_toa = ul_relative_toa,
+                                             .rsrp            = rsrp,
+                                             .azimuth_aoa_deg = azimuth_aoa_deg,
+                                             .zenith_aoa_deg  = zenith_aoa_deg};
 
     return *this;
   }

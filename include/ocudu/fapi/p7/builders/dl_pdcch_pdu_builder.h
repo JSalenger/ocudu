@@ -52,10 +52,9 @@ public:
   /// \brief Sets the profile NR Tx power info parameters of the DCI PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table DCI PDU.
-  dl_dci_pdu_builder& set_profile_nr_tx_power_info_parameters(int power_control_offset_ss_dB)
+  dl_dci_pdu_builder& set_profile_nr_tx_power_info_parameters(int8_t power_control_offset_ss_db)
   {
-    auto& power                      = pdu.power_config.emplace<dl_dci_pdu::power_profile_nr>();
-    power.power_control_offset_ss_db = power_control_offset_ss_dB;
+    pdu.power_config = dl_dci_pdu::power_profile_nr{.power_control_offset_ss_db = power_control_offset_ss_db};
 
     return *this;
   }
@@ -65,9 +64,8 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU maintenance FAPIv3.
   dl_dci_pdu_builder& set_profile_sss_tx_power_info_parameters(float dmrs_power_offset_db, float data_power_offset_db)
   {
-    auto& power                = pdu.power_config.emplace<dl_dci_pdu::power_profile_sss>();
-    power.dmrs_power_offset_db = dmrs_power_offset_db;
-    power.data_power_offset_db = data_power_offset_db;
+    pdu.power_config = dl_dci_pdu::power_profile_sss{.dmrs_power_offset_db = dmrs_power_offset_db,
+                                                     .data_power_offset_db = data_power_offset_db};
 
     return *this;
   }
@@ -153,8 +151,7 @@ public:
                                                  freq_resource_bitmap                            freq_domain_resource)
   {
     pdu.freq_domain_resource = freq_domain_resource;
-    auto& mapping            = pdu.mapping.emplace<dl_pdcch_pdu::mapping_coreset_0>();
-    mapping.interleaved      = interleaved;
+    pdu.mapping              = dl_pdcch_pdu::mapping_coreset_0{.interleaved = interleaved};
 
     return *this;
   }
@@ -166,8 +163,7 @@ public:
                                                    freq_resource_bitmap                            freq_domain_resource)
   {
     pdu.freq_domain_resource = freq_domain_resource;
-    auto& mapping            = pdu.mapping.emplace<dl_pdcch_pdu::mapping_interleaved>();
-    mapping.interleaved      = interleaved;
+    pdu.mapping              = dl_pdcch_pdu::mapping_interleaved{.interleaved = interleaved};
 
     return *this;
   }
@@ -180,8 +176,7 @@ public:
     pdu.freq_domain_resource = freq_domain_resource;
     // The REG bundle size is 6 for non-interleaved CCE-to-REG mapping, as per TS 38.211 Section 7.3.2.2.
     static constexpr auto NON_INTERLEAVED_REG_BUNDLE_SIZE = 6U;
-    auto&                 mapping = pdu.mapping.emplace<dl_pdcch_pdu::mapping_non_interleaved>();
-    mapping.reg_bundle_sz         = NON_INTERLEAVED_REG_BUNDLE_SIZE;
+    pdu.mapping = dl_pdcch_pdu::mapping_non_interleaved{.reg_bundle_sz = NON_INTERLEAVED_REG_BUNDLE_SIZE};
 
     return *this;
   }

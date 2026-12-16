@@ -66,8 +66,7 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_transform_precoding_enabled_parameters(uint16_t pusch_dmrs_identity)
   {
-    auto& transform_precoding = pdu.transform_precoding.emplace<ul_pusch_pdu::transform_precoding_enabled>();
-    transform_precoding.pusch_dmrs_identity = pusch_dmrs_identity;
+    pdu.transform_precoding = ul_pusch_pdu::transform_precoding_enabled{.pusch_dmrs_identity = pusch_dmrs_identity};
 
     return *this;
   }
@@ -77,8 +76,8 @@ public:
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2, in table PUSCH PDU.
   ul_pusch_pdu_builder& set_transform_precoding_disabled_parameters(uint8_t num_dmrs_cdm_grps_no_data)
   {
-    auto& transform_precoding = pdu.transform_precoding.emplace<ul_pusch_pdu::transform_precoding_disabled>();
-    transform_precoding.num_dmrs_cdm_grps_no_data = num_dmrs_cdm_grps_no_data;
+    pdu.transform_precoding =
+        ul_pusch_pdu::transform_precoding_disabled{.num_dmrs_cdm_grps_no_data = num_dmrs_cdm_grps_no_data};
 
     return *this;
   }
@@ -175,8 +174,8 @@ public:
   ul_pusch_pdu_builder&
   set_data_parameters(uint8_t rv_index, harq_id_t harq_process_id, bool new_data, units::bytes tb_size)
   {
-    pdu.pusch_data = std::make_optional(ul_pusch_data{
-        .rv_index = rv_index, .harq_process_id = harq_process_id, .new_data = new_data, .tb_size = tb_size});
+    pdu.pusch_data = ul_pusch_data{
+        .rv_index = rv_index, .harq_process_id = harq_process_id, .new_data = new_data, .tb_size = tb_size};
 
     return *this;
   }
@@ -191,12 +190,12 @@ public:
                                            uint8_t           beta_offset_csi1,
                                            uint8_t           beta_offset_csi2)
   {
-    pdu.pusch_uci = std::make_optional(ul_pusch_uci{.harq_ack_bit         = harq_ack_bit,
-                                                    .csi_part1_bit        = csi_part1_bit,
-                                                    .alpha_scaling        = alpha_scaling,
-                                                    .beta_offset_harq_ack = beta_offset_harq_ack,
-                                                    .beta_offset_csi1     = beta_offset_csi1,
-                                                    .beta_offset_csi2     = beta_offset_csi2});
+    pdu.pusch_uci = ul_pusch_uci{.harq_ack_bit         = harq_ack_bit,
+                                 .csi_part1_bit        = csi_part1_bit,
+                                 .alpha_scaling        = alpha_scaling,
+                                 .beta_offset_harq_ack = beta_offset_harq_ack,
+                                 .beta_offset_csi1     = beta_offset_csi1,
+                                 .beta_offset_csi2     = beta_offset_csi2};
 
     return *this;
   }
@@ -218,8 +217,8 @@ public:
   ul_pusch_pdu_builder& set_tti_bundling_parameters(uint8_t tb_over_ms_num_total_slots,
                                                     uint8_t tb_over_ms_remaining_slots)
   {
-    pdu.repetitions.emplace(ul_pusch_pdu::tti_bundling{.tb_over_ms_num_total_slots = tb_over_ms_num_total_slots,
-                                                       .tb_over_ms_remaining_slots = tb_over_ms_remaining_slots});
+    pdu.repetitions = ul_pusch_pdu::tti_bundling{.tb_over_ms_num_total_slots = tb_over_ms_num_total_slots,
+                                                 .tb_over_ms_remaining_slots = tb_over_ms_remaining_slots};
 
     return *this;
   }
