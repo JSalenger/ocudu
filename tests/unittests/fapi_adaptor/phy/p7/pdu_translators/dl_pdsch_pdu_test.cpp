@@ -179,7 +179,7 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
                         .set_codeword_generation_parameters(nid_pdsch, 0, ref_point)
                         .set_dmrs_parameters(
                             dl_dmrs_symbol, config_type, scrambling_id, n_scid, dmrs_cdm_grps_no_data, dmrs_ports)
-                        .set_codeword_parameters(tb_size_lbrm_bytes)
+                        .set_tb_size_lbrm(tb_size_lbrm_bytes)
                         .set_number_of_csi_puds(nof_csi_pdus_for_rm);
 
                     auto builder_cw = builder.add_codeword();

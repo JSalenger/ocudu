@@ -92,8 +92,8 @@ public:
     return *this;
   }
 
-  /// Sets the PDCCH context parameters.
-  dl_dci_pdu_builder
+  /// Sets the PDCCH context parameters and returns a reference to the builder.
+  dl_dci_pdu_builder&
   set_context_parameters(search_space_id ss_id, const char* dci_format, std::optional<unsigned> harq_feedback_timing)
   {
     pdu.context = pdcch_context(ss_id, dci_format, harq_feedback_timing);

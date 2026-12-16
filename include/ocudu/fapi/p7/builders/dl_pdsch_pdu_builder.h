@@ -240,10 +240,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets the codeword parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the transport block size for limited buffer rate matching (TBS_LBRM) of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
-  dl_pdsch_pdu_builder& set_codeword_parameters(units::bytes tb_size_lbrm)
+  dl_pdsch_pdu_builder& set_tb_size_lbrm(units::bytes tb_size_lbrm)
   {
     pdu.tb_size_lbrm = tb_size_lbrm;
 

@@ -38,7 +38,7 @@ static void fill_codewords(fapi::dl_pdsch_pdu_builder& builder,
   // NOTE: MAC uses the value of the target code rate x[1024], as per TS 38.214, Section 5.1.3.1, table 5.1.3.1-1.
   float R = cw.mcs_descr.get_normalised_target_code_rate();
   builder.set_ldpc_base_graph(get_ldpc_base_graph(R, units::bytes{cw.tb_size_bytes}.to_bits()))
-      .set_codeword_parameters(tbs_lbrm);
+      .set_tb_size_lbrm(tbs_lbrm);
 }
 
 static void fill_codeword_information(fapi::dl_pdsch_pdu_builder& builder,

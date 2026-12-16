@@ -271,7 +271,7 @@ TEST(dl_pdsch_pdu_builder_test, lbrm_transport_block_size_is_stored)
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.set_codeword_parameters(tb_size_lbrm);
+  builder.set_tb_size_lbrm(tb_size_lbrm);
 
   EXPECT_EQ(tb_size_lbrm, pdu.tb_size_lbrm);
 }
