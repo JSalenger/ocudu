@@ -213,7 +213,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   // Note: As defined in TS38.214 Section 5.1.2.3, DCI format 1_0 uses bundle size of 2.
   fill_frequency_allocation(builder, mac_pdu.pdsch_cfg.rbs, mac_pdu.pdsch_cfg.vrb_prb_mapping);
 
-  builder.set_number_of_csi_puds(nof_csi_pdus);
+  builder.set_number_of_csi_pdus(nof_csi_pdus);
 
   // Get the VRB-to-PRB mapping from the DCI.
   fill_pdsch_vrb_to_prb_configuration(builder, mac_pdu.pdsch_cfg);
@@ -247,7 +247,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   // Note: As defined in TS38.214 Section 5.1.2.3, DCI format 1_0 uses bundle size of 2.
   fill_frequency_allocation(builder, mac_pdu.pdsch_cfg.rbs, mac_pdu.pdsch_cfg.vrb_prb_mapping);
 
-  builder.set_number_of_csi_puds(nof_csi_pdus);
+  builder.set_number_of_csi_pdus(nof_csi_pdus);
 
   // Get the VRB-to-PRB mapping from the DCI.
   fill_pdsch_vrb_to_prb_configuration(builder, mac_pdu.pdsch_cfg);
@@ -284,7 +284,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   // Fill PDSCH context for logging.
   builder.set_context_vendor_specific(mac_pdu.pdsch_cfg.harq_id, mac_pdu.context.k1, mac_pdu.context.nof_retxs);
 
-  builder.set_number_of_csi_puds(nof_csi_pdus);
+  builder.set_number_of_csi_pdus(nof_csi_pdus);
 
   // Get the VRB-to-PRB mapping from the DCI.
   fill_pdsch_vrb_to_prb_configuration(builder, mac_pdu.pdsch_cfg);
@@ -317,7 +317,7 @@ void ocudu::fapi_adaptor::convert_pdsch_mac_to_fapi(fapi::dl_pdsch_pdu_builder& 
   // Note: As defined in TS38.214 Section 5.1.2.3, DCI format 1_0 uses bundle size of 2.
   fill_frequency_allocation(builder, mac_pdu.pdsch_cfg.rbs, mac_pdu.pdsch_cfg.vrb_prb_mapping);
 
-  builder.set_number_of_csi_puds(nof_csi_pdus);
+  builder.set_number_of_csi_pdus(nof_csi_pdus);
 
   // Get the VRB-to-PRB mapping from the DCI.
   fill_pdsch_vrb_to_prb_configuration(builder, mac_pdu.pdsch_cfg);

@@ -253,7 +253,7 @@ public:
   /// \brief Sets the number of CSI-RS PDUs for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
-  dl_pdsch_pdu_builder& set_number_of_csi_puds(uint16_t nof_csi_pdus)
+  dl_pdsch_pdu_builder& set_number_of_csi_pdus(uint16_t nof_csi_pdus)
   {
     pdu.nof_csi_pdus_for_rm = nof_csi_pdus;
 

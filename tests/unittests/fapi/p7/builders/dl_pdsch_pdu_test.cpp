@@ -283,7 +283,7 @@ TEST(dl_pdsch_pdu_builder_test, number_of_csi_pdus_for_rate_matching_is_stored)
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.set_number_of_csi_puds(nof_csi_pdus);
+  builder.set_number_of_csi_pdus(nof_csi_pdus);
 
   EXPECT_EQ(nof_csi_pdus, pdu.nof_csi_pdus_for_rm);
 }
