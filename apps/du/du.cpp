@@ -449,7 +449,12 @@ int main(int argc, char** argv)
   // Configure the remote commands and start the service.
   if (remote_control_server) {
     remote_control_server->add_commands(du_inst_and_cmds.commands.remote);
-    remote_control_server->get_operation_controller().start();
+    if (!remote_control_server->get_operation_controller().start()) {
+      report_error("Remote control server cannot listen on {}:{}. Check remote_control.bind_addr and "
+                   "remote_control.port.\n",
+                   du_cfg.remote_control_config.bind_addr,
+                   du_cfg.remote_control_config.port);
+    }
   }
 
   // Start processing.

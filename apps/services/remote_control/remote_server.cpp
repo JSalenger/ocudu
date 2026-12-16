@@ -42,6 +42,7 @@ class remote_server_impl : public remote_server,
   const std::string         bind_addr;
   const unsigned            port;
   const bool                enable_metrics_subscription;
+  ocudulog::basic_logger&   logger;
   unique_thread             thread;
   std::atomic<uWS::App*>    server;
   std::atomic<uWS::Loop*>   server_loop;
@@ -99,8 +100,11 @@ class remote_server_impl : public remote_server,
   };
 
 public:
-  remote_server_impl(const std::string& bind_addr_, unsigned port_, bool enable_metrics_subscription_) :
-    bind_addr(bind_addr_), port(port_), enable_metrics_subscription(enable_metrics_subscription_)
+  remote_server_impl(const std::string&      bind_addr_,
+                     unsigned                port_,
+                     bool                    enable_metrics_subscription_,
+                     ocudulog::basic_logger& logger_) :
+    bind_addr(bind_addr_), port(port_), enable_metrics_subscription(enable_metrics_subscription_), logger(logger_)
   {
     if (enable_metrics_subscription) {
       // Add the metrics subscription commands.
@@ -119,10 +123,11 @@ public:
   remote_server_metrics_gateway* get_metrics_gateway() override { return enable_metrics_subscription ? this : nullptr; }
 
   // See interface for documentation.
-  void start() override
+  bool start() override
   {
+    bool       listening = false;
     sync_event start_event;
-    thread = unique_thread("ws_server", [this, token = start_event.get_token()]() mutable {
+    thread = unique_thread("ws_server", [this, &listening, token = start_event.get_token()]() mutable {
       uWS::App ws_server;
       ws_server
           .ws<dummy_type>(
@@ -152,13 +157,17 @@ public:
                      ws->send(response, uWS::OpCode::TEXT, false);
                    },
                .close = [this](socket_type* ws, int, std::string_view) { metrics_subscribers.erase(ws); }})
-          .listen(bind_addr, port, [this](auto* listen_socket) {
-            if (listen_socket) {
-              fmt::println("Remote control server listening on {}:{}", bind_addr, port);
-            } else {
-              fmt::println("Remote control server cannot listen on {}:{}", bind_addr, port);
-            }
+          // An exclusive port makes a port already bound by another process a listen failure. Without it, both
+          // processes share the port and the kernel splits the incoming connections between them.
+          .listen(bind_addr, port, LIBUS_LISTEN_EXCLUSIVE_PORT, [&listening](auto* listen_socket) {
+            listening = listen_socket != nullptr;
           });
+
+      if (!listening) {
+        // The loop and the server are destroyed when this thread exits, so they are never published.
+        token.reset();
+        return;
+      }
 
       server      = &ws_server;
       server_loop = uWS::Loop::get();
@@ -167,6 +176,21 @@ public:
     });
 
     start_event.wait();
+
+    if (!listening) {
+      thread.join();
+      // Makes metrics sent from now on return early, as there is no loop to defer them to.
+      stop_control.stop();
+      logger.error("Remote control server cannot listen on {}:{}. Check that remote_control.bind_addr is an address "
+                   "of this host and that the port is free",
+                   bind_addr,
+                   port);
+      return false;
+    }
+
+    fmt::println("Remote control server listening on {}:{}", bind_addr, port);
+    logger.info("Remote control server listening on {}:{}", bind_addr, port);
+    return true;
   }
 
   // See interface for documentation.
@@ -259,5 +283,6 @@ std::unique_ptr<remote_server> ocudu::app_services::create_remote_server(const r
     return nullptr;
   }
 
-  return std::make_unique<remote_server_impl>(cfg.bind_addr, cfg.port, cfg.enable_metrics_subscription);
+  return std::make_unique<remote_server_impl>(
+      cfg.bind_addr, cfg.port, cfg.enable_metrics_subscription, ocudulog::fetch_basic_logger("APP"));
 }

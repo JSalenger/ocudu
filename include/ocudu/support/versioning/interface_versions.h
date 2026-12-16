@@ -17,6 +17,6 @@ constexpr const char* metrics_interface_version = "1.6";
 
 /// Version of the remote control interface: the JSON request and response envelope, the command names, their
 /// parameters and their results.
-constexpr const char* remote_control_interface_version = "1.0";
+constexpr const char* remote_control_interface_version = "1.1";
 
 } // namespace ocudu

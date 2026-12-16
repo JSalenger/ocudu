@@ -22,8 +22,8 @@ class remote_server_operation_controller
 public:
   virtual ~remote_server_operation_controller() = default;
 
-  /// Starts listening new requests.
-  virtual void start() = 0;
+  /// Starts listening for new requests. Returns false if the server cannot listen.
+  [[nodiscard]] virtual bool start() = 0;
 
   /// Stops listening new requests.
   virtual void stop() = 0;

@@ -457,7 +457,12 @@ int main(int argc, char** argv)
       std::chrono::milliseconds(cu_up_cfg.metrics_cfg.metrics_service_cfg.app_usage_report_period));
 
   if (remote_control_server) {
-    remote_control_server->get_operation_controller().start();
+    if (!remote_control_server->get_operation_controller().start()) {
+      report_error("Remote control server cannot listen on {}:{}. Check remote_control.bind_addr and "
+                   "remote_control.port.\n",
+                   cu_up_cfg.remote_control_config.bind_addr,
+                   cu_up_cfg.remote_control_config.port);
+    }
   }
 
   o_cuup_unit.unit->get_operation_controller().start();

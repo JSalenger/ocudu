@@ -13,3 +13,12 @@ target_link_libraries(remote_command_dispatcher_test
         GTest::gtest
         ocudu_gtest_main)
 gtest_discover_tests(remote_command_dispatcher_test)
+
+add_executable(remote_server_test remote_server_test.cpp)
+target_include_directories(remote_server_test PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/external)
+target_link_libraries(remote_server_test
+        ocudu_remote_control_app_service
+        ocudu_support
+        GTest::gtest
+        ocudu_gtest_main)
+gtest_discover_tests(remote_server_test)

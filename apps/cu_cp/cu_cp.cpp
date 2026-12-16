@@ -395,7 +395,12 @@ int main(int argc, char** argv)
   // Configure the remote commands and start the service.
   if (remote_control_server) {
     remote_control_server->add_commands(o_cucp_unit.commands.remote);
-    remote_control_server->get_operation_controller().start();
+    if (!remote_control_server->get_operation_controller().start()) {
+      report_error("Remote control server cannot listen on {}:{}. Check remote_control.bind_addr and "
+                   "remote_control.port.\n",
+                   cu_cp_cfg.remote_control_config.bind_addr,
+                   cu_cp_cfg.remote_control_config.port);
+    }
   }
 
   // Connect F1-C to O-CU-CP and start listening for new F1-C connection requests.
