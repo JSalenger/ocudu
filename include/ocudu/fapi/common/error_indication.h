@@ -62,7 +62,7 @@ struct formatter<ocudu::fapi::error_indication> {
     if (msg.slot) {
       format_to(ctx.out(), " slot={}", *msg.slot);
     }
-    format_to(ctx.out(), " error_code={} msg_id={}", underlying(msg.error_code), underlying(msg.message_id));
+    format_to(ctx.out(), " error_code={:#x} msg_id={:#04x}", underlying(msg.error_code), underlying(msg.message_id));
     if (msg.expected_slot) {
       format_to(ctx.out(), " expected_slot={}", *msg.expected_slot);
     }

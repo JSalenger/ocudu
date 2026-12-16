@@ -56,7 +56,7 @@ struct formatter<ocudu::fapi::dl_ssb_pdu> {
   auto format(const ocudu::fapi::dl_ssb_pdu& pdu, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "\n\t- SSB pci={} ssb_block_index={} k_ssb={} offset_point_a={} bch_payload={} "
+              "\n\t- SSB pci={} ssb_block_index={} k_ssb={} offset_point_a={} bch_payload={:#08x} "
               "ssb_pattern_case={} scs_khz={} L_max={} precoding_and_beamforming.beams={}",
               pdu.phys_cell_id,
               pdu.ssb_block_index,
