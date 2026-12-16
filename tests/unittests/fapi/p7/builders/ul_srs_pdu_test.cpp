@@ -36,18 +36,16 @@ TEST(ul_srs_pdu_builder_test, bwp_parameters_are_stored)
   EXPECT_EQ(cp, pdu.cp);
 }
 
-TEST(ul_srs_pdu_builder_test, timing_parameters_are_stored)
+TEST(ul_srs_pdu_builder_test, periodicity_parameters_are_stored)
 {
-  static constexpr unsigned time_start_position = 8;
-  static constexpr unsigned t_offset            = 17;
-  static constexpr auto     t_srs               = srs_periodicity::sl20;
+  static constexpr unsigned        t_offset = 17;
+  static constexpr srs_periodicity t_srs    = srs_periodicity::sl20;
 
   ul_srs_pdu         pdu;
   ul_srs_pdu_builder builder(pdu);
 
-  builder.set_timing_parameters(time_start_position, t_srs, t_offset);
+  builder.set_periodicity_parameters(t_srs, t_offset);
 
-  EXPECT_EQ(time_start_position, pdu.time_start_position);
   EXPECT_EQ(t_srs, pdu.t_srs);
   EXPECT_EQ(t_offset, pdu.t_offset);
 }

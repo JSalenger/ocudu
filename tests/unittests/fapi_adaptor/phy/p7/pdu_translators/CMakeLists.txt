@@ -40,3 +40,12 @@ add_executable(fapi_phy_pusch_adaptor_test ul_pusch_pdu_test.cpp)
 target_link_libraries(fapi_phy_pusch_adaptor_test ocudu_fapi_phy_message_adaptors ocudu_fapi_uci_part2_tools gtest gtest_main ocudu_fapi_message_builder_test_helpers ocudulog)
 target_include_directories(fapi_phy_pusch_adaptor_test PRIVATE ${CMAKE_SOURCE_DIR}/lib/fapi_adaptor/phy/p7/pdu_translators ${CMAKE_SOURCE_DIR}/tests/unittests/fapi)
 gtest_discover_tests(fapi_phy_pusch_adaptor_test)
+
+add_executable(fapi_phy_srs_adaptor_test ul_srs_pdu_test.cpp)
+target_link_libraries(fapi_phy_srs_adaptor_test PRIVATE
+        ocudu_fapi_phy_message_adaptors
+        ocudulog
+        gtest
+        gtest_main)
+target_include_directories(fapi_phy_srs_adaptor_test PRIVATE ${CMAKE_SOURCE_DIR}/lib/fapi_adaptor/phy/p7/pdu_translators)
+gtest_discover_tests(fapi_phy_srs_adaptor_test)

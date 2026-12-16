@@ -26,7 +26,6 @@ struct ul_srs_pdu {
   srs_resource_configuration::one_two_four_enum num_ant_ports;
   ofdm_symbol_range                             ofdm_symbols;
   srs_nof_symbols                               num_repetitions;
-  uint8_t                                       time_start_position;
   uint8_t                                       config_index;
   uint16_t                                      sequence_id;
   uint8_t                                       bandwidth_index;
@@ -69,7 +68,7 @@ struct formatter<ocudu::fapi::ul_srs_pdu> {
                      to_string(pdu.scs),
                      pdu.cp.to_string(),
                      underlying(pdu.num_ant_ports),
-                     pdu.time_start_position,
+                     pdu.ofdm_symbols.start(),
                      pdu.ofdm_symbols.length(),
                      pdu.config_index,
                      pdu.sequence_id,

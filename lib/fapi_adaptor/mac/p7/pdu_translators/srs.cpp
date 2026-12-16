@@ -19,7 +19,7 @@ void fapi_adaptor::convert_srs_mac_to_fapi(fapi::ul_srs_pdu_builder& builder, co
       .set_frequency_parameters(
           mac_pdu.freq_position, mac_pdu.freq_shift, mac_pdu.freq_hopping, mac_pdu.group_or_seq_hopping)
       .set_comb_parameters(mac_pdu.tx_comb, mac_pdu.comb_offset)
-      .set_timing_parameters(mac_pdu.symbols.start(), mac_pdu.t_srs_period, mac_pdu.t_offset)
+      .set_periodicity_parameters(mac_pdu.t_srs_period, mac_pdu.t_offset)
       .set_srs_parameters(static_cast<srs_resource_configuration::one_two_four_enum>(mac_pdu.nof_antenna_ports),
                           mac_pdu.symbols,
                           mac_pdu.nof_repetitions,

@@ -39,14 +39,13 @@ public:
     return *this;
   }
 
-  /// \brief Sets the SRS PDU timing parameters and returns a reference to the builder.
+  /// \brief Sets the SRS PDU periodicity and slot offset parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table SRS PDU.
-  ul_srs_pdu_builder& set_timing_parameters(uint8_t time_start_position, srs_periodicity t_srs, uint16_t t_offset)
+  ul_srs_pdu_builder& set_periodicity_parameters(srs_periodicity t_srs, uint16_t t_offset)
   {
-    pdu.time_start_position = time_start_position;
-    pdu.t_srs               = t_srs;
-    pdu.t_offset            = t_offset;
+    pdu.t_srs    = t_srs;
+    pdu.t_offset = t_offset;
 
     return *this;
   }

@@ -37,7 +37,6 @@ TEST(mac_to_fapi_srs_pdu_test, pdu_fields_are_converted)
   EXPECT_EQ(mac_pdu.nof_antenna_ports, static_cast<uint8_t>(fapi_pdu.num_ant_ports));
   EXPECT_EQ(mac_pdu.symbols, fapi_pdu.ofdm_symbols);
   EXPECT_EQ(mac_pdu.nof_repetitions, fapi_pdu.num_repetitions);
-  EXPECT_EQ(mac_pdu.symbols.start(), fapi_pdu.time_start_position);
   EXPECT_EQ(mac_pdu.config_index, fapi_pdu.config_index);
   EXPECT_EQ(mac_pdu.sequence_id, fapi_pdu.sequence_id);
   EXPECT_EQ(mac_pdu.bw_index, fapi_pdu.bandwidth_index);
@@ -55,15 +54,17 @@ TEST(mac_to_fapi_srs_pdu_test, pdu_fields_are_converted)
   EXPECT_EQ(mac_pdu.positioning_report_requested, fapi_pdu.enable_positioning_report);
 }
 
-TEST(mac_to_fapi_srs_pdu_test, time_start_position_is_the_first_srs_symbol)
+TEST(mac_to_fapi_srs_pdu_test, ofdm_symbols_start_at_the_first_srs_symbol)
 {
+  static constexpr unsigned first_symbol = 10;
+
   srs_info_helper pdu_test = build_valid_srs_pdu();
-  pdu_test.pdu.symbols     = ofdm_symbol_range{10, 12};
+  pdu_test.pdu.symbols     = ofdm_symbol_range{first_symbol, 12};
 
   fapi::ul_srs_pdu fapi_pdu = convert_srs(pdu_test.pdu);
 
-  // FAPI carries the starting symbol l0, so that the MAC translates the RRC start position into it.
-  EXPECT_EQ(10U, fapi_pdu.time_start_position);
+  // FAPI carries the starting symbol l0 as the start of the SRS symbols.
+  EXPECT_EQ(first_symbol, fapi_pdu.ofdm_symbols.start());
   EXPECT_EQ(pdu_test.pdu.symbols, fapi_pdu.ofdm_symbols);
 }
 
