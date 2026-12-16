@@ -46,7 +46,7 @@ static void fill_format1_parameters(fapi::ul_pucch_format_1_pdu_builder& builder
   const auto& res_f1 = std::get<pucch_resource::f1_config>(mac_pdu.res->format_params);
   builder.set_hopping_parameters(f1.n_id_hopping)
       .set_cyclic_shift_parameters(res_f1.initial_cyclic_shift)
-      .set_time_domain_parameters(res_f1.time_domain_occ)
+      .set_occ_parameters(res_f1.time_domain_occ)
       .set_payload_parameters(convert_sr_bits_to_unsigned(mac_pdu.uci_bits.sr_bits),
                               units::bits(mac_pdu.uci_bits.harq_ack_nof_bits));
 }

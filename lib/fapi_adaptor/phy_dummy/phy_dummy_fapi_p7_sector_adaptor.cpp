@@ -433,7 +433,7 @@ void phy_dummy_fapi_p7_sector_adaptor::notify_pucch_indication(slot_point slot, 
   if (pucch.format == pucch_format::FORMAT_0 || pucch.format == pucch_format::FORMAT_1) {
     fapi::uci_pucch_pdu_format_0_1_builder builder_pdu = builder.select_pucch_pdu_format_0_1();
     builder_pdu.set_ue_specific_parameters(pucch.rnti).set_format(pucch.format);
-    builder_pdu.set_time_advance(time_advance).set_metrics_parameters(ul_sinr_dB, std::nullopt, std::nullopt);
+    builder_pdu.set_metrics_parameters(ul_sinr_dB, time_advance, std::nullopt, std::nullopt);
     if (pucch.sr_bits.value() > 0) {
       builder_pdu.set_sr_parameters(false);
     }

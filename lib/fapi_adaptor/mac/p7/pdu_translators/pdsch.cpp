@@ -63,10 +63,10 @@ static void
 fill_frequency_allocation(fapi::dl_pdsch_pdu_builder& builder, const vrb_alloc& rbs, vrb_to_prb::mapping_type mapping)
 {
   if (rbs.is_type0()) {
-    builder.set_frequency_allocation_type_0(rbs.type0());
+    builder.set_frequency_allocation_type_0_parameters(rbs.type0());
     return;
   }
-  builder.set_frequency_allocation_type_1(rbs.type1(), mapping);
+  builder.set_frequency_allocation_type_1_parameters(rbs.type1(), mapping);
 }
 
 static void fill_time_allocation(fapi::dl_pdsch_pdu_builder& builder, const ofdm_symbol_range& symbols)

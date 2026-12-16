@@ -141,8 +141,7 @@ TEST(uci_pucch_pdu_format_0_1_builder_test, metrics_with_values_are_stored)
   uci_pucch_pdu_format_0_1         pdu;
   uci_pucch_pdu_format_0_1_builder builder(pdu);
 
-  builder.set_time_advance(metrics.timing_advance_offset)
-      .set_metrics_parameters(metrics.ul_sinr_metric_dB, metrics.rssi, metrics.rsrp);
+  builder.set_metrics_parameters(metrics.ul_sinr_metric_dB, metrics.timing_advance_offset, metrics.rssi, metrics.rsrp);
 
   expect_metrics_eq(metrics, pdu);
 }
@@ -152,7 +151,7 @@ TEST(uci_pucch_pdu_format_0_1_builder_test, metrics_without_values_are_empty)
   uci_pucch_pdu_format_0_1         pdu;
   uci_pucch_pdu_format_0_1_builder builder(pdu);
 
-  builder.set_time_advance(std::nullopt).set_metrics_parameters(std::nullopt, std::nullopt, std::nullopt);
+  builder.set_metrics_parameters(std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
   expect_metrics_eq(uci_metrics{}, pdu);
 }

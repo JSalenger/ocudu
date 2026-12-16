@@ -123,7 +123,7 @@ TEST(dl_pdsch_pdu_builder_test, frequency_allocation_type_1_stores_the_vrbs_and_
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.set_frequency_allocation_type_1(vrbs, mapping);
+  builder.set_frequency_allocation_type_1_parameters(vrbs, mapping);
 
   const auto* alloc = std::get_if<resource_allocation_type_1>(&pdu.resource_alloc);
   ASSERT_NE(alloc, nullptr);
@@ -139,8 +139,8 @@ TEST(dl_pdsch_pdu_builder_test, frequency_allocation_type_0_stores_the_vrbs_with
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);
 
-  builder.set_frequency_allocation_type_1({0, 1}, vrb_to_prb::mapping_type::interleaved_n4)
-      .set_frequency_allocation_type_0(vrbs);
+  builder.set_frequency_allocation_type_1_parameters({0, 1}, vrb_to_prb::mapping_type::interleaved_n4)
+      .set_frequency_allocation_type_0_parameters(vrbs);
 
   const auto* alloc = std::get_if<resource_allocation_type_0>(&pdu.resource_alloc);
   ASSERT_NE(alloc, nullptr);

@@ -192,8 +192,8 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
 
                     builder_cw.set_codeword_parameters(qam_mod, mcs, mcs_table, rv_index, tb_size);
 
-                    builder.set_frequency_allocation_type_1(vrb_interval::start_and_len(rb_start, rb_size),
-                                                            vrb_prb_mapping);
+                    builder.set_frequency_allocation_type_1_parameters(vrb_interval::start_and_len(rb_start, rb_size),
+                                                                       vrb_prb_mapping);
 
                     builder.set_time_allocation_parameters(
                         ofdm_symbol_range::start_and_len(start_symbol_index, nr_of_symbols));

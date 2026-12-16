@@ -89,7 +89,7 @@ TEST(fapi_to_phy_ssb_conversion_test, valid_pdu_conversion_success)
               fapi::dl_ssb_pdu_builder builder(fapi_pdu);
               builder.set_carrier_parameters(scs)
                   .set_cell_parameters(pci)
-                  .set_nr_power_parameters(beta_pss)
+                  .set_profile_nr_tx_power_info_parameters(beta_pss)
                   .set_ssb_parameters(ssb_idx, subcarrier_offset, offset_pointA, pattern_case, lmax)
                   .get_tx_precoding_and_beamforming_pdu_builder()
                   .set_beams({beam_id});

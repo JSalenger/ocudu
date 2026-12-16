@@ -144,7 +144,7 @@ TEST(ul_pucch_pdu_builder_test, select_format_1_stores_the_format_1_parameters)
   builder.select_format_1()
       .set_hopping_parameters(expected.nid_pucch_hopping)
       .set_cyclic_shift_parameters(expected.initial_cyclic_shift)
-      .set_time_domain_parameters(expected.time_domain_occ_index)
+      .set_occ_parameters(expected.time_domain_occ_index)
       .set_payload_parameters(expected.sr_present, expected.bit_len_harq);
 
   const auto* format = std::get_if<ul_pucch_pdu_format_1>(&pdu.format);

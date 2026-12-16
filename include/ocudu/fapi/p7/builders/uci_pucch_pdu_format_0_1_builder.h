@@ -52,26 +52,18 @@ public:
     return *this;
   }
 
-  /// \brief Sets the UCI PUCCH PDU Format 0 and Format 1 time advance and returns a reference to the builder.
-  ///
-  /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.2 in Table UCI PUCCH Format 0 or Format 1 PDU.
-  uci_pucch_pdu_format_0_1_builder& set_time_advance(std::optional<phy_time_unit> timing_advance_offset)
-  {
-    pdu.timing_advance_offset = timing_advance_offset;
-
-    return *this;
-  }
-
-  /// \brief Sets the UCI PUCCH PDU Format 0 and Format 1 power parameters and returns a reference to the builder.
+  /// \brief Sets the UCI PUCCH Format 0 and Format 1 PDU metric parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.2 in Table UCI PUCCH Format 0 or Format 1 PDU.
   uci_pucch_pdu_format_0_1_builder& set_metrics_parameters(std::optional<float>           ul_sinr_metric_dB,
+                                                           std::optional<phy_time_unit>   timing_advance_offset,
                                                            std::optional<fapi_power_unit> rssi,
                                                            std::optional<fapi_power_unit> rsrp)
   {
-    pdu.ul_sinr_metric_dB = ul_sinr_metric_dB;
-    pdu.rssi              = rssi;
-    pdu.rsrp              = rsrp;
+    pdu.timing_advance_offset = timing_advance_offset;
+    pdu.ul_sinr_metric_dB     = ul_sinr_metric_dB;
+    pdu.rssi                  = rssi;
+    pdu.rsrp                  = rsrp;
 
     return *this;
   }

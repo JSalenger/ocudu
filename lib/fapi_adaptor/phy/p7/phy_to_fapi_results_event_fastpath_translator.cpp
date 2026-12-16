@@ -351,8 +351,8 @@ static void add_format_0_1_pucch_pdu(fapi::uci_indication_builder& builder,
         fapi::fapi_power_unit(*csi_info.get_epre_dB(), dbfs_to_dbm_conversion_factor, db_to_dbfs_conversion_factor));
   }
 
-  builder_format01.set_time_advance(result.processor_result.csi.get_time_alignment())
-      .set_metrics_parameters(csi_info.get_sinr_dB(), rssi, rsrp);
+  builder_format01.set_metrics_parameters(
+      csi_info.get_sinr_dB(), result.processor_result.csi.get_time_alignment(), rssi, rsrp);
 
   // Fill SR parameters.
   fill_format_0_1_sr(builder_format01, result);

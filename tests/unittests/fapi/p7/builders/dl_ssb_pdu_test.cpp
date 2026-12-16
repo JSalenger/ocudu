@@ -45,7 +45,7 @@ TEST(dl_ssb_pdu_builder_test, nr_power_parameters_select_the_nr_power_profile)
   dl_ssb_pdu         pdu;
   dl_ssb_pdu_builder builder(pdu);
 
-  builder.set_nr_power_parameters(beta_pss);
+  builder.set_profile_nr_tx_power_info_parameters(beta_pss);
 
   const auto* profile = std::get_if<dl_ssb_pdu::power_profile_nr>(&pdu.power_config);
   ASSERT_NE(profile, nullptr);
@@ -59,7 +59,8 @@ TEST(dl_ssb_pdu_builder_test, sss_power_parameters_select_the_sss_power_profile)
   dl_ssb_pdu         pdu;
   dl_ssb_pdu_builder builder(pdu);
 
-  builder.set_nr_power_parameters(ssb_pss_to_sss_epre::dB_0).set_sss_power_parameters(beta_pss_dB);
+  builder.set_profile_nr_tx_power_info_parameters(ssb_pss_to_sss_epre::dB_0)
+      .set_profile_sss_tx_power_info_parameters(beta_pss_dB);
 
   const auto* profile = std::get_if<dl_ssb_pdu::power_profile_sss>(&pdu.power_config);
   ASSERT_NE(profile, nullptr);
