@@ -18,6 +18,7 @@ struct resource_allocation_type_0 {
 
 /// Holds the parameters for the Resource Allocation Type 1.
 struct resource_allocation_type_1 {
+  /// Allocated contiguous VRBs of the BWP.
   vrb_interval vrbs;
 };
 

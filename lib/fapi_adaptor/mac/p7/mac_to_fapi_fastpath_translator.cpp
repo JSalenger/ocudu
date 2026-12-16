@@ -181,9 +181,9 @@ void mac_to_fapi_fastpath_translator::on_new_downlink_scheduler_results(const ma
   handle_ul_dci_request(dl_res.dl_res.ul_pdcchs(), dl_res.ul_pdcch_pdus, dl_res.slot);
 }
 
-/// \brief Adds the given PDUs to the Tx_Data.request builder.
+/// \brief Adds the given PDUs to the TX_DATA.request builder.
 ///
-/// \param[out] builder Tx_Data.request builder the PDUs are added to.
+/// \param[out] builder TX_DATA.request builder the PDUs are added to.
 /// \param[in]  pdus    PDUs to add.
 static void add_tx_data_pdus(fapi::tx_data_request_builder& builder, span<const mac_dl_data_result::dl_pdu> pdus)
 {

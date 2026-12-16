@@ -14,7 +14,7 @@
 namespace ocudu {
 namespace fapi {
 
-/// Reception data indication PDU information.
+/// CRC indication PDU information.
 struct crc_ind_pdu {
   uint32_t                       handle = 0;
   rnti_t                         rnti;
@@ -39,8 +39,6 @@ struct crc_indication {
 namespace fmt {
 template <>
 struct formatter<ocudu::fapi::crc_indication> {
-private:
-public:
   template <typename ParseContext>
   auto parse(ParseContext& ctx)
   {

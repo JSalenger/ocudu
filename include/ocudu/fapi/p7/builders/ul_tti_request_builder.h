@@ -24,7 +24,7 @@ public:
 
   /// \brief Sets the UL_TTI.request slot and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3 in table UL_TTI,request message body.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3 in table UL_TTI.request message body.
   ul_tti_request_builder& set_slot(slot_point slot)
   {
     msg.slot = slot;

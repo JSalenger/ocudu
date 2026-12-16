@@ -23,13 +23,13 @@ public:
   /// \brief Sets the codeword basic parameters.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
-  dl_pdsch_codeword_builder& set_codeword_parameters(modulation_scheme qam_mod,
+  dl_pdsch_codeword_builder& set_codeword_parameters(modulation_scheme qam_mod_order,
                                                      sch_mcs_index     mcs_index,
                                                      pdsch_mcs_table   mcs_table,
                                                      uint8_t           rv_index,
                                                      units::bytes      tb_size)
   {
-    cw.qam_mod_order = qam_mod;
+    cw.qam_mod_order = qam_mod_order;
     cw.mcs_index     = mcs_index;
     cw.mcs_table     = mcs_table;
     cw.rv_index      = rv_index;
@@ -84,9 +84,9 @@ public:
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder&
-  set_codeword_generation_parameters(uint16_t n_id_pdsch, uint8_t num_layers, pdsch_ref_point_type ref_point)
+  set_codeword_generation_parameters(uint16_t nid_pdsch, uint8_t num_layers, pdsch_ref_point_type ref_point)
   {
-    pdu.nid_pdsch  = n_id_pdsch;
+    pdu.nid_pdsch  = nid_pdsch;
     pdu.num_layers = num_layers;
     pdu.ref_point  = ref_point;
 
@@ -100,14 +100,14 @@ public:
                                             dmrs_config_type dmrs_type,
                                             uint16_t         pdsch_dmrs_scrambling_id,
                                             uint8_t          nscid,
-                                            uint8_t          num_dmrs_cdm_groups_no_data,
+                                            uint8_t          num_dmrs_cdm_grps_no_data,
                                             dmrs_ports_mask  dmrs_ports)
   {
     pdu.dl_dmrs_symb_pos          = dl_dmrs_symb_pos;
     pdu.dmrs_type                 = dmrs_type;
     pdu.pdsch_dmrs_scrambling_id  = pdsch_dmrs_scrambling_id;
     pdu.nscid                     = nscid;
-    pdu.num_dmrs_cdm_grps_no_data = num_dmrs_cdm_groups_no_data;
+    pdu.num_dmrs_cdm_grps_no_data = num_dmrs_cdm_grps_no_data;
     pdu.dmrs_ports                = dmrs_ports;
 
     return *this;
@@ -127,6 +127,7 @@ public:
 
   /// \brief Sets the frequency allocation type 0 parameters for the fields of the PDSCH PDU.
   ///
+  /// Resource allocation type 0 always uses non-interleaved VRB-to-PRB mapping, so this also sets the mapping type.
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_frequency_allocation_type_0_parameters(const vrb_bitmap& vrbs)
   {
@@ -136,7 +137,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the time allocation  parameters for the fields of the PDSCH PDU.
+  /// \brief Sets the time allocation parameters for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
   dl_pdsch_pdu_builder& set_time_allocation_parameters(ofdm_symbol_range symbols)
@@ -162,7 +163,7 @@ public:
 
   /// \brief Sets the profile SSS Tx Power info parameters for the fields of the PDSCH PDU.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_profile_sss_tx_power_info_parameters(float dmrs_pwr_offset_db, float data_pwr_offset_db)
   {
     auto& power              = pdu.power_config.emplace<dl_pdsch_pdu::power_profile_sss>();
@@ -182,7 +183,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for non interleaved common search space for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for non-interleaved common search space for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
@@ -195,7 +196,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the VRB to PRB mapping for non interleaved other for the fields of the PDSCH PDU.
+  /// \brief Sets the VRB to PRB mapping for non-interleaved other for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
   dl_pdsch_pdu_builder& set_vrb_to_prb_non_interleaved_other_parameters()
@@ -208,6 +209,9 @@ public:
   /// \brief Sets the VRB to PRB mapping for interleaved common type 0 coreset 0 for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
+  /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
+  ///                            Section 7.3.1.6.
+  /// \param[in] N_bwp_init_size Size of the initial DL BWP, as per TS 38.211 Section 7.3.1.6.
   dl_pdsch_pdu_builder& set_vrb_to_prb_interleaved_common_type0_coreset0_parameters(unsigned N_start_coreset,
                                                                                     unsigned N_bwp_init_size)
   {
@@ -221,6 +225,9 @@ public:
   /// \brief Sets the VRB to PRB mapping for interleaved common any coreset 0 present for the fields of the PDSCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH maintenance parameters v3.
+  /// \param[in] N_start_coreset Lowest PRB of the CORESET, relative to the start of the PDSCH BWP, as per TS 38.211
+  ///                            Section 7.3.1.6.
+  /// \param[in] N_bwp_init_size Size of the initial DL BWP, as per TS 38.211 Section 7.3.1.6.
   dl_pdsch_pdu_builder& set_vrb_to_prb_interleaved_common_any_coreset0_present_parameters(unsigned N_start_coreset,
                                                                                           unsigned N_bwp_init_size)
   {
@@ -268,7 +275,9 @@ public:
     return *this;
   }
 
-  /// Returns a transmission precoding and beamforming PDU builder of this PDSCH PDU.
+  /// \brief Returns a transmission precoding and beamforming PDU builder of this PDSCH PDU.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder get_tx_precoding_and_beamforming_pdu_builder()
   {
     tx_precoding_and_beamforming_pdu_builder builder(pdu.precoding_and_beamforming);

@@ -61,7 +61,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the SRS report types and returns a reference to the builder.
+  /// \brief Sets the SRS PDU report parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v8.0 section 3.4.3.4 in table SRS PDU.
   ul_srs_pdu_builder& set_report_parameters(bool enable_normalized_iq_matrix_report, bool enable_positioning_report)

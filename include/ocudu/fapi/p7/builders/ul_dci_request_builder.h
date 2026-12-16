@@ -28,7 +28,7 @@ public:
     return *this;
   }
 
-  /// \brief Adds a PDCCH PDU to the UL_DCI.request basic parameters and returns a reference to the PDCCH PDU builder.
+  /// \brief Adds a PDCCH PDU to the UL_DCI.request message and returns a PDCCH PDU builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.4 in table UL_DCI.request message body.
   dl_pdcch_pdu_builder add_pdcch_pdu()

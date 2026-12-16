@@ -16,8 +16,9 @@ namespace fapi {
 
 /// Encodes SRS positioning report.
 struct srs_positioning_report {
-  /// TUL-RTOA as defined in TS 38.215 on section 5.1.
-  std::optional<phy_time_unit>   ul_relative_toa;
+  /// TUL-RTOA as defined in TS 38.215 in section 5.1.
+  std::optional<phy_time_unit> ul_relative_toa;
+  /// Reference signal received power of the SRS.
   std::optional<fapi_power_unit> rsrp;
   /// Azimuth Angle of Arrival, in degrees. Values: [-180, 180).
   std::optional<float> azimuth_aoa_deg;
@@ -25,7 +26,7 @@ struct srs_positioning_report {
   std::optional<float> zenith_aoa_deg;
 };
 
-/// SRS indication pdu.
+/// SRS indication PDU.
 struct srs_indication_pdu {
   uint32_t                              handle = 0;
   rnti_t                                rnti;

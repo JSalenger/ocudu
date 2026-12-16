@@ -32,9 +32,9 @@ public:
   /// \brief Sets the PRS PDU N_ID parameter and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
-  dl_prs_pdu_builder& set_n_id(unsigned n_id)
+  dl_prs_pdu_builder& set_n_id(uint16_t nid_prs)
   {
-    pdu.nid_prs = n_id;
+    pdu.nid_prs = nid_prs;
 
     return *this;
   }
@@ -63,9 +63,9 @@ public:
   /// \brief Sets the PRS PDU power offset parameter and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
-  dl_prs_pdu_builder& set_power_offset(std::optional<float> power_offset)
+  dl_prs_pdu_builder& set_power_offset(std::optional<float> prs_power_offset_db)
   {
-    pdu.prs_power_offset_db = power_offset;
+    pdu.prs_power_offset_db = prs_power_offset_db;
 
     return *this;
   }
@@ -83,7 +83,7 @@ public:
 
   /// \brief Returns a transmission precoding and beamforming PDU builder of this PRS PDU.
   ///
-  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder get_tx_precoding_and_beamforming_pdu_builder()
   {
     tx_precoding_and_beamforming_pdu_builder builder(pdu.precoding_and_beamforming);

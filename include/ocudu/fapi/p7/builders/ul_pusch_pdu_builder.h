@@ -61,7 +61,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the PUSCH PDU transforn precoding enabled parameters and returns a reference to the builder.
+  /// \brief Sets the PUSCH PDU transform precoding enabled parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU.
   ul_pusch_pdu_builder& set_transform_precoding_enabled_parameters(uint16_t pusch_dmrs_identity)
@@ -113,15 +113,15 @@ public:
 
   /// \brief Sets the PUSCH PDU frequency domain allocation parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH maintenance FAPIv3.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in tables PUSCH PDU and PUSCH maintenance FAPIv3.
   ul_pusch_pdu_builder& set_frequency_allocation_parameters(vrb_interval         vrbs,
                                                             uint16_t             tx_direct_current_location,
-                                                            ldpc_base_graph_type ldpc_graph,
+                                                            ldpc_base_graph_type ldpc_base_graph,
                                                             units::bytes         tb_size_lbrm_bytes)
   {
     pdu.resource_allocation_1.vrbs = vrbs;
     pdu.tx_direct_current_location = tx_direct_current_location;
-    pdu.ldpc_base_graph            = ldpc_graph;
+    pdu.ldpc_base_graph            = ldpc_base_graph;
     pdu.tb_size_lbrm_bytes         = tb_size_lbrm_bytes;
 
     return *this;
@@ -130,14 +130,14 @@ public:
   /// \brief Adds a UCI part1 to part2 correspondence to the PUSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table UCI information for determining UCI Part1
-  /// to PArt2 correspondence, added in FAPIv3.
-  ul_pusch_pdu_builder& add_uci_part1_part2_correspondence(span<const uint16_t> param_offset,
+  /// to Part2 correspondence, added in FAPIv3.
+  ul_pusch_pdu_builder& add_uci_part1_part2_correspondence(span<const uint16_t> param_offsets,
                                                            span<const uint8_t>  param_sizes,
                                                            uint16_t             part2_size_map_index)
   {
-    ocudu_assert(param_offset.size() == param_sizes.size(),
+    ocudu_assert(param_offsets.size() == param_sizes.size(),
                  "Mismatching span sizes for param offset ({}) and param sizes ({})",
-                 param_offset.size(),
+                 param_offsets.size(),
                  param_sizes.size());
 
     if (!pdu.uci_correspondence.has_value()) {
@@ -147,7 +147,7 @@ public:
 
     part2.part2_size_map_index = part2_size_map_index;
 
-    part2.param_offsets.assign(param_offset.begin(), param_offset.end());
+    part2.param_offsets.assign(param_offsets.begin(), param_offsets.end());
     part2.param_sizes.assign(param_sizes.begin(), param_sizes.end());
 
     return *this;
@@ -195,9 +195,10 @@ public:
     return *this;
   }
 
-  /// \brief Sets the optional TTI bundling parameters of the PUSCH PDU and returns a reference to the builder.
+  /// \brief Sets the optional transport block over multiple slots (TBoMS) parameters of the PUSCH PDU and returns a
+  /// reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table 3.4.3.2-10.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.3.2 in table PUSCH PDU Backward Compatible Extension.
   ul_pusch_pdu_builder& set_tti_bundling_parameters(uint8_t tb_over_ms_num_total_slots,
                                                     uint8_t tb_over_ms_remaining_slots)
   {

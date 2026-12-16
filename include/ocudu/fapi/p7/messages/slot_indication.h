@@ -12,8 +12,9 @@ namespace fapi {
 
 /// Slot indication message.
 struct slot_indication {
+  /// Slot that the indication refers to.
   slot_point_extended slot;
-  /// Vendor specific properties.
+  /// System time point associated to the slot. Vendor specific, not part of the SCF-222 message.
   std::chrono::time_point<std::chrono::system_clock> time_point;
 };
 
@@ -33,7 +34,7 @@ struct formatter<ocudu::fapi::slot_indication> {
   auto format(const ocudu::fapi::slot_indication& msg, FormatContext& ctx) const
   {
     return format_to(
-        ctx.out(), "Slot.indication slot={} time_point={}", msg.slot, msg.time_point.time_since_epoch().count());
+        ctx.out(), "SLOT.indication slot={} time_point={}", msg.slot, msg.time_point.time_since_epoch().count());
   }
 };
 } // namespace fmt

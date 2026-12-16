@@ -37,7 +37,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the PUCCH PDU OCC parameters and returns a reference to the builder.
+  /// \brief Sets the PUCCH PDU orthogonal cover code parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
   ul_pucch_format_4_pdu_builder& set_occ_parameters(uint8_t pre_dft_occ_idx, uint8_t pre_dft_occ_len)

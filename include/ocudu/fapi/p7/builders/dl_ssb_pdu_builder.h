@@ -18,7 +18,7 @@ public:
 
   /// \brief Sets the numerology parameters for the fields of the SSB/PBCH PDU.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU maintenance FAPIv3.
   dl_ssb_pdu_builder& set_numerology_parameters(subcarrier_spacing scs)
   {
     pdu.scs = scs;
@@ -49,18 +49,19 @@ public:
 
   /// \brief Sets the profile SSS Tx power info parameters for the fields of the SSB/PBCH PDU.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
-  dl_ssb_pdu_builder& set_profile_sss_tx_power_info_parameters(float beta_pss)
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU maintenance FAPIv3.
+  dl_ssb_pdu_builder& set_profile_sss_tx_power_info_parameters(float beta_pss_db)
   {
     auto& power       = pdu.power_config.emplace<dl_ssb_pdu::power_profile_sss>();
-    power.beta_pss_db = beta_pss;
+    power.beta_pss_db = beta_pss_db;
 
     return *this;
   }
 
   /// \brief Sets the specific SSB parameters for the fields of the SSB/PBCH PDU.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in tables SSB/PBCH PDU and SSB/PBCH PDU
+  /// maintenance FAPIv3.
   dl_ssb_pdu_builder& set_ssb_parameters(ssb_id_t              ssb_block_index,
                                          ssb_subcarrier_offset subcarrier_offset,
                                          ssb_offset_to_pointA  ssb_offset_pointA,

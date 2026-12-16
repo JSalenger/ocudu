@@ -21,12 +21,12 @@ public:
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
   dl_csi_rs_pdu_builder&
-  set_csi_resource_config_parameters(csi_rs_type type, uint8_t row, csi_rs_cdm_type cdm_type, uint16_t scrambling_id)
+  set_csi_resource_config_parameters(csi_rs_type type, uint8_t row, csi_rs_cdm_type cdm_type, uint16_t scramb_id)
   {
     pdu.type      = type;
     pdu.row       = row;
     pdu.cdm_type  = cdm_type;
-    pdu.scramb_id = scrambling_id;
+    pdu.scramb_id = scramb_id;
 
     return *this;
   }
@@ -79,12 +79,12 @@ public:
   /// \brief Sets the CSI-RS PDU NR tx power info parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
-  dl_csi_rs_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset,
+  dl_csi_rs_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
                                                                  power_control_offset_ss pwr_control_offset_ss)
   {
     auto& power = pdu.power_config.emplace<dl_csi_rs_pdu::power_profile_nr>();
 
-    power.pwr_control_offset_db = pwr_control_offset;
+    power.pwr_control_offset_db = pwr_control_offset_db;
     power.pwr_control_offset_ss = pwr_control_offset_ss;
 
     return *this;
@@ -92,7 +92,8 @@ public:
 
   /// \brief Sets the CSI-RS PDU SSS tx power info parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU maintenance parameters from
+  /// FAPIv3.
   dl_csi_rs_pdu_builder& set_profile_sss_tx_power_info_parameters(float pwr_offset_db)
   {
     auto& power         = pdu.power_config.emplace<dl_csi_rs_pdu::power_profile_sss>();

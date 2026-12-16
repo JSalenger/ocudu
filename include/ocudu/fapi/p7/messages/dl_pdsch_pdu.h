@@ -36,6 +36,8 @@ struct dl_pdsch_codeword {
   units::bytes      tb_size;
 };
 
+/// Reference point for the PDSCH DMRS, as per TS 38.211 Section 7.4.1.1.2: point A or subcarrier 0 of the lowest RB
+/// of CORESET#0.
 enum class pdsch_ref_point_type : uint8_t { point_a, subcarrier_0 };
 
 /// Downlink PDSCH PDU information.
@@ -52,12 +54,12 @@ struct dl_pdsch_pdu {
     float data_pwr_offset_db;
   };
 
-  /// VRB to PRB mapping non interleaved common search space.
+  /// VRB to PRB mapping non-interleaved common search space.
   struct non_interleaved_common_ss {
     unsigned N_start_coreset;
   };
 
-  /// VRB to PRB mapping non interleaved other.
+  /// VRB to PRB mapping non-interleaved other.
   struct non_interleaved_other {};
 
   /// VRB to PRB mapping interleaved common type 0 CORESET 0.
@@ -181,10 +183,10 @@ struct formatter<ocudu::fapi::dl_pdsch_pdu> {
     if (const auto* non_interleaved_common_ss_mapping =
             std::get_if<ocudu::fapi::dl_pdsch_pdu::non_interleaved_common_ss>(&pdu.mapping)) {
       format_to(ctx.out(),
-                " VRB to PRB mapping non interleaved common: coreset_start={}",
+                " VRB to PRB mapping non-interleaved common: coreset_start={}",
                 non_interleaved_common_ss_mapping->N_start_coreset);
     } else if (std::get_if<ocudu::fapi::dl_pdsch_pdu::non_interleaved_other>(&pdu.mapping)) {
-      format_to(ctx.out(), " VRB to PRB mapping non interleaved other");
+      format_to(ctx.out(), " VRB to PRB mapping non-interleaved other");
     } else if (const auto* interleaved_common_type0_coreset0_mapping =
                    std::get_if<ocudu::fapi::dl_pdsch_pdu::interleaved_common_type0_coreset0>(&pdu.mapping)) {
       format_to(ctx.out(),

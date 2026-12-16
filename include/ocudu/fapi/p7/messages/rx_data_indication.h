@@ -44,7 +44,7 @@ struct formatter<ocudu::fapi::rx_data_indication> {
   auto format(const ocudu::fapi::rx_data_indication& msg, FormatContext& ctx) const
   {
     format_to(ctx.out(),
-              "Rx_Data.indication slot={} rnti={} harq_id={} tbs={}",
+              "RX_DATA.indication slot={} rnti={} harq_id={} tbs={}",
               msg.slot,
               msg.pdu.rnti,
               msg.pdu.harq_id,

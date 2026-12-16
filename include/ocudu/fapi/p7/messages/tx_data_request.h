@@ -22,7 +22,7 @@ struct tx_data_req_pdu {
   shared_transport_block pdu;
 };
 
-/// Transmission request message.
+/// Transmission data request message.
 struct tx_data_request {
   slot_point                                              slot;
   static_vector<tx_data_req_pdu, MAX_PDSCH_PDUS_PER_SLOT> pdus;
@@ -43,7 +43,7 @@ struct formatter<ocudu::fapi::tx_data_request> {
   template <typename FormatContext>
   auto format(const ocudu::fapi::tx_data_request& msg, FormatContext& ctx) const
   {
-    return format_to(ctx.out(), "Tx_Data.request slot={} nof_pdus={}", msg.slot, msg.pdus.size());
+    return format_to(ctx.out(), "TX_DATA.request slot={} nof_pdus={}", msg.slot, msg.pdus.size());
   }
 };
 } // namespace fmt

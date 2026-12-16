@@ -29,13 +29,21 @@ struct carrier_config {
 
 /// FAPI cell configuration.
 struct cell_configuration {
-  subcarrier_spacing                     scs_common;
-  cyclic_prefix                          cp;
-  pci_t                                  pci;
-  duplex_mode                            duplex;
-  carrier_config                         carrier_cfg;
-  rach_config_common                     prach_cfg;
-  ssb_configuration                      ssb_cfg;
+  /// Common subcarrier spacing of the cell.
+  subcarrier_spacing scs_common;
+  /// Cyclic prefix of the cell.
+  cyclic_prefix cp;
+  /// Physical cell identifier.
+  pci_t pci;
+  /// Duplex mode of the cell.
+  duplex_mode duplex;
+  /// Carrier configuration.
+  carrier_config carrier_cfg;
+  /// PRACH configuration.
+  rach_config_common prach_cfg;
+  /// SS/PBCH block configuration.
+  ssb_configuration ssb_cfg;
+  /// TDD UL/DL pattern, if the cell uses TDD.
   std::optional<tdd_ul_dl_config_common> tdd_ul_dl_cfg_common;
   /// Vendor specific configuration.
   std::any vendor_cfg;

@@ -9,6 +9,7 @@
 namespace ocudu {
 namespace fapi {
 
+/// DMRS antenna ports in use, one bit per port.
 using dmrs_ports_mask = bounded_bitset<12>;
 
 } // namespace fapi

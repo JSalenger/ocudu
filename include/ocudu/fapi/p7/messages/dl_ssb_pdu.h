@@ -32,7 +32,7 @@ struct dl_ssb_pdu {
   ssb_subcarrier_offset                             subcarrier_offset;
   ssb_offset_to_pointA                              ssb_offset_pointA;
   /// \note Payload encoded as: 0,0,0,0,0,0,0,0,a0,a1,a2,...,a21,a22,a23, with the most significant bit being the
-  /// leftmost (in this case a0 in position 24 of the uint32_t).
+  /// leftmost (in this case a0 in bit 23 and a23 in bit 0, counting from the LSB).
   /// \note The timing bits should be added by the underlying PHY.
   uint32_t                         bch_payload;
   ssb_pattern_case                 case_type;

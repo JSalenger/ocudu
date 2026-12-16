@@ -62,12 +62,12 @@ public:
 
   /// \brief Sets the profile SSS Tx Power info parameters for the fields of the DL DCI PDU.
   ///
-  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU maintenance PDU.
-  dl_dci_pdu_builder& set_profile_sss_tx_power_info_parameters(float dmrs_offset_db, float data_offset_db)
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU maintenance FAPIv3.
+  dl_dci_pdu_builder& set_profile_sss_tx_power_info_parameters(float dmrs_power_offset_db, float data_power_offset_db)
   {
     auto& power                = pdu.power_config.emplace<dl_dci_pdu::power_profile_sss>();
-    power.dmrs_power_offset_db = dmrs_offset_db;
-    power.data_power_offset_db = data_offset_db;
+    power.dmrs_power_offset_db = dmrs_power_offset_db;
+    power.data_power_offset_db = data_power_offset_db;
 
     return *this;
   }
@@ -82,9 +82,9 @@ public:
     return *this;
   }
 
-  /// \brief Sets the DCI parameters of the PDCCH parameters v4.
+  /// \brief Sets the DMRS parameters of the DL DCI PDU and returns a reference to the builder.
   ///
-  /// These DMRS parameters as specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU parameters FAPIv4.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU maintenance FAPIv3.
   dl_dci_pdu_builder& set_dmrs_parameters(uint16_t nid_pdcch_dmrs)
   {
     pdu.nid_pdcch_dmrs = nid_pdcch_dmrs;
@@ -100,7 +100,9 @@ public:
     return *this;
   }
 
-  /// Returns a transmission precoding and beamforming PDU builder of this DL DCI PDU.
+  /// \brief Returns a transmission precoding and beamforming PDU builder of this DL DCI PDU.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder get_tx_precoding_and_beamforming_pdu_builder()
   {
     tx_precoding_and_beamforming_pdu_builder builder(pdu.precoding_and_beamforming);
@@ -130,7 +132,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the coreset parameters for the fields of the PDCCH PDU.
+  /// \brief Sets the CORESET parameters for the fields of the PDCCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU.
   dl_pdcch_pdu_builder& set_coreset_parameters(ofdm_symbol_range                                symbols,
@@ -168,7 +170,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the non interleaved parameters for the fields of the PDCCH PDU.
+  /// \brief Sets the non-interleaved parameters for the fields of the PDCCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1, in table PDCCH PDU.
   dl_pdcch_pdu_builder& set_non_interleaved_parameters(freq_resource_bitmap freq_domain_resource)

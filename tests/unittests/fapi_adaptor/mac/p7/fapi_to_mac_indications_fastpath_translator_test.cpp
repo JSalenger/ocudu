@@ -295,7 +295,7 @@ TEST_F(fapi_to_mac_indications_fixture, occasion_without_any_valid_preamble_is_d
   EXPECT_EQ(0U, rach_handler.nof_indications);
 }
 
-// Rx_Data.indication.
+// RX_DATA.indication.
 
 TEST_F(fapi_to_mac_indications_fixture, transport_block_is_forwarded_to_the_pdu_handler)
 {

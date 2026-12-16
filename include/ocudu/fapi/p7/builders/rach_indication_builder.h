@@ -56,9 +56,7 @@ public:
   /// \brief Adds a preamble to the \e RACH.indication PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication message body.
-  /// Units for timing advace offset parameter are specified in SCF-222 v4.0 section 3.4.11 in table RACH.indication
-  /// message body, and this function expect these units.
-  rach_indication_pdu_builder& add_preamble(unsigned                       preamble_index,
+  rach_indication_pdu_builder& add_preamble(uint8_t                        preamble_index,
                                             std::optional<phy_time_unit>   timing_advance_offset,
                                             std::optional<fapi_power_unit> preamble_power,
                                             std::optional<float>           preamble_snr_dB)
@@ -75,7 +73,7 @@ public:
   }
 };
 
-/// \e RACH.indication message builder that helps to fill in the parameters specified in SCF-222 v4.0 Section 3.4.11.
+/// \e RACH.indication message builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.11.
 class rach_indication_builder
 {
   rach_indication& msg;

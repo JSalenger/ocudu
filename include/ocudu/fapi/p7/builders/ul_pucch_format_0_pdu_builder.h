@@ -27,7 +27,7 @@ public:
     return *this;
   }
 
-  /// \brief Sets the PUCCH PDU cylic shift parameters and returns a reference to the builder.
+  /// \brief Sets the PUCCH PDU cyclic shift parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.3.3 in table PUCCH PDU.
   ul_pucch_format_0_pdu_builder& set_cyclic_shift_parameters(uint16_t initial_cyclic_shift)

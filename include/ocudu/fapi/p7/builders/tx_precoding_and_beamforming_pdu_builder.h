@@ -19,7 +19,7 @@ class tx_precoding_and_beamforming_pdu_builder
 public:
   explicit tx_precoding_and_beamforming_pdu_builder(tx_precoding_and_beamforming_pdu& pdu_) : pdu(pdu_) {}
 
-  /// Sets the PRG parameters for the fields of the tranmission precoding and beamforming PDU.
+  /// Sets the PRG parameters for the fields of the transmission precoding and beamforming PDU.
   /// \note These parameters are specified in SCF-222 v4.0 section 3.4.2.5, in table Tx precoding and beamforming PDU.
   tx_precoding_and_beamforming_pdu_builder& set_prg_parameters(unsigned prg_size)
   {

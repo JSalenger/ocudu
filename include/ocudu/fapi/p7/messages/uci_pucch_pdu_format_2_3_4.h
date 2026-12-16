@@ -22,7 +22,7 @@ struct sr_pdu_format_2_3_4 {
   bounded_bitset<MAX_SR_PAYLOAD_SIZE_BITS> sr_payload;
 };
 
-/// UCI PUCCH for format 2, 3, or 4.
+/// UCI PUCCH PDU for format 2, 3, or 4.
 struct uci_pucch_pdu_format_2_3_4 {
   enum class format_type : uint8_t { format_2, format_3, format_4 };
 

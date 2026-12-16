@@ -14,7 +14,7 @@ namespace ocudu {
 namespace fapi {
 
 /// UCI PUCCH PDU Format 0 or Format 1 builder that helps fill in the parameters specified in SCF-222 v4.0
-/// Section 3.4.9.2.
+/// section 3.4.9.2.
 class uci_pucch_pdu_format_0_1_builder
 {
   uci_pucch_pdu_format_0_1& pdu;
@@ -24,7 +24,7 @@ public:
 
   /// \brief Sets the UCI PUCCH PDU Format 0 and Format 1 UE specific parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.2 in Table UCI PUCCH Format 0 or Format 1 PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.9.2 in table UCI PUCCH Format 0 or Format 1 PDU.
   uci_pucch_pdu_format_0_1_builder& set_ue_specific_parameters(rnti_t rnti)
   {
     pdu.rnti = rnti;
@@ -34,7 +34,7 @@ public:
 
   /// \brief Sets the UCI PUCCH PDU Format 0 and Format 1 format and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.2 in Table UCI PUCCH Format 0 or Format 1 PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.9.2 in table UCI PUCCH Format 0 or Format 1 PDU.
   uci_pucch_pdu_format_0_1_builder& set_format(pucch_format type)
   {
     switch (type) {
@@ -52,9 +52,9 @@ public:
     return *this;
   }
 
-  /// \brief Sets the UCI PUCCH Format 0 and Format 1 PDU metric parameters and returns a reference to the builder.
+  /// \brief Sets the UCI PUCCH Format 0 and Format 1 PDU metrics parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.2 in Table UCI PUCCH Format 0 or Format 1 PDU.
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.9.2 in table UCI PUCCH Format 0 or Format 1 PDU.
   uci_pucch_pdu_format_0_1_builder& set_metrics_parameters(std::optional<float>           ul_sinr_metric_dB,
                                                            std::optional<phy_time_unit>   timing_advance_offset,
                                                            std::optional<fapi_power_unit> rssi,
@@ -70,21 +70,20 @@ public:
 
   /// \brief Sets the SR PDU parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.4 in Table SR PDU for Format 0 or Format 1 PDU.
-  uci_pucch_pdu_format_0_1_builder& set_sr_parameters(bool detected)
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.9.4 in table SR PDU for Format 0 or Format 1 PDU.
+  uci_pucch_pdu_format_0_1_builder& set_sr_parameters(bool sr_detected)
   {
-    pdu.sr = sr_pdu_format_0_1{.sr_detected = detected};
+    pdu.sr = sr_pdu_format_0_1{.sr_detected = sr_detected};
 
     return *this;
   }
 
   /// \brief Sets the HARQ PDU parameters and returns a reference to the builder.
   ///
-  /// These parameters are specified in SCF-222 v4.0 Section 3.4.9.2 in Table HARQ PDU for Format 0 or Format 1
-  /// PDU.
-  uci_pucch_pdu_format_0_1_builder& set_harq_parameters(span<const uci_pucch_f0_or_f1_harq_values> value)
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.9.4 in table HARQ PDU for Format 0 or Format 1.
+  uci_pucch_pdu_format_0_1_builder& set_harq_parameters(span<const uci_pucch_f0_or_f1_harq_values> harq_values)
   {
-    pdu.harq = uci_harq_format_0_1{.harq_values = {value.begin(), value.end()}};
+    pdu.harq = uci_harq_format_0_1{.harq_values = {harq_values.begin(), harq_values.end()}};
 
     return *this;
   }

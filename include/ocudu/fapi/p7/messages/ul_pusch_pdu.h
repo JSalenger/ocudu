@@ -56,7 +56,7 @@ struct ul_pusch_pdu {
 
   using transform_precoding_config = std::variant<transform_precoding_enabled, transform_precoding_disabled>;
 
-  /// Holds the parameters required for TTI bundling.
+  /// Holds the parameters of a transport block over multiple slots (TBoMS) transmission.
   struct tti_bundling {
     uint8_t tb_over_ms_num_total_slots;
     uint8_t tb_over_ms_remaining_slots;

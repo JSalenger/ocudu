@@ -33,10 +33,10 @@ public:
   /// \param[in] value_dB Value in normalized dB.
   /// \param[in] dbfs_to_dbm_conversion_factor_ Value in dBm at the antenna connector equivalent to 0 dBFS, given the
   /// current radio gain.
+  /// \param[in] db_to_dbfs_conversion_factor_ Value in dB relative to Full Scale (dBFS) equivalent to 0 dB in
+  /// normalized units, i.e., as coming from the physical layer.
   /// \remark For split-8 configurations, changes to the radio \c rx_gain may require an update of the \c
   /// dbfs_to_dbm_conversion_factor_ value.
-  /// \param[in] db_to_dbfs_conversion_factor_  Value in dB relative to Full Scale
-  /// (dBFS) equivalent to 0 dB in normalized units, i.e., as coming from the physical layer.
   constexpr fapi_power_unit(value_type value_dB,
                             float      dbfs_to_dbm_conversion_factor_,
                             float      db_to_dbfs_conversion_factor_) :
@@ -46,7 +46,7 @@ public:
   {
   }
 
-  /// Returns the stored value in dB (raw floating-point representation).
+  /// Returns the stored value in normalized dB (raw floating-point representation).
   constexpr value_type to_normalized_dB() const { return this->value(); }
 
   /// Converts the stored normalized dB value to dBFS.

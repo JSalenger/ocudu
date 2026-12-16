@@ -14,6 +14,7 @@
 namespace ocudu {
 namespace fapi {
 
+/// DL_TTI.request message builder that helps to fill in the parameters specified in SCF-222 v4.0 section 3.4.2.
 class dl_tti_request_builder
 {
 public:
@@ -30,11 +31,14 @@ public:
     return *this;
   }
 
-  /// Adds a PDCCH PDU to the message and returns a PDCCH PDU builder.
+  /// \brief Adds a PDCCH PDU to the message and returns a PDCCH PDU builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.1 in table PDCCH PDU.
   dl_pdcch_pdu_builder add_pdcch_pdu() { return dl_pdcch_pdu_builder(msg.pdcch_pdus.emplace_back()); }
 
-  /// Adds a PDSCH PDU to the message, fills its basic parameters using the given arguments and returns a PDSCH PDU
-  /// builder.
+  /// \brief Adds a PDSCH PDU with the given RNTI to the message and returns a PDSCH PDU builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2 in table PDSCH PDU.
   dl_pdsch_pdu_builder add_pdsch_pdu(rnti_t rnti)
   {
     dl_pdsch_pdu_builder builder = add_pdsch_pdu();
@@ -43,16 +47,24 @@ public:
     return builder;
   }
 
-  /// Adds a PDSCH PDU to the message and returns a PDSCH PDU builder.
+  /// \brief Adds a PDSCH PDU to the message and returns a PDSCH PDU builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2 in table PDSCH PDU.
   dl_pdsch_pdu_builder add_pdsch_pdu() { return dl_pdsch_pdu_builder(msg.pdsch_pdus.emplace_back()); }
 
-  /// Adds a CSI-RS PDU to the message and returns a CSI-RS PDU builder.
+  /// \brief Adds a CSI-RS PDU to the message and returns a CSI-RS PDU builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
   dl_csi_rs_pdu_builder add_csi_rs_pdu() { return dl_csi_rs_pdu_builder(msg.csi_rs_pdus.emplace_back()); }
 
-  /// Adds a SSB PDU to the message and returns a SSB PDU builder.
+  /// \brief Adds an SSB PDU to the message and returns an SSB PDU builder.
+  ///
+  /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4 in table SSB/PBCH PDU.
   dl_ssb_pdu_builder add_ssb_pdu() { return dl_ssb_pdu_builder(msg.ssb_pdus.emplace_back()); }
 
-  /// Adds a PRS PDU to the message and returns a PRS PDU builder.
+  /// \brief Adds a PRS PDU to the message and returns a PRS PDU builder.
+  ///
+  /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
   dl_prs_pdu_builder add_prs_pdu() { return dl_prs_pdu_builder(msg.prs_pdus.emplace_back()); }
 
 private:

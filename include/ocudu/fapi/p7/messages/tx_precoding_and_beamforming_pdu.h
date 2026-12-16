@@ -14,7 +14,7 @@ namespace fapi {
 /// Index of a precoding matrix in the precoding matrix table, as per SCF-222 v4.0 section 3.4.2.5.
 using precoding_matrix_index = uint16_t;
 
-/// \brief Precoding weights of a Physical Resource Group (PRG), as per SCF-222.10 Section 3.4.2.8.
+/// \brief Precoding weights of a Physical Resource Group (PRG), as per SCF-222 v10.0 section 3.4.2.8.
 ///
 /// The number of weights is the number of transmit antennas times the number of layers. The Type II codebook is
 /// the only codebook that signals them, so the weights hold its two layers. A codebook of a later release that
@@ -42,6 +42,7 @@ struct tx_precoding_and_beamforming_pdu {
     precoding_beam_list beams;
   };
 
+  /// Size in RBs of a precoding resource block group (PRG).
   uint16_t prg_size;
   /// [Implementation-defined] Only a single PRG is used.
   prgs_info prg;

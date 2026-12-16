@@ -27,7 +27,7 @@ struct uci_harq_format_0_1 {
   static_vector<uci_pucch_f0_or_f1_harq_values, MAX_NUM_HARQ> harq_values;
 };
 
-/// UCI PUCCH for format 0 or 1.
+/// UCI PUCCH PDU for format 0 or 1.
 struct uci_pucch_pdu_format_0_1 {
   enum class format_type : uint8_t { format_0, format_1 };
 

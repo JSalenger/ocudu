@@ -58,7 +58,7 @@ struct formatter<ocudu::fapi::error_indication> {
   template <typename FormatContext>
   auto format(const ocudu::fapi::error_indication& msg, FormatContext& ctx) const
   {
-    format_to(ctx.out(), "Error.indication");
+    format_to(ctx.out(), "ERROR.indication");
     if (msg.slot) {
       format_to(ctx.out(), " slot={}", *msg.slot);
     }

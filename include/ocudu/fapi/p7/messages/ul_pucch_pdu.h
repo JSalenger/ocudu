@@ -73,7 +73,7 @@ struct ul_pucch_pdu_format_4 {
   units::bits bit_len_harq;
 };
 
-/// Encodes PUCCH pdu.
+/// Uplink PUCCH PDU information.
 struct ul_pucch_pdu {
   /// Holds the possible PUCCH PDU format.
   using ul_pucch_pdu_format = std::variant<std::monostate,
@@ -242,7 +242,7 @@ struct formatter<ocudu::fapi::ul_pucch_pdu> {
               static_cast<unsigned>(pdu.multi_slot_tx_indicator));
 
     if (pdu.second_hop_prb.has_value()) {
-      format_to(ctx.out(), " intra_slot_frequency_hopping={}", *pdu.second_hop_prb);
+      format_to(ctx.out(), " second_hop_prb={}", *pdu.second_hop_prb);
     }
 
     if (const auto* format0 = std::get_if<ocudu::fapi::ul_pucch_pdu_format_0>(&pdu.format)) {

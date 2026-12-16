@@ -20,8 +20,10 @@ public:
 
   /// \brief Notifies a start request from FAPI.
   ///
-  /// This method is synchronous, as such, when this callback returns the start procedure will be completed. Returns
-  /// true on start success, otherwise false.
+  /// This method is synchronous: when this callback returns the start procedure is completed.
+  ///
+  /// \param[in] config Configuration of the cell to start.
+  /// \return True if the cell started successfully, false otherwise.
   virtual bool on_start_request(const cell_configuration& config) = 0;
 
   /// \brief Notifies a stop request from FAPI.

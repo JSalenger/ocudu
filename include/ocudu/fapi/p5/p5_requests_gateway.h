@@ -12,7 +12,7 @@ struct param_request;
 struct start_request;
 struct stop_request;
 
-/// This interface represents the gateway for sending FAPI request messages to the underlying PHY.
+/// This interface represents the gateway for sending FAPI P5 request messages to the underlying PHY.
 class p5_requests_gateway
 {
 public:
