@@ -22,7 +22,7 @@ TEST(dl_ssb_pdu_builder_test, builder_methods_store_the_ssb_parameters)
   dl_ssb_pdu         pdu;
   dl_ssb_pdu_builder builder(pdu);
 
-  builder.set_carrier_parameters(scs)
+  builder.set_numerology_parameters(scs)
       .set_cell_parameters(pci)
       .set_ssb_parameters(block_index, subcarrier_offset, offset_pointA, case_type, L_max)
       .get_tx_precoding_and_beamforming_pdu_builder()

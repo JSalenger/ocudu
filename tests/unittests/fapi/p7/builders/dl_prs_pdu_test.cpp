@@ -9,7 +9,7 @@
 using namespace ocudu;
 using namespace fapi;
 
-TEST(dl_prs_pdu_builder_test, bwp_parameters_are_stored)
+TEST(dl_prs_pdu_builder_test, numerology_parameters_are_stored)
 {
   OCUDU_TEST_REQUIREMENTS("MVP-FUNC-POS-16-2");
 
@@ -19,7 +19,7 @@ TEST(dl_prs_pdu_builder_test, bwp_parameters_are_stored)
   dl_prs_pdu         pdu;
   dl_prs_pdu_builder builder(pdu);
 
-  builder.set_bwp_parameters(scs, cp);
+  builder.set_numerology_parameters(scs, cp);
 
   EXPECT_EQ(scs, pdu.scs);
   EXPECT_EQ(cp, pdu.cp);

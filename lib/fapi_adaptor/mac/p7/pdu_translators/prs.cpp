@@ -29,7 +29,7 @@ void ocudu::fapi_adaptor::convert_prs_mac_to_fapi(fapi::dl_tti_request_builder& 
 {
   fapi::dl_prs_pdu_builder prs_builder = builder.add_prs_pdu();
 
-  prs_builder.set_bwp_parameters(prs_pdu.scs, prs_pdu.cp)
+  prs_builder.set_numerology_parameters(prs_pdu.scs, prs_pdu.cp)
       .set_n_id(prs_pdu.n_id_prs)
       .set_comb_parameters(prs_pdu.comb_size, prs_pdu.comb_offset)
       .set_symbol_parameters(prs_pdu.nof_symbols, prs_pdu.symbols.start())

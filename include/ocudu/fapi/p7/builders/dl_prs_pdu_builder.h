@@ -18,10 +18,10 @@ class dl_prs_pdu_builder
 public:
   explicit dl_prs_pdu_builder(dl_prs_pdu& pdu_) : pdu(pdu_) {}
 
-  /// \brief Sets the PRS PDU BWP parameters and returns a reference to the builder.
+  /// \brief Sets the PRS PDU numerology parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v8.0 section 3.4.2.4a in table PRS PDU.
-  dl_prs_pdu_builder& set_bwp_parameters(subcarrier_spacing scs, cyclic_prefix cp)
+  dl_prs_pdu_builder& set_numerology_parameters(subcarrier_spacing scs, cyclic_prefix cp)
   {
     pdu.scs = scs;
     pdu.cp  = cp;

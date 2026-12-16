@@ -67,11 +67,11 @@ public:
   /// \brief Sets the CSI-RS PDU BWP parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3 in table CSI-RS PDU.
-  dl_csi_rs_pdu_builder& set_bwp_parameters(subcarrier_spacing scs, cyclic_prefix cp, crb_interval bwp)
+  dl_csi_rs_pdu_builder& set_bwp_parameters(crb_interval bwp, subcarrier_spacing scs, cyclic_prefix cp)
   {
+    pdu.bwp = bwp;
     pdu.scs = scs;
     pdu.cp  = cp;
-    pdu.bwp = bwp;
 
     return *this;
   }

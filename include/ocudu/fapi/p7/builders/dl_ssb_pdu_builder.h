@@ -16,10 +16,10 @@ class dl_ssb_pdu_builder
 public:
   explicit dl_ssb_pdu_builder(dl_ssb_pdu& pdu_) : pdu(pdu_) {}
 
-  /// \brief Sets the carrier parameters for the fields of the SSB/PBCH PDU.
+  /// \brief Sets the numerology parameters for the fields of the SSB/PBCH PDU.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.4, in table SSB/PBCH PDU.
-  dl_ssb_pdu_builder& set_carrier_parameters(subcarrier_spacing scs)
+  dl_ssb_pdu_builder& set_numerology_parameters(subcarrier_spacing scs)
   {
     pdu.scs = scs;
 

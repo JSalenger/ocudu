@@ -37,7 +37,7 @@ void ocudu::fapi_adaptor::convert_ssb_mac_to_fapi(fapi::dl_ssb_pdu_builder& buil
   ocudu_assert(std::holds_alternative<beam_identifier>(mac_pdu.precoding_and_beamforming),
                "The SS/PBCH block is not mapped onto a single beam.");
 
-  builder.set_carrier_parameters(mac_pdu.scs)
+  builder.set_numerology_parameters(mac_pdu.scs)
       .set_cell_parameters(mac_pdu.pci)
       .set_profile_nr_tx_power_info_parameters(mac_pdu.pss_to_sss_epre)
       .set_ssb_parameters(mac_pdu.ssb_index,

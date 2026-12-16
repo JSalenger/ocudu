@@ -76,7 +76,7 @@ TEST(dl_csi_rs_pdu_builder_test, bwp_parameters_are_stored)
   dl_csi_rs_pdu         pdu;
   dl_csi_rs_pdu_builder builder(pdu);
 
-  builder.set_bwp_parameters(scs, cp, bwp);
+  builder.set_bwp_parameters(bwp, scs, cp);
 
   EXPECT_EQ(scs, pdu.scs);
   EXPECT_EQ(cp, pdu.cp);
