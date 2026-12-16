@@ -191,11 +191,6 @@ int main(int argc, char** argv)
   // Parse arguments.
   CLI11_PARSE(app, argc, argv);
 
-  // Dry run mode, exit.
-  if (cu_cp_cfg.enable_dryrun) {
-    return 0;
-  }
-
   if (cu_cp_cfg.metrics_cfg.rusage_config.metrics_consumers_cfg.enable_json_metrics &&
       !cu_cp_cfg.remote_control_config.enabled) {
     fmt::println("NOTE: No JSON metrics will be generated as the remote server is disabled");
@@ -204,6 +199,11 @@ int main(int argc, char** argv)
   // Check the modified configuration.
   if (!validate_expert_execution_appconfig(cu_cp_cfg.expert_execution_cfg)) {
     report_error("Invalid configuration detected.\n");
+  }
+
+  // Dry run mode, exit.
+  if (cu_cp_cfg.enable_dryrun) {
+    return 0;
   }
 
   // Set up logging.
