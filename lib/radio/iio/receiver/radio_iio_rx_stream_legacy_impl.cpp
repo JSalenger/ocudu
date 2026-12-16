@@ -2,14 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-#include "../helpers/iio_alignment_buffer.h"
 #include "../helpers/iio_helper_functions.h"
 #include "../iio_constants.h"
-#include "../radio_iio_phy_device.h"
 #include "radio_iio_rx_stream.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer_view.h"
-#include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/error_handling.h"
 
 using namespace ocudu;
@@ -21,11 +16,16 @@ class radio_iio_rx_stream_legacy_impl : public radio_iio_rx_stream
 {
 public:
   /// \brief Constructs a legacy-API IIO receive stream.
-  /// \param[in] description  - Stream configuration parameters.
-  /// \param[in] dependencies - Stream implementation dependencies.
+  /// \param[in] description  Stream configuration parameters.
+  /// \param[in] dependencies Stream implementation dependencies.
   radio_iio_rx_stream_legacy_impl(const stream_description& description, const stream_dependencies& dependencies);
 
   ~radio_iio_rx_stream_legacy_impl() override;
+
+  radio_iio_rx_stream_legacy_impl(const radio_iio_rx_stream_legacy_impl&)            = delete;
+  radio_iio_rx_stream_legacy_impl& operator=(const radio_iio_rx_stream_legacy_impl&) = delete;
+  radio_iio_rx_stream_legacy_impl(radio_iio_rx_stream_legacy_impl&&)                 = delete;
+  radio_iio_rx_stream_legacy_impl& operator=(radio_iio_rx_stream_legacy_impl&&)      = delete;
 
 private:
   // See interface for documentation.
@@ -78,12 +78,13 @@ radio_iio_rx_stream_legacy_impl::radio_iio_rx_stream_legacy_impl(const stream_de
 
   // Tune the kernel buffer count (optimized for network backends). TODO: execute only for network or usb backends
   // (requires passing type of backend)?
-  ::iio_device_set_kernel_buffers_count(rx_device, 32);
+  constexpr unsigned nof_kernel_buffers = 32;
+  ::iio_device_set_kernel_buffers_count(rx_device, nof_kernel_buffers);
 
   // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
   // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
   // TODO: In the MIMO case do we need to deinterleave the samples after copying from the received buffer?
-  const ssize_t sample_size = ::iio_device_get_sample_size(rx_device);
+  ssize_t sample_size = ::iio_device_get_sample_size(rx_device);
   report_error_if_not(sample_size == sizeof(ci16_t),
                       "[IIO] Unexpected RX sample size of '{}' bytes (expected {}).",
                       sample_size,
@@ -91,7 +92,7 @@ radio_iio_rx_stream_legacy_impl::radio_iio_rx_stream_legacy_impl(const stream_de
 
   rx_sample_size = sizeof(ci16_t);
 
-  state.store(rx_states::SUCCESSFUL_INIT);
+  state.store(rx_states::successful_init);
 }
 
 radio_iio_rx_stream_legacy_impl::~radio_iio_rx_stream_legacy_impl()
@@ -116,10 +117,9 @@ radio_iio_rx_stream_legacy_impl::~radio_iio_rx_stream_legacy_impl()
 bool radio_iio_rx_stream_legacy_impl::acquire_next_block()
 {
   // Refill Rx buffer. This call is blocking.
-  const ssize_t nbytes = ::iio_buffer_refill(rx_buffer);
-  if (nbytes < 0) {
-    // A cancelled buffer may report an error - ignore it.
-    if (state.load() == rx_states::STREAMING) {
+  if (ssize_t nbytes = ::iio_buffer_refill(rx_buffer); nbytes < 0) {
+    // A canceled buffer may report an error, which is ignored.
+    if (state.load() == rx_states::streaming) {
       logger.error("[IIO] Failed to obtain the next rx block: {}.", iio_err_to_str(static_cast<int>(nbytes)));
     }
     return false;
@@ -136,11 +136,11 @@ span<ci16_t> radio_iio_rx_stream_legacy_impl::start_streaming()
 {
   // Creating the buffer starts the DMA, thus we do it when the stream start is requested.
 
-  // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
+  // TODO: check if 'nof_buffer_blocks' needs to be made configurable.
   // Create an IIO buffer for the Rx stream.
-  constexpr unsigned NOF_BUFFER_BLOCKS = 1;
-  size_t             nof_samples       = static_cast<size_t>(iio_header_length + NOF_BUFFER_BLOCKS * rx_buffer_size);
-  rx_buffer                            = ::iio_device_create_buffer(rx_device, nof_samples, false);
+  constexpr unsigned nof_buffer_blocks = 1;
+  size_t             nof_samples       = static_cast<size_t>(iio_header_length + nof_buffer_blocks * rx_buffer_size);
+  rx_buffer                            = ::iio_device_create_buffer(rx_device, nof_samples, /*cyclic=*/false);
   if (rx_buffer == nullptr) {
     logger.error("[IIO] Unable to create a Rx streamer for device,  [buffer size={}, cyclic={}]", nof_samples, false);
     return {};
@@ -148,14 +148,13 @@ span<ci16_t> radio_iio_rx_stream_legacy_impl::start_streaming()
   logger.debug("[IIO] Created Rx streamer for device, [buffer size={}, cyclic={}]", nof_samples, false);
 
   // Refill Rx buffer. This call is blocking.
-  const ssize_t nbytes = ::iio_buffer_refill(rx_buffer);
-  if (nbytes < 0) {
+  if (ssize_t nbytes = ::iio_buffer_refill(rx_buffer); nbytes < 0) {
     logger.error("[IIO] Failed to obtain the first rx block: {}.", iio_err_to_str(static_cast<int>(nbytes)));
     return {};
   }
 
   auto* block_start = static_cast<ci16_t*>(::iio_buffer_first(rx_buffer, rx_i[0]));
-  return {block_start, iio_header_length + rx_buffer_size};
+  return span<ci16_t>(block_start, iio_header_length + rx_buffer_size);
 }
 
 void radio_iio_rx_stream_legacy_impl::cancel()
@@ -170,7 +169,7 @@ ocudu::create_iio_rx_stream(const radio_iio_rx_stream::stream_description&  desc
                             const radio_iio_rx_stream::stream_dependencies& dependencies)
 {
   auto stream = std::make_unique<radio_iio_rx_stream_legacy_impl>(description, dependencies);
-  if (stream == nullptr || !stream->init_successful()) {
+  if (stream == nullptr || !stream->is_init_successful()) {
     return nullptr;
   }
   return stream;

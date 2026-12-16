@@ -20,17 +20,29 @@ namespace ocudu {
 class iio_timeline
 {
 public:
+  iio_timeline()  = default;
+  ~iio_timeline() = default;
+
+  // The offset is shared by the receive and transmit streams: the timeline is neither copyable nor movable.
+  iio_timeline(const iio_timeline&)            = delete;
+  iio_timeline& operator=(const iio_timeline&) = delete;
+  iio_timeline(iio_timeline&&)                 = delete;
+  iio_timeline& operator=(iio_timeline&&)      = delete;
+
   /// Sets the offset, in samples, subtracted from the FPGA time to obtain the baseband time.
   void set_offset(baseband_gateway_timestamp offset_) { offset.store(offset_, std::memory_order_release); }
 
   /// Returns the offset in samples.
-  baseband_gateway_timestamp get_offset() const { return offset.load(std::memory_order_acquire); }
+  [[nodiscard]] baseband_gateway_timestamp get_offset() const { return offset.load(std::memory_order_acquire); }
 
   /// Converts an FPGA timestamp into a baseband timestamp.
-  baseband_gateway_timestamp to_baseband(baseband_gateway_timestamp fpga_ts) const { return fpga_ts - get_offset(); }
+  [[nodiscard]] baseband_gateway_timestamp to_baseband(baseband_gateway_timestamp fpga_ts) const
+  {
+    return fpga_ts - get_offset();
+  }
 
   /// Converts a baseband timestamp into an FPGA timestamp.
-  baseband_gateway_timestamp to_fpga(baseband_gateway_timestamp baseband_ts) const
+  [[nodiscard]] baseband_gateway_timestamp to_fpga(baseband_gateway_timestamp baseband_ts) const
   {
     return baseband_ts + get_offset();
   }

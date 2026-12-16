@@ -8,22 +8,20 @@
 
 using namespace ocudu;
 
-::iio_context* ocudu::iio_context_create(const iio_args_t& parsed, ocudulog::basic_logger& logger)
+::iio_context* ocudu::iio_context_create(const std::string& backend, ocudulog::basic_logger& logger)
 {
-  ::iio_context* context = nullptr;
-
-  if (parsed.backend.empty()) {
+  if (backend.empty()) {
     logger.debug("[IIO] Creating libiio context using auto-discovery.");
-    context = ::iio_create_default_context();
   } else {
-    logger.debug("[IIO] Creating libiio context from URI '{}'.", parsed.backend);
-    context = ::iio_create_context_from_uri(parsed.backend.c_str());
+    logger.debug("[IIO] Creating libiio context from URI '{}'.", backend);
   }
+  ::iio_context* context =
+      backend.empty() ? ::iio_create_default_context() : ::iio_create_context_from_uri(backend.c_str());
 
   if (context == nullptr) {
     // v0.x reports the failure cause via errno.
     logger.error("[IIO] Failed to create libiio context (backend '{}'): {}.",
-                 parsed.backend.empty() ? std::string("auto") : parsed.backend,
+                 backend.empty() ? std::string("auto") : backend,
                  std::strerror(errno));
   }
 
@@ -31,13 +29,13 @@ using namespace ocudu;
 }
 
 bool ocudu::iio_attr_write_string_checked(unsigned                channel_id,
-                                          ::iio_channel*          channel,
+                                          const ::iio_channel*    channel,
                                           const std::string&      attribute,
                                           const std::string&      attr_val,
                                           ocudulog::basic_logger& logger)
 {
-  int err_value = static_cast<int>(::iio_channel_attr_write(channel, attribute.c_str(), attr_val.c_str()));
-  if (err_value < 0) {
+  if (int err_value = static_cast<int>(::iio_channel_attr_write(channel, attribute.c_str(), attr_val.c_str()));
+      err_value < 0) {
     logger.error("[IIO] Error '{}' when writing string attribute '{}'='{}' on channel {}.",
                  iio_err_to_str(err_value),
                  attribute,
@@ -50,13 +48,13 @@ bool ocudu::iio_attr_write_string_checked(unsigned                channel_id,
 }
 
 bool ocudu::iio_attr_write_longlong_checked(unsigned                channel_id,
-                                            ::iio_channel*          channel,
+                                            const ::iio_channel*    channel,
                                             const std::string&      attribute,
                                             long long               attr_val,
                                             ocudulog::basic_logger& logger)
 {
-  int err_value = static_cast<int>(::iio_channel_attr_write_longlong(channel, attribute.c_str(), attr_val));
-  if (err_value < 0) {
+  if (int err_value = static_cast<int>(::iio_channel_attr_write_longlong(channel, attribute.c_str(), attr_val));
+      err_value < 0) {
     logger.error("[IIO] Error '{}' when writing longlong attribute '{}'={} on channel {}.",
                  iio_err_to_str(err_value),
                  attribute,

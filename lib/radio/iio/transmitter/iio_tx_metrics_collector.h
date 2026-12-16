@@ -21,17 +21,35 @@ class iio_fpga_time_reader;
 class iio_tx_metrics_collector
 {
 public:
-  /// Creates a collector for DMA blocks of \c block_size_ samples that is active if \c enabled_ is true.
-  iio_tx_metrics_collector(bool                        enabled_,
-                           unsigned                    block_size_,
-                           const iio_fpga_time_reader& time_reader_,
-                           ocudulog::basic_logger&     logger_) :
-    enabled(enabled_), block_size(block_size_), time_reader(time_reader_), logger(logger_)
+  /// Parameters to create a transmit metrics collector.
+  struct collector_description {
+    /// Metrics collection flag (\c true to collect and report the metrics).
+    bool enabled = false;
+    /// Number of payload samples per DMA block.
+    unsigned block_size = 0;
+  };
+
+  /// Dependencies of a transmit metrics collector.
+  struct collector_dependencies {
+    /// Reader of the FPGA time.
+    const iio_fpga_time_reader& time_reader;
+    /// Logger.
+    ocudulog::basic_logger& logger;
+  };
+
+  iio_tx_metrics_collector(collector_description description, collector_dependencies dependencies) :
+    enabled(description.enabled),
+    block_size(description.block_size),
+    time_reader(dependencies.time_reader),
+    logger(dependencies.logger)
   {
   }
 
   /// Creates a measurer of the time spent acquiring a DMA block.
-  iio_time_execution_measurer create_time_execution_measurer() const { return iio_time_execution_measurer(enabled); }
+  [[nodiscard]] iio_time_execution_measurer create_time_execution_measurer() const
+  {
+    return iio_time_execution_measurer(enabled);
+  }
 
   /// \brief Records how far ahead of the FPGA time a DMA block is pushed.
   ///
@@ -47,7 +65,7 @@ public:
   void on_late_flag();
 
 private:
-  /// Set to true to collect and report the metrics.
+  /// Metrics collection flag (\c true to collect and report the metrics).
   const bool enabled;
   /// Number of payload samples per DMA block.
   const unsigned block_size;
@@ -66,7 +84,7 @@ private:
   /// Number of measurements without a valid FPGA time.
   unsigned nof_missing_fpga_time = 0;
   /// Duration of a block acquisition (i.e., push of the previous block and dequeue of the next one), in microseconds.
-  sample_statistics<int64_t> acquire_us;
+  sample_statistics<int64_t> acquisition_time_us;
   /// Packet header timestamp of a block, zero-padding included, minus the FPGA time, measured when the block is pushed.
   sample_statistics<int64_t> push_margin;
 };

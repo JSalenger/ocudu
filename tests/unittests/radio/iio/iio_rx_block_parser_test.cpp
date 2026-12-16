@@ -2,35 +2,42 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
+/// \file
+/// \brief Unit tests for the IIO receive block parser and the two-segment reads of the IIO alignment buffer.
+
 #include "helpers/iio_alignment_buffer.h"
 #include "helpers/iio_helper_functions.h"
 #include "helpers/iio_rx_block_parser.h"
 #include "iio_constants.h"
+#include "ocudu/adt/to_array.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_dynamic.h"
 #include "gtest/gtest.h"
 #include <vector>
 
 using namespace ocudu;
 
-namespace {
-
 /// Number of payload samples per packet used by the tests.
-constexpr unsigned nof_payload_samples = 24;
+static constexpr unsigned nof_payload_samples = 24;
 /// Number of samples per DMA block, including the header.
-constexpr unsigned block_size = nof_payload_samples + iio_header_length;
+static constexpr unsigned block_size = nof_payload_samples + iio_header_length;
 /// Timestamp of the first payload sample of the stream.
-constexpr baseband_gateway_timestamp initial_ts = 1000000;
+static constexpr baseband_gateway_timestamp initial_ts = 1000000;
+/// Number of timestamp bits encoded by each component of a test sample.
+static constexpr unsigned nof_sample_ts_bits = 14;
+/// Mask selecting the timestamp bits encoded by each component of a test sample.
+static constexpr baseband_gateway_timestamp sample_ts_mask = (1U << nof_sample_ts_bits) - 1;
 
 /// \brief Returns a sample that encodes its timestamp.
 ///
 /// Both components are positive, so a sample never matches a synchronization word.
-ci16_t make_sample(baseband_gateway_timestamp ts)
+static ci16_t make_sample(baseband_gateway_timestamp ts)
 {
-  return {static_cast<int16_t>(ts & 0x3fff), static_cast<int16_t>((ts >> 14) & 0x3fff)};
+  return ci16_t(static_cast<int16_t>(ts & sample_ts_mask),
+                static_cast<int16_t>((ts >> nof_sample_ts_bits) & sample_ts_mask));
 }
 
 /// Generates the FPGA sample stream: packets made of a header and the payload samples it timestamps.
-std::vector<ci16_t> make_stream(unsigned nof_packets)
+static std::vector<ci16_t> make_stream(unsigned nof_packets)
 {
   std::vector<ci16_t> stream(nof_packets * block_size);
   for (unsigned i_packet = 0; i_packet != nof_packets; ++i_packet) {
@@ -45,7 +52,7 @@ std::vector<ci16_t> make_stream(unsigned nof_packets)
 }
 
 /// Concatenates the samples of a parsed block.
-std::vector<ci16_t> get_samples(const iio_rx_block_samples& samples)
+static std::vector<ci16_t> get_samples(const iio_rx_block_samples& samples)
 {
   std::vector<ci16_t> result(samples.payload.first.begin(), samples.payload.first.end());
   result.insert(result.end(), samples.payload.second.begin(), samples.payload.second.end());
@@ -53,7 +60,7 @@ std::vector<ci16_t> get_samples(const iio_rx_block_samples& samples)
 }
 
 /// Asserts that the parsed block samples are contiguous and start at the given timestamp.
-void assert_samples_from(const iio_rx_block_samples& samples, baseband_gateway_timestamp ts)
+static void assert_samples_from(const iio_rx_block_samples& samples, baseband_gateway_timestamp ts)
 {
   std::vector<ci16_t> block_samples = get_samples(samples);
   ASSERT_EQ(block_samples.size(), nof_payload_samples);
@@ -63,22 +70,22 @@ void assert_samples_from(const iio_rx_block_samples& samples, baseband_gateway_t
 }
 
 /// Asserts that the parsed block samples are contiguous and match their timestamp.
-void assert_timestamped(const iio_rx_block_samples& samples)
+static void assert_timestamped(const iio_rx_block_samples& samples)
 {
   ASSERT_TRUE(samples.timestamp.has_value());
   assert_samples_from(samples, *samples.timestamp);
 }
 
 /// Returns the timestamp encoded by the first sample of a parsed block.
-baseband_gateway_timestamp get_encoded_ts(const iio_rx_block_samples& samples)
+static baseband_gateway_timestamp get_encoded_ts(const iio_rx_block_samples& samples)
 {
   ci16_t sample = get_samples(samples).front();
   return static_cast<baseband_gateway_timestamp>(sample.real()) |
-         (static_cast<baseband_gateway_timestamp>(sample.imag()) << 14U);
+         (static_cast<baseband_gateway_timestamp>(sample.imag()) << nof_sample_ts_bits);
 }
 
 /// Corrupts the first synchronization word of the header of the given packet.
-void corrupt_header(std::vector<ci16_t>& stream, unsigned i_packet)
+static void corrupt_header(span<ci16_t> stream, unsigned i_packet)
 {
   stream[i_packet * block_size] = ci16_t(0, 0);
 }
@@ -86,20 +93,25 @@ void corrupt_header(std::vector<ci16_t>& stream, unsigned i_packet)
 /// \brief Cuts the stream into blocks such that the header of each packet is at the given offset within a block.
 ///
 /// The first block starts at sample <tt>(block_size - header_offset) % block_size</tt> of the stream.
-std::vector<span<ci16_t>> cut_blocks(std::vector<ci16_t>& stream, unsigned header_offset)
+static std::vector<span<ci16_t>> cut_blocks(span<ci16_t> stream, unsigned header_offset)
 {
   std::vector<span<ci16_t>> blocks;
   for (unsigned start = (block_size - header_offset) % block_size; start + block_size <= stream.size();
        start += block_size) {
-    blocks.push_back(span<ci16_t>(stream).subspan(start, block_size));
+    blocks.push_back(stream.subspan(start, block_size));
   }
   return blocks;
 }
 
-class IioRxBlockParserOffsetFixture : public ::testing::TestWithParam<unsigned>
+namespace {
+
+/// Fixture parameterized by a header offset that keeps the header within the block.
+class iio_rx_block_parser_offset_test : public ::testing::TestWithParam<unsigned>
 {};
 
-TEST_P(IioRxBlockParserOffsetFixture, HeaderWithinBlock)
+} // namespace
+
+TEST_P(iio_rx_block_parser_offset_test, HeaderWithinBlock)
 {
   unsigned                  header_offset = GetParam();
   std::vector<ci16_t>       stream        = make_stream(8);
@@ -117,13 +129,18 @@ TEST_P(IioRxBlockParserOffsetFixture, HeaderWithinBlock)
 }
 
 INSTANTIATE_TEST_SUITE_P(IioRxBlockParser,
-                         IioRxBlockParserOffsetFixture,
+                         iio_rx_block_parser_offset_test,
                          ::testing::Values(0, 1, 7, 8, 13, nof_payload_samples - 1, nof_payload_samples));
 
-class IioRxBlockParserStraddleFixture : public ::testing::TestWithParam<unsigned>
+namespace {
+
+/// Fixture parameterized by a header offset that makes the header straddle two blocks.
+class iio_rx_block_parser_straddle_test : public ::testing::TestWithParam<unsigned>
 {};
 
-TEST_P(IioRxBlockParserStraddleFixture, HeaderStraddlingBlocks)
+} // namespace
+
+TEST_P(iio_rx_block_parser_straddle_test, HeaderStraddlingBlocks)
 {
   unsigned                  header_offset = GetParam();
   std::vector<ci16_t>       stream        = make_stream(8);
@@ -145,7 +162,7 @@ TEST_P(IioRxBlockParserStraddleFixture, HeaderStraddlingBlocks)
 }
 
 INSTANTIATE_TEST_SUITE_P(IioRxBlockParser,
-                         IioRxBlockParserStraddleFixture,
+                         iio_rx_block_parser_straddle_test,
                          ::testing::Values(nof_payload_samples + 1,
                                            nof_payload_samples + 3,
                                            nof_payload_samples + 6,
@@ -163,17 +180,17 @@ TEST(IioRxBlockParser, RealignsAfterDroppedSamples)
     assert_timestamped(parser.parse(span<ci16_t>(stream).subspan(i_block * block_size, block_size)));
   }
 
-  baseband_gateway_timestamp previous_ts      = 0;
-  unsigned                   nof_realignments = 0;
+  std::optional<baseband_gateway_timestamp> previous_ts;
+  unsigned                                  nof_realignments = 0;
   for (unsigned start = nof_aligned_blocks * block_size + nof_dropped; start + block_size <= stream.size();
        start += block_size) {
     iio_rx_block_samples samples = parser.parse(span<ci16_t>(stream).subspan(start, block_size));
     assert_timestamped(samples);
     nof_realignments += samples.realigned ? 1 : 0;
-    if (previous_ts != 0) {
-      ASSERT_EQ(*samples.timestamp, previous_ts + nof_payload_samples);
+    if (previous_ts) {
+      ASSERT_EQ(*samples.timestamp, *previous_ts + nof_payload_samples);
     }
-    previous_ts = *samples.timestamp;
+    previous_ts = samples.timestamp;
   }
   ASSERT_EQ(parser.get_header_offset(), block_size - nof_dropped);
   ASSERT_EQ(nof_realignments, 1);
@@ -195,10 +212,15 @@ TEST(IioRxBlockParser, NoHeader)
   ASSERT_TRUE(samples.payload.second.empty());
 }
 
-class IioRxBlockParserCorruptedHeaderFixture : public ::testing::TestWithParam<unsigned>
+namespace {
+
+/// Fixture parameterized by the header offset of a stream with a corrupted header.
+class iio_rx_block_parser_corrupted_header_test : public ::testing::TestWithParam<unsigned>
 {};
 
-TEST_P(IioRxBlockParserCorruptedHeaderFixture, KeepsLayoutOnCorruptedHeader)
+} // namespace
+
+TEST_P(iio_rx_block_parser_corrupted_header_test, KeepsLayoutOnCorruptedHeader)
 {
   // A corrupted header while the stream is misaligned must not deliver the header samples as payload.
   unsigned            header_offset = GetParam();
@@ -213,9 +235,9 @@ TEST_P(IioRxBlockParserCorruptedHeaderFixture, KeepsLayoutOnCorruptedHeader)
   for (span<ci16_t> block : blocks) {
     iio_rx_block_samples samples = parser.parse(block);
     nof_realignments += samples.realigned ? 1 : 0;
-    if (!expected_ts.has_value()) {
+    if (!expected_ts) {
       // Skip the blocks before the first timestamp, i.e., the first block of a header straddling two blocks.
-      if (samples.timestamp.has_value()) {
+      if (samples.timestamp) {
         assert_timestamped(samples);
         expected_ts = *samples.timestamp + nof_payload_samples;
       }
@@ -224,7 +246,7 @@ TEST_P(IioRxBlockParserCorruptedHeaderFixture, KeepsLayoutOnCorruptedHeader)
 
     // All the samples are delivered in order, with or without timestamp.
     assert_samples_from(samples, *expected_ts);
-    if (samples.timestamp.has_value()) {
+    if (samples.timestamp) {
       ASSERT_EQ(*samples.timestamp, *expected_ts);
     } else {
       ++nof_missing_ts;
@@ -237,13 +259,18 @@ TEST_P(IioRxBlockParserCorruptedHeaderFixture, KeepsLayoutOnCorruptedHeader)
 }
 
 INSTANTIATE_TEST_SUITE_P(IioRxBlockParser,
-                         IioRxBlockParserCorruptedHeaderFixture,
+                         iio_rx_block_parser_corrupted_header_test,
                          ::testing::Values(7, nof_payload_samples, nof_payload_samples + 3));
 
-class IioRxBlockParserLostBlockFixture : public ::testing::TestWithParam<unsigned>
+namespace {
+
+/// Fixture parameterized by the header offset of a stream with a lost block.
+class iio_rx_block_parser_lost_block_test : public ::testing::TestWithParam<unsigned>
 {};
 
-TEST_P(IioRxBlockParserLostBlockFixture, TimestampInCurrentBlockSurvivesLostBlock)
+} // namespace
+
+TEST_P(iio_rx_block_parser_lost_block_test, TimestampInCurrentBlockSurvivesLostBlock)
 {
   // When the header timestamp is entirely in the current block, a stale partial header does not affect it.
   unsigned                  header_offset = GetParam();
@@ -260,7 +287,7 @@ TEST_P(IioRxBlockParserLostBlockFixture, TimestampInCurrentBlockSurvivesLostBloc
 }
 
 INSTANTIATE_TEST_SUITE_P(IioRxBlockParser,
-                         IioRxBlockParserLostBlockFixture,
+                         iio_rx_block_parser_lost_block_test,
                          ::testing::Values(nof_payload_samples + 2, nof_payload_samples + 7));
 
 TEST(IioRxBlockParser, StaleTimestampLsbAfterLostBlock)
@@ -290,12 +317,11 @@ TEST(IioRxBlockParser, TransitionsBetweenInBlockAndStraddlingOffsets)
   iio_rx_block_parser parser(nof_payload_samples);
 
   // Each drop of samples moves the header back by the number of dropped samples: 7 -> N + 3 -> 2.
-  constexpr unsigned    initial_offset = 7;
-  std::vector<unsigned> drops          = {0, 0, 0, 12, 0, 0, 0, 25, 0, 0, 0};
-  std::vector<unsigned> expected_offsets;
-  unsigned              start            = block_size - initial_offset;
-  unsigned              offset           = initial_offset;
-  unsigned              nof_realignments = 0;
+  constexpr unsigned initial_offset   = 7;
+  constexpr auto     drops            = to_array<unsigned>({0, 0, 0, 12, 0, 0, 0, 25, 0, 0, 0});
+  unsigned           start            = block_size - initial_offset;
+  unsigned           offset           = initial_offset;
+  unsigned           nof_realignments = 0;
   for (unsigned drop : drops) {
     start += drop;
     offset = (offset + block_size - drop) % block_size;
@@ -307,7 +333,7 @@ TEST(IioRxBlockParser, TransitionsBetweenInBlockAndStraddlingOffsets)
     // The blocks are timestamped, except the first one with a header straddling two blocks.
     bool first_straddling = (drop != 0) && (offset > nof_payload_samples);
     ASSERT_EQ(samples.timestamp.has_value(), !first_straddling);
-    if (samples.timestamp.has_value()) {
+    if (samples.timestamp) {
       assert_timestamped(samples);
     }
     start += block_size;
@@ -346,20 +372,20 @@ TEST(IioAlignmentBuffer, ReadsTwoSegments)
   // Split the samples in two segments and read them back with an output size that crosses the segment boundary.
   constexpr unsigned   nof_first   = 10;
   constexpr unsigned   output_size = 7;
-  iio_alignment_buffer buffer(1);
+  constexpr unsigned   nof_ports   = 1;
+  constexpr unsigned   i_port      = 0;
+  iio_alignment_buffer buffer(nof_ports);
   buffer.load_block(iio_rx_block_view{.first  = span<ci16_t>(samples).first(nof_first),
                                       .second = span<ci16_t>(samples).last(nof_payload_samples - nof_first)},
                     initial_ts);
 
   std::vector<ci16_t>             result;
-  baseband_gateway_buffer_dynamic output(1, output_size);
-  while (!buffer.empty()) {
-    ASSERT_EQ(buffer.current_ts(), initial_ts + result.size());
+  baseband_gateway_buffer_dynamic output(nof_ports, output_size);
+  while (!buffer.is_empty()) {
+    ASSERT_EQ(buffer.get_current_ts(), initial_ts + result.size());
     unsigned           count        = buffer.read(output.get_writer());
-    span<const ci16_t> read_samples = output.get_reader().get_channel_buffer(0).first(count);
+    span<const ci16_t> read_samples = output.get_reader().get_channel_buffer(i_port).first(count);
     result.insert(result.end(), read_samples.begin(), read_samples.end());
   }
   ASSERT_EQ(result, samples);
 }
-
-} // namespace

@@ -57,27 +57,27 @@ public:
   iio_rx_block_samples parse(span<ci16_t> block);
 
   /// Returns the current header offset, in samples, from the beginning of the block.
-  unsigned get_header_offset() const { return header_offset; }
+  [[nodiscard]] unsigned get_header_offset() const { return header_offset; }
 
 private:
   /// Tries to parse the header at the given offset. Returns \c std::nullopt if it is not found there.
-  std::optional<iio_rx_block_samples> try_parse_header_at(span<ci16_t> block, unsigned offset);
+  [[nodiscard]] std::optional<iio_rx_block_samples> try_parse_header_at(span<ci16_t> block, unsigned offset);
 
   /// \brief Returns the offset of the first header in the block.
   ///
   /// A header starting near the end of the block is accepted if the synchronization words that fit match.
-  std::optional<unsigned> find_header_offset(span<const ci16_t> block) const;
+  [[nodiscard]] std::optional<unsigned> find_header_offset(span<const ci16_t> block) const;
 
   /// Returns the payload samples of a block whose header is at the given offset.
-  iio_rx_block_view get_payload(span<ci16_t> block, unsigned offset) const;
+  [[nodiscard]] iio_rx_block_view get_payload(span<ci16_t> block, unsigned offset) const;
 
   /// Saves the beginning of a header that straddles the end of the block.
   void save_partial_header(span<const ci16_t> block, unsigned offset);
 
   /// Number of payload samples per block.
-  unsigned nof_payload_samples;
+  unsigned nof_payload_samples = 0;
   /// Number of samples per block, including the header.
-  unsigned block_size;
+  unsigned block_size = 0;
   /// Current header offset within the block.
   unsigned header_offset = 0;
   /// Header samples carried over from the end of the previous block.

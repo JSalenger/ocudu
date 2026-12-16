@@ -11,13 +11,13 @@ namespace ocudu {
 /// \brief Radio configuration validator for IIO radios.
 ///
 /// Validates that parameter values are generally valid (frequencies are positive, stream arguments match expected
-/// patterns, etc.). For most of the parameters, it does not validate whether the underlying HW actually supports the
-/// requested values — that will be checked in the device wrapper at session construction time.
+/// patterns, etc.). For most of the parameters, it does not validate whether the underlying hardware supports the
+/// requested values. The device wrapper checks them when it creates the session.
 class radio_config_iio_config_validator : public radio_configuration::validator
 {
 public:
   // See interface for documentation.
-  bool is_configuration_valid(const radio_configuration::radio& config) const override;
+  [[nodiscard]] bool is_configuration_valid(const radio_configuration::radio& config) const override;
 };
 
 } // namespace ocudu

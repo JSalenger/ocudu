@@ -17,7 +17,7 @@ public:
 
   /// \brief Reads the live value of the FPGA timestamping sample counter.
   /// \return The current FPGA time in samples, or \c std::nullopt if it is not accessible.
-  virtual std::optional<uint64_t> get_fpga_time() const = 0;
+  [[nodiscard]] virtual std::optional<uint64_t> get_fpga_time() const = 0;
 };
 
 } // namespace ocudu

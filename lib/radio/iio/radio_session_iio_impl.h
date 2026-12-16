@@ -4,8 +4,6 @@
 
 #pragma once
 
-#include "radio_iio_device.h"
-#include "radio_iio_phy_device.h"
 #include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/radio/capabilities/radio_rx_frequency_control.h"
 #include "ocudu/radio/capabilities/radio_rx_gain_control.h"
@@ -13,16 +11,19 @@
 #include "ocudu/radio/capabilities/radio_tx_gain_control.h"
 #include "ocudu/radio/radio_session.h"
 #include <atomic>
+#include <iio.h>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace ocudu {
 
-/// Aggregates IIO session implementation dependencies.
+class radio_iio_device;
+class radio_iio_phy_device;
+
+/// IIO radio session dependencies.
 struct radio_session_iio_impl_dependencies {
-  /// A task executor to perform asynchronous tasks.
-  task_executor& async_executor;
-  /// Provides a radio event notification handler.
+  /// Radio event notifier.
   radio_event_notifier& notifier;
   /// RF logger.
   ocudulog::basic_logger& logger;
@@ -48,8 +49,13 @@ public:
 
   ~radio_session_iio_impl() override;
 
-  /// Indicates whether the radio session was initialised successfully.
-  bool is_successful() const { return (state.load() == states::SUCCESSFUL_INIT); }
+  radio_session_iio_impl(const radio_session_iio_impl&)            = delete;
+  radio_session_iio_impl(radio_session_iio_impl&&)                 = delete;
+  radio_session_iio_impl& operator=(const radio_session_iio_impl&) = delete;
+  radio_session_iio_impl& operator=(radio_session_iio_impl&&)      = delete;
+
+  /// Indicates whether the radio session was initialized successfully.
+  [[nodiscard]] bool is_successful() const { return (state.load() == states::successful_init); }
 
   // See interface for documentation.
   radio_capabilities_registry& get_capabilities_registry() override { return *this; }
@@ -97,33 +103,25 @@ private:
     return nullptr;
   }
 
-  /// Enumerates possible IIO session states.
-  enum class states { UNINITIALIZED = 0, SUCCESSFUL_INIT, STOP };
-  /// Maps ports to (stream, channel) indexes.
+  /// IIO session state.
+  enum class states { uninitialized = 0, successful_init, stop };
+  /// Stream and channel indices of a port, as first and second.
   using port_to_stream_channel = std::pair<unsigned, unsigned>;
 
-  /// Asynchronous executor.
-  task_executor& async_executor;
-  /// Event notifier.
-  radio_event_notifier& notifier;
   /// RF logger.
   ocudulog::basic_logger& logger;
   /// IIO context.
   ::iio_context* context = nullptr;
-  /// Indexes the transmitter port indexes into stream and channel index as first and second.
+  /// Stream and channel indices of each transmit port.
   static_vector<port_to_stream_channel, RADIO_MAX_NOF_PORTS> tx_port_map;
-  /// Indexes the receiver port indexes into stream and channel index as first and second.
+  /// Stream and channel indices of each receive port.
   static_vector<port_to_stream_channel, RADIO_MAX_NOF_PORTS> rx_port_map;
   /// IIO devices (one per stream).
   std::vector<std::unique_ptr<radio_iio_device>> devices;
   /// Shared PHY device wrapper used by every stream for tuning.
   std::unique_ptr<radio_iio_phy_device> phy_device;
-  /// Indicates the current state.
-  std::atomic<states> state{states::UNINITIALIZED};
-  /// IIO device type label parsed from the configuration args.
-  std::string dev_type;
-  /// Indicates if the RX streams require a start.
-  bool stream_start_required = true;
+  /// Current session state.
+  std::atomic<states> state{states::uninitialized};
 };
 
 } // namespace ocudu

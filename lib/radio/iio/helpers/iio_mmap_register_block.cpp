@@ -33,13 +33,14 @@ iio_mmap_register_block::iio_mmap_register_block(uint64_t                phys_ad
     return;
   }
 
-  regs        = reinterpret_cast<volatile uint32_t*>(mapping);
+  regs        = static_cast<volatile uint32_t*>(mapping);
   mapped_size = size_bytes;
 }
 
 iio_mmap_register_block::~iio_mmap_register_block()
 {
   if (regs != nullptr) {
+    // munmap() takes a non-volatile pointer, so the volatile qualifier of the register view is cast away.
     ::munmap(const_cast<uint32_t*>(regs), mapped_size);
   }
   if (fd != -1) {

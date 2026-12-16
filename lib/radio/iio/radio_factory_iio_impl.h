@@ -19,12 +19,12 @@ class radio_factory_iio_impl : public radio_factory
 {
 public:
   // See interface for documentation.
-  const radio_configuration::validator& get_configuration_validator() const override;
+  [[nodiscard]] const radio_configuration::validator& get_configuration_validator() const override;
 
   // See interface for documentation.
-  std::unique_ptr<radio_session> create(const radio_configuration::radio& config,
-                                        task_executor&                    async_task_executor,
-                                        radio_event_notifier&             notifier) override;
+  [[nodiscard]] std::unique_ptr<radio_session> create(const radio_configuration::radio& config,
+                                                      task_executor&                    async_task_executor,
+                                                      radio_event_notifier&             notifier) override;
 };
 
 } // namespace ocudu

@@ -7,6 +7,8 @@
 #include "ocudu/ocudulog/ocudulog.h"
 #include "ocudu/support/ocudu_assert.h"
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 
 namespace ocudu {
 
@@ -36,10 +38,10 @@ public:
   }
 
   /// Returns true if the register block was mapped successfully.
-  bool is_valid() const { return regs != nullptr; }
+  [[nodiscard]] bool is_valid() const { return regs != nullptr; }
 
   /// Reads the 32-bit register at the given byte offset within the mapped block.
-  uint32_t read_u32(unsigned byte_offset) const
+  [[nodiscard]] uint32_t read_u32(unsigned byte_offset) const
   {
     ocudu_assert(is_valid(), "Reading from an unmapped register block");
     ocudu_assert(byte_offset % sizeof(uint32_t) == 0, "Register offset {} is not word-aligned", byte_offset);

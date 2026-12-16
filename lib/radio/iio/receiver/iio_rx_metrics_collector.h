@@ -6,9 +6,7 @@
 
 #include "../helpers/iio_metrics_helpers.h"
 #include "ocudu/gateways/baseband/baseband_gateway_timestamp.h"
-#include "ocudu/ocudulog/ocudulog.h"
-#include "ocudu/support/math/stats.h"
-#include <chrono>
+#include "ocudu/ocudulog/logger.h"
 
 namespace ocudu {
 
@@ -29,7 +27,10 @@ public:
   }
 
   /// Creates a measurer of the time spent acquiring a DMA block.
-  iio_time_execution_measurer create_time_execution_measurer() const { return iio_time_execution_measurer(enabled); }
+  [[nodiscard]] iio_time_execution_measurer create_time_execution_measurer() const
+  {
+    return iio_time_execution_measurer(enabled);
+  }
 
   /// Records the acquisition of a DMA block that took \c duration.
   void on_block_acquired(std::chrono::nanoseconds duration);
@@ -46,7 +47,7 @@ public:
   void on_realignment(unsigned header_offset_);
 
 private:
-  /// Set to true to collect and report the metrics.
+  /// Metrics collection flag, true to collect and report the metrics.
   const bool enabled;
   /// Reader of the FPGA time.
   const iio_fpga_time_reader& time_reader;

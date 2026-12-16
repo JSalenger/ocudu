@@ -9,7 +9,6 @@
 #include "transmitter/radio_iio_tx_stream.h"
 #include "ocudu/gateways/baseband/baseband_gateway.h"
 #include "ocudu/ocudulog/ocudulog.h"
-#include "ocudu/support/executors/task_executor.h"
 #include <atomic>
 #include <memory>
 #include <string>
@@ -19,7 +18,7 @@ namespace ocudu {
 
 class radio_iio_phy_device;
 
-/// \brief Implements baseband gateway interface for IIO-supported radios.
+/// \brief Baseband gateway for IIO-supported radios.
 ///
 /// Each instance owns one TX stream and one RX stream. Tuning of the underlying AD936x PHY is delegated to a shared
 /// \c radio_iio_phy_device owned by the session.
@@ -29,11 +28,11 @@ public:
   /// Parameters specific to each transmit port.
   struct tx_port_params {
     /// TX gain in dB.
-    double tx_gain_dB;
+    double tx_gain_dB = 0;
     /// TX frequency in Hz.
-    double tx_freq_Hz;
+    double tx_freq_Hz = 0;
     /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltage<N>".
-    unsigned dev_channel_index;
+    unsigned dev_channel_index = 0;
     /// AD936x RF port routed to this RF chain.
     std::string rf_port;
   };
@@ -41,23 +40,21 @@ public:
   /// Parameters specific to each receive port.
   struct rx_port_params {
     /// RX gain in dB.
-    double rx_gain_dB;
+    double rx_gain_dB = 0;
     /// RX frequency in Hz.
-    double rx_freq_Hz;
+    double rx_freq_Hz = 0;
     /// PHY RF-chain index for tuning, e.g. ad936x-phy "voltage<N>".
-    unsigned dev_channel_index;
+    unsigned dev_channel_index = 0;
     /// AD936x RF port routed to this RF chain.
     std::string rf_port;
   };
 
   /// IIO baseband device configuration parameters.
   struct iio_dev_config {
-    /// Device identifier.
-    unsigned device_id;
     /// Analog bandwidth in Hz.
-    double bw_Hz;
+    double bw_Hz = 0;
     /// Baseband sampling rate in Hz.
-    double srate_Hz;
+    double srate_Hz = 0;
     /// TX port configuration parameters.
     std::vector<tx_port_params> tx_port_config;
     /// RX port configuration parameters.
@@ -70,10 +67,8 @@ public:
     bool enable_rx_block_alignment = true;
   };
 
-  /// Describes the dependencies of an IIO baseband device.
+  /// IIO baseband device dependencies.
   struct iio_dev_dependencies {
-    /// A task executor to perform asynchronous tasks.
-    task_executor& async_executor;
     /// Radio notification interface.
     radio_event_notifier& notifier;
     /// Logger.
@@ -85,7 +80,7 @@ public:
   };
 
   /// Constructs an IIO radio device.
-  radio_iio_device(const iio_dev_config& config_, const iio_dev_dependencies& dependencies);
+  radio_iio_device(const iio_dev_config& config, const iio_dev_dependencies& dependencies);
 
   // See interface for documentation.
   baseband_gateway_transmitter& get_transmitter() override { return *tx_stream; }
@@ -106,25 +101,26 @@ public:
   radio_iio_rx_stream& get_rx_stream() { return *rx_stream; }
 
   /// Checks if the streams are successfully initialized.
-  bool is_successful() const;
+  [[nodiscard]] bool is_successful() const;
 
   /// Stops the radio streams.
   void stop();
 
 private:
-  /// Helper method to tune TX channel parameters of the PHY.
-  bool tune_tx_phy_channel(const tx_port_params& tx_params, radio_iio_phy_device& phy) const;
+  /// Programs the device-wide and the per-channel parameters of the PHY.
+  [[nodiscard]] bool configure_phy(radio_iio_phy_device& phy, const iio_dev_config& config) const;
 
-  /// Helper method to tune RX channel parameters of the PHY.
-  bool tune_rx_phy_channel(const rx_port_params& rx_params, radio_iio_phy_device& phy) const;
+  /// Tunes the TX channel parameters of the PHY.
+  [[nodiscard]] bool tune_tx_phy_channel(radio_iio_phy_device& phy, const tx_port_params& tx_params) const;
+
+  /// Tunes the RX channel parameters of the PHY.
+  [[nodiscard]] bool tune_rx_phy_channel(radio_iio_phy_device& phy, const rx_port_params& rx_params) const;
 
   /// States of the IIO device.
-  enum class device_states { UNINITIALIZED = 0, SUCCESSFUL_INIT, STOP };
+  enum class device_states { uninitialized = 0, successful_init, stop };
 
   /// Current device state.
-  std::atomic<device_states> state{device_states::UNINITIALIZED};
-  /// IIO device configuration parameters.
-  const iio_dev_config config;
+  std::atomic<device_states> state{device_states::uninitialized};
   /// Logger instance.
   ocudulog::basic_logger& logger;
   /// Baseband timeline shared by the transmit and receive streams. It must outlive them.

@@ -18,7 +18,7 @@ constexpr unsigned iio_metrics_report_period_blocks = 1000;
 class iio_time_execution_measurer
 {
 public:
-  /// The constructor starts measuring execution time of a code-block if metrics are enabled, or does nothing otherwise.
+  /// Starts measuring the execution time of a code block if metrics are enabled, or does nothing otherwise.
   explicit iio_time_execution_measurer(bool is_enabled_) : is_enabled(is_enabled_)
   {
     if (is_enabled) {
@@ -26,8 +26,8 @@ public:
     }
   }
 
-  /// Calculates and returns the execution time of a code-block if metrics are enabled, or does nothing otherwise.
-  std::chrono::nanoseconds stop() const
+  /// Returns the execution time of a code block if metrics are enabled, or zero otherwise.
+  [[nodiscard]] std::chrono::nanoseconds stop() const
   {
     if (is_enabled) {
       return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start_tp);
@@ -36,7 +36,7 @@ public:
   }
 
 private:
-  /// The measurer measures the execution time if the flag is set to true, otherwise no operation is performed.
+  /// Execution time measurement enable flag.
   const bool is_enabled;
   /// Time point marking the start of a new measurement.
   std::chrono::steady_clock::time_point start_tp = {};

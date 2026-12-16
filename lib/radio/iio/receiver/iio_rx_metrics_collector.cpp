@@ -42,8 +42,8 @@ void iio_rx_metrics_collector::on_samples_delivered(baseband_gateway_timestamp n
               header_offset,
               block_phase,
               nof_missing_fpga_time,
-              iio_metric_summary{acquire_us},
-              iio_metric_summary{staleness});
+              iio_metric_summary(acquire_us),
+              iio_metric_summary(staleness));
 
   nof_blocks            = 0;
   nof_overflows         = 0;

@@ -8,89 +8,81 @@
 
 using namespace ocudu;
 
+/// Default number of buffers per second, i.e., each buffer spans one millisecond.
+static constexpr double iio_default_nof_buffers_per_second = 1000;
+
 /// Returns a default buffer size in samples for a given sampling rate in Hz.
 static unsigned get_iio_default_buffer_size(double srate_Hz)
 {
   // TODO: validate that the resulting number of samples is always meaningful.
-  return static_cast<unsigned>(srate_Hz / 1000);
+  return static_cast<unsigned>(srate_Hz / iio_default_nof_buffers_per_second);
 }
 
-radio_iio_device::radio_iio_device(const iio_dev_config& config_, const iio_dev_dependencies& dependencies) :
-  config(config_), logger(dependencies.logger)
+radio_iio_device::radio_iio_device(const iio_dev_config& config, const iio_dev_dependencies& dependencies) :
+  logger(dependencies.logger)
 {
-  auto& phy = dependencies.phy_device;
-
-  // Bandwidth and sampling rate are device-wide on the AD936x; program them once.
-  if (!phy.set_bandwidth(config.bw_Hz)) {
-    logger.error("[IIO] Failed to apply analog bandwidth of {} Hz.", config.bw_Hz);
-    return;
-  }
-  if (!phy.set_sampling_rate(config.srate_Hz)) {
-    logger.error("[IIO] Failed to apply sampling rate of {} Hz.", config.srate_Hz);
+  radio_iio_phy_device& phy = dependencies.phy_device;
+  if (!configure_phy(phy, config)) {
     return;
   }
 
-  // Apply the per-channel PHY parameters through the shared PHY wrapper.
-  // TX side.
-  for (const auto& tx_params : config.tx_port_config) {
-    if (!tune_tx_phy_channel(tx_params, phy)) {
-      return;
-    }
+  std::string_view           rfic_type        = phy.get_rfic_type();
+  std::optional<const char*> tx_streamer_name = get_iio_tx_streamer_name(rfic_type);
+  std::optional<const char*> rx_streamer_name = get_iio_rx_streamer_name(rfic_type);
+  if (!tx_streamer_name || !rx_streamer_name) {
+    logger.error("[IIO] Unsupported RFIC type '{}'.", rfic_type);
+    return;
   }
-  // RX side.
-  for (const auto& rx_params : config.rx_port_config) {
-    if (!tune_rx_phy_channel(rx_params, phy)) {
-      return;
-    }
-  }
+
+  const radio_iio_fpga_status_reader& fpga_status_reader = phy.get_fpga_status_reader();
+  unsigned                            buffer_size        = get_iio_default_buffer_size(config.srate_Hz);
 
   // Construct the TX stream.
-  const radio_iio_tx_stream::stream_description  tx_desc{.device_name  = get_iio_tx_streamer_name(phy.get_rfic_type()),
-                                                         .nof_tx_ports = config.tx_port_config.size(),
-                                                         .tx_buffer_size = get_iio_default_buffer_size(config.srate_Hz),
-                                                         .enable_metrics = config.enable_metrics,
-                                                         .enable_block_alignment = config.enable_tx_block_alignment};
-  const radio_iio_tx_stream::stream_dependencies tx_deps{.context            = dependencies.context,
-                                                         .fpga_status_reader = phy.get_fpga_status_reader(),
-                                                         .notifier           = dependencies.notifier,
-                                                         .logger             = dependencies.logger,
-                                                         .timeline           = timeline};
-  tx_stream = create_iio_tx_stream(tx_desc, tx_deps);
+  tx_stream = create_iio_tx_stream(
+      radio_iio_tx_stream::stream_description{.device_name            = *tx_streamer_name,
+                                              .nof_tx_ports           = config.tx_port_config.size(),
+                                              .tx_buffer_size         = buffer_size,
+                                              .enable_metrics         = config.enable_metrics,
+                                              .enable_block_alignment = config.enable_tx_block_alignment},
+      radio_iio_tx_stream::stream_dependencies{.context            = dependencies.context,
+                                               .fpga_status_reader = fpga_status_reader,
+                                               .notifier           = dependencies.notifier,
+                                               .logger             = dependencies.logger,
+                                               .timeline           = timeline});
   if (tx_stream == nullptr) {
     logger.error("[IIO] TX stream construction failed.");
     return;
   }
 
   // Construct the RX stream.
-  const radio_iio_rx_stream::stream_description  rx_desc{.device_name  = get_iio_rx_streamer_name(phy.get_rfic_type()),
-                                                         .nof_rx_ports = config.rx_port_config.size(),
-                                                         .rx_buffer_size = get_iio_default_buffer_size(config.srate_Hz),
-                                                         .enable_metrics = config.enable_metrics,
-                                                         .enable_block_alignment = config.enable_rx_block_alignment};
-  const radio_iio_rx_stream::stream_dependencies rx_deps{.context            = dependencies.context,
-                                                         .fpga_status_reader = phy.get_fpga_status_reader(),
-                                                         .notifier           = dependencies.notifier,
-                                                         .logger             = dependencies.logger,
-                                                         .timeline           = timeline};
-
-  rx_stream = create_iio_rx_stream(rx_desc, rx_deps);
+  rx_stream = create_iio_rx_stream(
+      radio_iio_rx_stream::stream_description{.device_name            = *rx_streamer_name,
+                                              .nof_rx_ports           = config.rx_port_config.size(),
+                                              .rx_buffer_size         = buffer_size,
+                                              .enable_metrics         = config.enable_metrics,
+                                              .enable_block_alignment = config.enable_rx_block_alignment},
+      radio_iio_rx_stream::stream_dependencies{.context            = dependencies.context,
+                                               .fpga_status_reader = fpga_status_reader,
+                                               .notifier           = dependencies.notifier,
+                                               .logger             = dependencies.logger,
+                                               .timeline           = timeline});
   if (rx_stream == nullptr) {
     logger.error("[IIO] RX stream construction failed.");
     return;
   }
 
-  state.store(device_states::SUCCESSFUL_INIT);
+  state.store(device_states::successful_init);
 }
 
 bool radio_iio_device::is_successful() const
 {
-  return state.load() == device_states::SUCCESSFUL_INIT;
+  return state.load() == device_states::successful_init;
 }
 
 void radio_iio_device::stop()
 {
-  auto expected = device_states::SUCCESSFUL_INIT;
-  if (!state.compare_exchange_strong(expected, device_states::STOP)) {
+  auto expected = device_states::successful_init;
+  if (!state.compare_exchange_strong(expected, device_states::stop)) {
     return;
   }
 
@@ -99,7 +91,36 @@ void radio_iio_device::stop()
   rx_stream->stop();
 }
 
-bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params, radio_iio_phy_device& phy) const
+bool radio_iio_device::configure_phy(radio_iio_phy_device& phy, const iio_dev_config& config) const
+{
+  // Bandwidth and sampling rate are device-wide on the AD936x; program them once.
+  if (!phy.set_bandwidth(config.bw_Hz)) {
+    logger.error("[IIO] Failed to apply analog bandwidth of {} Hz.", config.bw_Hz);
+    return false;
+  }
+  if (!phy.set_sampling_rate(config.srate_Hz)) {
+    logger.error("[IIO] Failed to apply sampling rate of {} Hz.", config.srate_Hz);
+    return false;
+  }
+
+  // Apply the per-channel PHY parameters through the shared PHY wrapper.
+  // TX side.
+  for (const tx_port_params& tx_params : config.tx_port_config) {
+    if (!tune_tx_phy_channel(phy, tx_params)) {
+      return false;
+    }
+  }
+  // RX side.
+  for (const rx_port_params& rx_params : config.rx_port_config) {
+    if (!tune_rx_phy_channel(phy, rx_params)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool radio_iio_device::tune_tx_phy_channel(radio_iio_phy_device& phy, const tx_port_params& tx_params) const
 {
   if (!phy.set_tx_port(tx_params.dev_channel_index, tx_params.rf_port)) {
     logger.error("[IIO] Failed to select TX port '{}'.", tx_params.rf_port);
@@ -119,7 +140,7 @@ bool radio_iio_device::tune_tx_phy_channel(const tx_port_params& tx_params, radi
   return true;
 }
 
-bool radio_iio_device::tune_rx_phy_channel(const rx_port_params& rx_params, radio_iio_phy_device& phy) const
+bool radio_iio_device::tune_rx_phy_channel(radio_iio_phy_device& phy, const rx_port_params& rx_params) const
 {
   if (!phy.set_rx_port(rx_params.dev_channel_index, rx_params.rf_port)) {
     logger.error("[IIO] Failed to select RX port '{}'.", rx_params.rf_port);

@@ -15,7 +15,7 @@ void iio_tx_metrics_collector::on_block_pushed(baseband_gateway_timestamp block_
   }
 
   std::optional<uint64_t> fpga_time = time_reader.get_fpga_time();
-  if (!fpga_time.has_value()) {
+  if (!fpga_time) {
     ++nof_missing_fpga_time;
     return;
   }
@@ -37,7 +37,7 @@ void iio_tx_metrics_collector::on_block_acquired(std::chrono::nanoseconds durati
     return;
   }
 
-  acquire_us.update(std::chrono::duration_cast<std::chrono::microseconds>(duration).count());
+  acquisition_time_us.update(std::chrono::duration_cast<std::chrono::microseconds>(duration).count());
   ++nof_blocks;
 
   if (nof_blocks < iio_metrics_report_period_blocks) {
@@ -51,15 +51,15 @@ void iio_tx_metrics_collector::on_block_acquired(std::chrono::nanoseconds durati
               nof_late_pushes,
               nof_far_ahead_pushes,
               nof_missing_fpga_time,
-              iio_metric_summary{acquire_us},
-              iio_metric_summary{push_margin});
+              iio_metric_summary(acquisition_time_us),
+              iio_metric_summary(push_margin));
 
   nof_blocks            = 0;
   nof_late_flags        = 0;
   nof_late_pushes       = 0;
   nof_far_ahead_pushes  = 0;
   nof_missing_fpga_time = 0;
-  acquire_us.reset();
+  acquisition_time_us.reset();
   push_margin.reset();
 }
 

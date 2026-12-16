@@ -4,11 +4,7 @@
 
 #include "../helpers/iio_helper_functions.h"
 #include "../iio_constants.h"
-#include "../radio_iio_phy_device.h"
 #include "radio_iio_tx_stream.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader_view.h"
-#include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/error_handling.h"
 
 using namespace ocudu;
@@ -20,11 +16,16 @@ class radio_iio_tx_stream_legacy_impl : public radio_iio_tx_stream
 {
 public:
   /// \brief Constructs a legacy-API IIO transmit stream.
-  /// \param[in] description  - Stream configuration parameters.
-  /// \param[in] dependencies - Stream implementation dependencies.
+  /// \param[in] description  Stream configuration parameters.
+  /// \param[in] dependencies Stream implementation dependencies.
   radio_iio_tx_stream_legacy_impl(const stream_description& description, const stream_dependencies& dependencies);
 
   ~radio_iio_tx_stream_legacy_impl() override;
+
+  radio_iio_tx_stream_legacy_impl(const radio_iio_tx_stream_legacy_impl&)            = delete;
+  radio_iio_tx_stream_legacy_impl& operator=(const radio_iio_tx_stream_legacy_impl&) = delete;
+  radio_iio_tx_stream_legacy_impl(radio_iio_tx_stream_legacy_impl&&)                 = delete;
+  radio_iio_tx_stream_legacy_impl& operator=(radio_iio_tx_stream_legacy_impl&&)      = delete;
 
 private:
   // See interface for documentation.
@@ -33,7 +34,7 @@ private:
   // See interface for documentation.
   void cancel() override;
 
-  /// Flags if data is pending to be pushed to the buffer.
+  /// Pending block flag (\c true if the current block has not been pushed yet).
   bool block_pending = false;
 };
 
@@ -77,13 +78,14 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
 
   // TODO: execute only for network or usb backends (requires passing type of backend)?
   // Tune the kernel buffer count (optimized for network backends).
-  ::iio_device_set_kernel_buffers_count(tx_device, 32);
+  static constexpr unsigned nof_kernel_buffers = 32;
+  ::iio_device_set_kernel_buffers_count(tx_device, nof_kernel_buffers);
 
-  // TODO: check if 'NOF_BUFFER_BLOCKS' needs to be made configurable.
+  // TODO: check if 'nof_buffer_blocks' needs to be made configurable.
   // Create an IIO buffer for the Tx stream.
-  constexpr unsigned NOF_BUFFER_BLOCKS = 1;
-  size_t             nof_samples       = static_cast<size_t>(iio_header_length + NOF_BUFFER_BLOCKS * tx_buffer_size);
-  tx_buffer                            = ::iio_device_create_buffer(tx_device, nof_samples, false);
+  constexpr unsigned nof_buffer_blocks = 1;
+  size_t             nof_samples       = static_cast<size_t>(iio_header_length + nof_buffer_blocks * tx_buffer_size);
+  tx_buffer                            = ::iio_device_create_buffer(tx_device, nof_samples, /*cyclic=*/false);
   if (tx_buffer == nullptr) {
     logger.error("[IIO] Unable to create a Tx streamer for device '{}' [buffer size={}, cyclic={}]",
                  description.device_name,
@@ -98,7 +100,7 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
 
   // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
   // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
-  const ssize_t sample_size = ::iio_device_get_sample_size(tx_device);
+  ssize_t sample_size = ::iio_device_get_sample_size(tx_device);
   report_error_if_not(sample_size == sizeof(ci16_t),
                       "[IIO] Unexpected TX sample size of '{}' bytes (expected {}).",
                       sample_size,
@@ -106,7 +108,7 @@ radio_iio_tx_stream_legacy_impl::radio_iio_tx_stream_legacy_impl(const stream_de
 
   tx_sample_size = sizeof(ci16_t);
 
-  state.store(tx_states::SUCCESSFUL_INIT);
+  state.store(tx_states::successful_init);
 }
 
 radio_iio_tx_stream_legacy_impl::~radio_iio_tx_stream_legacy_impl()
@@ -132,8 +134,8 @@ bool radio_iio_tx_stream_legacy_impl::acquire_next_block(baseband_gateway_timest
 {
   // Schedule Tx buffer.
   if (block_pending) {
-    const ssize_t nbytes = ::iio_buffer_push(tx_buffer);
-    block_pending        = false;
+    ssize_t nbytes = ::iio_buffer_push(tx_buffer);
+    block_pending  = false;
     if (nbytes < 0) {
       logger.error("[IIO] Failed to transmit the next TX block: {}", iio_err_to_str(static_cast<int>(nbytes)));
       return false;
@@ -165,7 +167,7 @@ ocudu::create_iio_tx_stream(const radio_iio_tx_stream::stream_description&  desc
                             const radio_iio_tx_stream::stream_dependencies& dependencies)
 {
   auto stream = std::make_unique<radio_iio_tx_stream_legacy_impl>(description, dependencies);
-  if (stream == nullptr || !stream->init_successful()) {
+  if (stream == nullptr || !stream->is_init_successful()) {
     return nullptr;
   }
   return stream;

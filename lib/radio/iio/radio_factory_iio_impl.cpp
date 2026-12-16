@@ -8,14 +8,11 @@
 
 using namespace ocudu;
 
-std::unique_ptr<radio_session> radio_factory_iio_impl::create(const radio_configuration::radio& config,
-                                                              task_executor&                    async_task_executor,
-                                                              radio_event_notifier&             notifier)
+std::unique_ptr<radio_session>
+radio_factory_iio_impl::create(const radio_configuration::radio& config, task_executor&, radio_event_notifier& notifier)
 {
   auto session = std::make_unique<radio_session_iio_impl>(
-      config,
-      radio_session_iio_impl_dependencies{
-          .async_executor = async_task_executor, .notifier = notifier, .logger = ocudulog::fetch_basic_logger("RF")});
+      config, radio_session_iio_impl_dependencies{.notifier = notifier, .logger = ocudulog::fetch_basic_logger("RF")});
   if (!session || !session->is_successful()) {
     return nullptr;
   }

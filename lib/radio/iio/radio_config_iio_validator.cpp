@@ -9,6 +9,7 @@
 #include <cmath>
 #include <regex>
 #include <string>
+#include <string_view>
 
 using namespace ocudu;
 
@@ -19,19 +20,16 @@ static constexpr double iio_max_sampling_rate_Hz = 61.44e6;
 ///
 /// The expected format is "key=value(,key=value)*". Values may contain URI-friendly characters (colons, dots, slashes,
 /// digits) needed for entries like "backend=ip:192.168.2.1".
-static bool validate_args_format(const std::string& args)
+static bool validate_args_format(std::string_view args)
 {
   // Empty arguments are valid.
   if (args.empty()) {
     return true;
   }
 
-  std::cmatch cmatch;
-  std::regex  exp_args(
+  std::regex exp_args(
       R"(^([a-zA-Z_][a-zA-Z_0-9]*=[A-Za-z0-9_:./\-]+)(\s*,\s*[a-zA-Z_][a-zA-Z_0-9]*=[A-Za-z0-9_:./\-]+)*$)");
-  std::regex_match(args.c_str(), cmatch, exp_args);
-
-  if (cmatch.empty()) {
+  if (!std::regex_match(args.data(), args.data() + args.size(), exp_args)) {
     fmt::print("iio: arguments '{}' format is invalid.\n", args);
     return false;
   }
@@ -41,37 +39,44 @@ static bool validate_args_format(const std::string& args)
 
 /// \brief Parses the value of the "backend" key from a key=value,key=value arguments string.
 ///
-/// \return an empty string when the key is not present.
-static std::string extract_backend_arg(const std::string& args)
+/// \return The backend selector, or an empty string when the key is not present.
+static std::string extract_backend_arg(std::string_view args)
 {
-  std::regex  backend_regex(R"(backend=([^,]*))");
-  std::smatch match;
-  if (std::regex_search(args, match, backend_regex)) {
-    return match[1].str();
+  // Index of the regular expression group that captures the backend selector.
+  static constexpr unsigned backend_value_group = 1;
+
+  std::regex backend_regex(R"(backend=([^,]*))");
+  if (std::cmatch match; std::regex_search(args.data(), args.data() + args.size(), match, backend_regex)) {
+    return match[backend_value_group].str();
   }
   return {};
 }
 
 /// Returns true when the given string starts with the given prefix.
-static bool starts_with(const std::string& s, const char* prefix)
+static bool starts_with(std::string_view s, std::string_view prefix)
 {
-  return s.rfind(prefix, 0) == 0;
+  return s.substr(0, prefix.size()) == prefix;
 }
 
 /// \brief Validates that tx_port<N>/rx_port<N> arguments have an in-range port index.
 ///
 /// Rejects indices exceeding the maximum number of ports supported by the current implementation.
-static bool validate_indexed_ports(const std::string& args)
+static bool validate_indexed_ports(std::string_view args)
 {
+  // Indices of the regular expression groups that capture the port direction and the port index.
+  static constexpr unsigned port_direction_group = 1;
+  static constexpr unsigned port_index_group     = 2;
+
   static const std::regex port_regex(R"((tx_port|rx_port)([0-9]+)=)");
-  for (auto it = std::sregex_iterator(args.begin(), args.end(), port_regex), end = std::sregex_iterator(); it != end;
+  for (auto it = std::cregex_iterator(args.data(), args.data() + args.size(), port_regex), end = std::cregex_iterator();
+       it != end;
        ++it) {
-    unsigned    index  = 0;
-    const auto& digits = (*it)[2].str();
-    auto [ptr, ec]     = std::from_chars(digits.data(), digits.data() + digits.size(), index);
-    if (ec != std::errc() || index >= iio_nof_stream_channels_supported) {
+    unsigned               index        = 0;
+    std::string            digits       = (*it)[port_index_group].str();
+    std::from_chars_result parse_result = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+    if (parse_result.ec != std::errc() || index >= iio_nof_stream_channels_supported) {
       fmt::print("iio: port index in key '{}{}' is out of range; up to {} channel(s) per stream are supported.\n",
-                 (*it)[1].str(),
+                 (*it)[port_direction_group].str(),
                  digits,
                  iio_nof_stream_channels_supported);
       return false;
@@ -84,7 +89,7 @@ static bool validate_indexed_ports(const std::string& args)
 /// \brief Validates the user-supplied IIO backend selector (e.g. "usb:", "ip:192.168.2.1").
 ///
 /// "local:" must be an exact match, while the remaining backends must appear as a prefix of the selector.
-static bool is_backend_valid(const std::string& backend)
+static bool is_backend_valid(std::string_view backend)
 {
   return backend == "local:" || starts_with(backend, "xml:") || starts_with(backend, "usb:") ||
          starts_with(backend, "ip:") || starts_with(backend, "serial:");
@@ -92,7 +97,8 @@ static bool is_backend_valid(const std::string& backend)
 
 /// \brief Validates the number of requested streams.
 ///
-/// [Implementation defined] SISO-only stream and channel count are supported for now.
+/// The number of transmit and receive streams must be equal, non-zero and not greater than
+/// \c iio_nof_streams_supported.
 static bool validate_stream_count(const radio_configuration::radio& config)
 {
   if (config.tx_streams.size() != config.rx_streams.size()) {
@@ -113,7 +119,7 @@ static bool validate_stream_count(const radio_configuration::radio& config)
   return true;
 }
 
-/// Validates that each stream has exactly one channel. MIMO is not yet implemented.
+/// Validates that each stream has at least one channel and at most \c iio_nof_stream_channels_supported channels.
 static bool validate_channel_count(const radio_configuration::radio& config)
 {
   for (const auto& tx_stream : config.tx_streams) {
@@ -156,7 +162,7 @@ static bool validate_tx_mode(radio_configuration::transmission_mode tx_mode)
 /// libiio-supported prefixes.
 ///
 /// Example of a valid device args: "backend=ip:192.168.2.1,rfic_type=ad9361,tx_port0=A,rx_port0=A_BALANCED".
-static bool validate_device_args(const std::string& args)
+static bool validate_device_args(std::string_view args)
 {
   if (!validate_args_format(args)) {
     return false;
@@ -167,8 +173,7 @@ static bool validate_device_args(const std::string& args)
   }
 
   // Backend is optional; if present, it must use a known libiio prefix.
-  const std::string backend = extract_backend_arg(args);
-  if (!backend.empty() && !is_backend_valid(backend)) {
+  if (std::string backend = extract_backend_arg(args); !backend.empty() && !is_backend_valid(backend)) {
     fmt::print("iio: backend '{}' is not supported; expected one of [local:, usb:, ip:, xml:, serial:].\n", backend);
     return false;
   }
@@ -199,7 +204,7 @@ static bool validate_power_ramping(float power_ramping_us)
   return true;
 }
 
-/// Validates the sampling rate is within the AD936x natively supported range (520 kHz to 61.44 MHz).
+/// Validates that the sampling rate is a normal floating-point value not greater than the AD936x maximum (61.44 MHz).
 static bool validate_sampling_rate(double sampling_rate_Hz)
 {
   if (!std::isnormal(sampling_rate_Hz)) {

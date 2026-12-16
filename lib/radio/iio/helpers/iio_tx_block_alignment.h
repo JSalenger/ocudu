@@ -13,8 +13,8 @@ namespace ocudu {
 /// \brief Calculates the start timestamp of a new transmit DMA block aligned with the transmit buffer boundaries.
 ///
 /// The lower PHY transmits slot-aligned buffers. A DMA block can only be pushed once it is full, so a block that ends
-/// in the middle of a buffer waits for the next buffer to be generated, losing transmit margin. This function places
-/// the block so that it ends together with the input buffer: if the remaining input does not fill a block, the block
+/// in the middle of a buffer waits for the next buffer to be generated, losing transmit margin. To avoid it, the new
+/// block ends together with the input buffer: if the remaining input does not fill a block, the block
 /// starts earlier and its beginning is zero-padded.
 ///
 /// \note If the padding starts before the current FPGA time, the FPGA skips the late samples and plays the on-time
@@ -27,7 +27,7 @@ namespace ocudu {
 /// \param[in] previous_block_end Timestamp following the last sample of the previous block, if any. The new block never
 ///                               starts before it.
 /// \return The timestamp of the first sample of the new block.
-inline baseband_gateway_timestamp
+[[nodiscard]] inline baseband_gateway_timestamp
 get_aligned_tx_block_start(baseband_gateway_timestamp                input_ts,
                            unsigned                                  nof_input_samples,
                            unsigned                                  block_size,
@@ -37,7 +37,7 @@ get_aligned_tx_block_start(baseband_gateway_timestamp                input_ts,
   if ((nof_input_samples < block_size) && (input_ts + nof_input_samples >= block_size)) {
     start = input_ts + nof_input_samples - block_size;
   }
-  if (previous_block_end.has_value()) {
+  if (previous_block_end) {
     start = std::max(start, *previous_block_end);
   }
   return start;

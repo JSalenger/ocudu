@@ -52,7 +52,7 @@ static const std::vector<radio_factory_entry> radio_factory_available_factories 
     {"difi", []() { return std::make_unique<radio_factory_difi_impl>(); }},
 #endif // ENABLE_DIFI
 #ifdef ENABLE_IIO
-    {"iio", []() { return std::make_unique<radio_factory_iio_impl>(); }},
+    radio_factory_entry{.name = "iio", .make = []() { return std::make_unique<radio_factory_iio_impl>(); }},
 #endif // ENABLE_IIO
     {"realtime_loopback", []() { return std::make_unique<radio_factory_realtime_loopback_impl>(); }}};
 

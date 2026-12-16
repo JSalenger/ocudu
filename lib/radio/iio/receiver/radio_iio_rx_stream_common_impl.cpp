@@ -3,31 +3,30 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "../helpers/iio_helper_functions.h"
-#include "../iio_constants.h"
-#include "../radio_iio_phy_device.h"
+#include "../helpers/iio_timeline.h"
 #include "radio_iio_rx_stream.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer.h"
 #include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_writer_view.h"
 #include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/compiler.h"
-#include "ocudu/support/error_handling.h"
+#include "ocudu/support/ocudu_assert.h"
 
 using namespace ocudu;
 
-/// Number of transmitted blocks between consecutive FPGA register polls.
-constexpr unsigned overflow_poll_period_blocks = 1000;
+/// Number of received blocks between consecutive FPGA register polls.
+static constexpr unsigned overflow_poll_period_blocks = 1000;
 
 ::iio_channel* radio_iio_rx_stream::find_stream_channel(unsigned channel_index) const
 {
   // Try first the voltage<N> channel.
-  auto rx_channel = find_voltage_channel(rx_device, channel_index, false);
+  expected<::iio_channel*, std::string> rx_channel = find_voltage_channel(rx_device, channel_index, /*is_tx=*/false);
   if (rx_channel.has_value()) {
     return *rx_channel;
   }
   logger.warning("{}", rx_channel.error());
 
   // On failure fall back to an altvoltage<N> channel.
-  rx_channel = find_altvoltage_channel(rx_device, channel_index, false);
+  rx_channel = find_altvoltage_channel(rx_device, channel_index, /*is_tx=*/false);
   if (!rx_channel.has_value()) {
     logger.warning("{}", rx_channel.error());
     return nullptr;
@@ -39,13 +38,13 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
 {
   metadata ret_md = {};
 
-  auto token = stop_control.get_token();
+  rt_stop_event_token token = stop_control.get_token();
   if (OCUDU_UNLIKELY(token.is_stop_requested())) {
     return ret_md;
   }
 
   // Do nothing if the stream has not started.
-  if (state.load() != rx_states::STREAMING) {
+  if (state.load() != rx_states::streaming) {
     return ret_md;
   }
 
@@ -57,16 +56,15 @@ baseband_gateway_receiver::metadata radio_iio_rx_stream::receive(baseband_gatewa
   ocudu_assert(nof_output_samples != 0, "The baseband buffer number of samples cannot be zero.");
 
   while (writing_offset != nof_output_samples) {
-    // If there is no data in the alignment buffer, generate new data by fetch a fresh block from the streaming device.
-    if (alignment_buffer.empty()) {
-      if (!try_fetching_next_block()) {
-        return ret_md;
-      }
+    // If there is no data in the alignment buffer, generate new data by fetching a fresh block from the streaming
+    // device.
+    if (alignment_buffer.is_empty() && !try_fetching_next_block()) {
+      return ret_md;
     }
 
     // Capture the timestamp of the first delivered sample, converted to the baseband timeline.
     if (writing_offset == 0) {
-      first_fpga_ts = alignment_buffer.current_ts();
+      first_fpga_ts = alignment_buffer.get_current_ts();
       ret_md.ts     = timeline.to_baseband(first_fpga_ts);
     }
 
@@ -95,19 +93,19 @@ void radio_iio_rx_stream::load_received_block(span<ci16_t> block)
 
   // The FPGA ADC packet controller lost the packet alignment, the header is now at a different position in the block.
   if (samples.realigned) {
-    metrics_collector.on_realignment(block_parser.get_header_offset());
-    logger.warning("[IIO] RX packet header realigned to sample offset {} within the DMA block.",
-                   block_parser.get_header_offset());
+    unsigned header_offset = block_parser.get_header_offset();
+    metrics_collector.on_realignment(header_offset);
+    logger.warning("[IIO] RX packet header realigned to sample offset {} within the DMA block.", header_offset);
   }
 
   baseband_gateway_timestamp base_ts = software_ts.value_or(0);
   // A missing header (corrupted sync words or the header end not received yet) notifies an overflow and falls back to
   // the next expected timestamp.
-  if (samples.timestamp.has_value()) {
+  if (samples.timestamp) {
     base_ts = *samples.timestamp;
     // Check whether a received timestamp jumps away from the expected contiguous value.
     // In this case, notify an overflow and resync the time.
-    auto status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
+    rx_block_status status = check_rx_block_continuity(base_ts, software_ts, rx_buffer_size);
     if (status.overflow) {
       notify_overflow();
       logger.debug("Overflow, [received_ts={}, expected_ts={}, rx_buffer_size={}]",
@@ -155,10 +153,11 @@ void radio_iio_rx_stream::notify_overflow()
 {
   metrics_collector.on_overflow();
 
-  radio_event_notifier::event_description event;
-  event.source = radio_event_source::RECEIVE;
-  event.type   = radio_event_type::OVERFLOW;
-  notifier.on_radio_rt_event(event);
+  notifier.on_radio_rt_event(radio_event_notifier::event_description{.stream_id  = std::nullopt,
+                                                                     .channel_id = std::nullopt,
+                                                                     .source     = radio_event_source::RECEIVE,
+                                                                     .type       = radio_event_type::OVERFLOW,
+                                                                     .timestamp  = std::nullopt});
 }
 
 void radio_iio_rx_stream::poll_overflow()
@@ -168,7 +167,7 @@ void radio_iio_rx_stream::poll_overflow()
   }
   blocks_since_poll = 0;
 
-  if (fpga_status_reader.is_rx_dma_overflow(rx_device)) {
+  if (fpga_status_reader.is_rx_dma_overflow(*rx_device)) {
     notify_overflow();
   }
 }
@@ -187,15 +186,14 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
   // timestamp. Otherwise, the timestamp is the one of the first payload sample.
   iio_rx_block_samples first_samples = block_parser.parse(first_block);
   if (first_samples.realigned) {
-    metrics_collector.on_realignment(block_parser.get_header_offset());
-    logger.warning("[IIO] RX packet header found at sample offset {} within the DMA block.",
-                   block_parser.get_header_offset());
+    unsigned header_offset = block_parser.get_header_offset();
+    metrics_collector.on_realignment(header_offset);
+    logger.warning("[IIO] RX packet header found at sample offset {} within the DMA block.", header_offset);
   }
-  std::optional<baseband_gateway_timestamp> init_time_from_fpga = first_samples.timestamp;
 
-  // Note that 'init_time' is not used for IIO devices. In case of using the zynq timestamping FPGA design it is
-  // computed based on the initial timestamp read from the FPGA.
-  if (init_time_from_fpga.has_value()) {
+  // With the zynq timestamping FPGA design, the initial time is computed from the timestamp of the first block and
+  // 'init_time' is ignored.
+  if (std::optional<baseband_gateway_timestamp> init_time_from_fpga = first_samples.timestamp; init_time_from_fpga) {
     logger.debug("[IIO] Timestamp retrieved from FPGA={}", *init_time_from_fpga);
     // The first block is discarded, the next one starts one block later.
     init_time = *init_time_from_fpga + rx_buffer_size;
@@ -225,13 +223,13 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
   }
   // The software timestamp continues the FPGA time of the received blocks.
   software_ts = init_time;
-  state.store(rx_states::STREAMING);
+  state.store(rx_states::streaming);
 }
 
 void radio_iio_rx_stream::stop()
 {
   // Mark the stream stopped.
-  state.store(rx_states::STOP);
+  state.store(rx_states::stop);
 
   // Cancel streaming and unblock the \c receive method.
   cancel();

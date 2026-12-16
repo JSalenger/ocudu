@@ -4,30 +4,28 @@
 
 #include "../helpers/iio_helper_functions.h"
 #include "../iio_constants.h"
-#include "../radio_iio_phy_device.h"
 #include "radio_iio_tx_stream.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader.h"
-#include "ocudu/gateways/baseband/buffer/baseband_gateway_buffer_reader_view.h"
-#include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/error_handling.h"
 
 using namespace ocudu;
 
 namespace {
 
-/// Number of transmitted blocks between consecutive FPGA register polls.
-constexpr unsigned underflow_poll_period_blocks = 1000;
-
 /// Concrete TX stream implementation for the libiio v1.x API.
 class radio_iio_tx_stream_v1_impl : public radio_iio_tx_stream
 {
 public:
   /// \brief Constructs a v1-API IIO transmit stream.
-  /// \param[in] description  - Stream configuration parameters.
-  /// \param[in] dependencies - Stream implementation dependencies.
+  /// \param[in] description  Stream configuration parameters.
+  /// \param[in] dependencies Stream implementation dependencies.
   radio_iio_tx_stream_v1_impl(const stream_description& description, const stream_dependencies& dependencies);
 
   ~radio_iio_tx_stream_v1_impl() override;
+
+  radio_iio_tx_stream_v1_impl(const radio_iio_tx_stream_v1_impl&)            = delete;
+  radio_iio_tx_stream_v1_impl& operator=(const radio_iio_tx_stream_v1_impl&) = delete;
+  radio_iio_tx_stream_v1_impl(radio_iio_tx_stream_v1_impl&&)                 = delete;
+  radio_iio_tx_stream_v1_impl& operator=(radio_iio_tx_stream_v1_impl&&)      = delete;
 
 private:
   // See interface for documentation.
@@ -84,7 +82,7 @@ radio_iio_tx_stream_v1_impl::radio_iio_tx_stream_v1_impl(const stream_descriptio
 
   // The sample size must match a single complex int16 sample (one I and one Q 16-bit component).
   // TODO: this is the current SISO limitation. For MIMO the sample size is twice of this.
-  const ssize_t sample_size = ::iio_device_get_sample_size(tx_device, tx_mask);
+  ssize_t sample_size = ::iio_device_get_sample_size(tx_device, tx_mask);
   report_error_if_not(sample_size == sizeof(ci16_t),
                       "[IIO] Unexpected TX sample size of '{}' bytes (expected {}).",
                       sample_size,
@@ -93,21 +91,22 @@ radio_iio_tx_stream_v1_impl::radio_iio_tx_stream_v1_impl(const stream_descriptio
   tx_sample_size = sizeof(ci16_t);
 
   // Retrieve the device buffer and wrap it with a stream of fixed-size blocks (header plus payload).
-  tx_buffer = ::iio_device_get_buffer(tx_device, 0);
-  if (auto err = ::iio_err(tx_buffer); err != 0) {
+  constexpr unsigned tx_buffer_index = 0;
+  tx_buffer                          = ::iio_device_get_buffer(tx_device, tx_buffer_index);
+  if (int err = ::iio_err(tx_buffer); err != 0) {
     logger.error("[IIO] Couldn't get the TX buffer: {}.", iio_err_to_str(err));
     tx_buffer = nullptr;
     return;
   }
 
   tx_stream = ::iio_buffer_create_stream(tx_buffer, iio_stream_nof_blocks, iio_header_length + tx_buffer_size, tx_mask);
-  if (auto err = ::iio_err(tx_stream); err != 0) {
+  if (int err = ::iio_err(tx_stream); err != 0) {
     logger.error("[IIO] Couldn't create the TX stream: {}.", iio_err_to_str(err));
     tx_stream = nullptr;
     return;
   }
 
-  state.store(tx_states::SUCCESSFUL_INIT);
+  state.store(tx_states::successful_init);
 }
 
 radio_iio_tx_stream_v1_impl::~radio_iio_tx_stream_v1_impl()
@@ -125,7 +124,7 @@ bool radio_iio_tx_stream_v1_impl::acquire_next_block(baseband_gateway_timestamp 
 {
   // Fetching the next block enqueues the previously held block for transmission.
   const ::iio_block* block = ::iio_stream_get_next_block(tx_stream);
-  if (auto err = ::iio_err(block); err != 0) {
+  if (int err = ::iio_err(block); err != 0) {
     logger.error("[IIO] Failed to obtain the next TX block: {}.", iio_err_to_str(err));
     return false;
   }
@@ -154,7 +153,7 @@ ocudu::create_iio_tx_stream(const radio_iio_tx_stream::stream_description&  desc
                             const radio_iio_tx_stream::stream_dependencies& dependencies)
 {
   auto stream = std::make_unique<radio_iio_tx_stream_v1_impl>(description, dependencies);
-  if (stream == nullptr || !stream->init_successful()) {
+  if (stream == nullptr || !stream->is_init_successful()) {
     return nullptr;
   }
   return stream;
