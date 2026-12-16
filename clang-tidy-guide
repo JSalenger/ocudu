@@ -1,0 +1,8 @@
+#!/bin/sh
+
+# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+# SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
+# Runs clang-tidy 22 with the query-based custom checks of .clang-tidy (CustomChecks) enabled.
+exec clang-tidy-22 --experimental-custom-checks "$@"

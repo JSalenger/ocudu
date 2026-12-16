@@ -509,6 +509,33 @@ clang-tidy incremental:
       policy: pull-push
       when: always
 
+clang-tidy config check:
+    image: ${OCUDU_REGISTRY_URI}/codechecker:${DOCKER_BUILDER_VERSION}
+    stage: static
+    tags:
+      - ${OCUDU_RUNNER_TAG}-amd64
+    rules:
+      - if: $ON_MR
+        changes:
+          - .clang-tidy
+          - clang-tidy-guide
+          - .gitlab/ci/builders/codechecker/**/*
+    needs:
+      - job: trigger builder
+        optional: true
+        artifacts: false
+    script:
+      - |
+        echo 'int main() {}' > /tmp/empty.cpp
+        # A typo in a query is only reported when analyzing a file, and clang-tidy still exits with 0.
+        out=$(./clang-tidy-guide --config-file=.clang-tidy --checks='-*,custom-*' /tmp/empty.cpp -- -std=c++17 2>&1) || { echo "$out"; exit 1; }
+        if echo "$out" | grep -q 'clang-tidy-config'; then echo "$out"; exit 1; fi
+      - |
+        expected=$(grep -c '^ *- Name: guide-' .clang-tidy)
+        loaded=$(./clang-tidy-guide --config-file=.clang-tidy --list-checks | grep -c 'custom-guide-')
+        echo "custom checks: ${loaded} loaded, ${expected} defined"
+        [ "$loaded" -eq "$expected" ]
+
 cppcheck:
   extends: .codechecker
   rules:

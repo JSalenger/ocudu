@@ -41,7 +41,9 @@ Checks: '-*,
          -readability-magic-numbers,
          -readability-math-missing-parentheses,
          -readability-static-accessed-through-instance,
-         -readability-uppercase-literal-suffix'
+         -readability-uppercase-literal-suffix,
+         custom-guide-*'
+ExcludeHeaderFilterRegex: '/external/'
 CheckOptions:
   - key: readability-identifier-naming.ClassCase
     value: lower_case
@@ -61,3 +63,807 @@ CheckOptions:
     value: aNy_CasE
   - key: readability-identifier-naming.GlobalConstantCase
     value: aNy_CasE
+
+CustomChecks:
+  - Name: guide-aggregate-member-assign
+    Query: |
+      match compoundStmt(
+        unless(isExpansionInFileMatching("/ocuduvec/simd\.h$")),
+        forEach(
+          declStmt(
+            hasSingleDecl(
+              varDecl(
+                hasType(
+                  hasUnqualifiedDesugaredType(
+                    recordType(
+                      hasDeclaration(
+                        cxxRecordDecl(
+                          unless(hasAncestor(namespaceDecl(hasName("std")))),
+                          unless(has(cxxConstructorDecl(unless(isImplicit())))),
+                          unless(has(fieldDecl(unless(isPublic())))),
+                          unless(has(cxxMethodDecl(isVirtual())))
+                        )
+                      )
+                    )
+                  )
+                ),
+                hasInitializer(cxxConstructExpr(argumentCountIs(0)))
+              ).bind("v")
+            )
+          )
+        ),
+        has(
+          expr(
+            ignoringImplicit(
+              binaryOperation(
+                hasOperatorName("="),
+                hasLHS(
+                  memberExpr(
+                    hasObjectExpression(
+                      anyOf(
+                        declRefExpr(to(varDecl(equalsBoundNode("v")))),
+                        memberExpr(hasObjectExpression(declRefExpr(to(varDecl(equalsBoundNode("v")))))),
+                        memberExpr(
+                          hasObjectExpression(
+                            memberExpr(hasObjectExpression(declRefExpr(to(varDecl(equalsBoundNode("v"))))))
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        ),
+        unless(
+          hasDescendant(
+            stmt(
+              anyOf(ifStmt(),switchStmt(),forStmt(),cxxForRangeStmt(),whileStmt(),doStmt()),
+              hasDescendant(
+                binaryOperation(
+                  isAssignmentOperator(),
+                  hasLHS(expr(hasDescendant(declRefExpr(to(varDecl(equalsBoundNode("v")))))))
+                )
+              )
+            )
+          )
+        ),
+        unless(
+          hasDescendant(
+            cxxMemberCallExpr(
+              unless(callee(cxxMethodDecl(isConst()))),
+              on(memberExpr(hasDescendant(declRefExpr(to(varDecl(equalsBoundNode("v")))))))
+            )
+          )
+        ),
+        unless(
+          hasDescendant(
+            callExpr(
+              forEachArgumentWithParam(
+                memberExpr(hasDescendant(declRefExpr(to(varDecl(equalsBoundNode("v")))))),
+                parmVarDecl(hasType(lValueReferenceType(pointee(unless(isConstQualified())))))
+              )
+            )
+          )
+        )
+      )
+    Diagnostic:
+      - BindName: v
+        Message: "aggregate is default-constructed and then assigned member by member. Better using a designator initializer if possible"
+        Level: Warning
+
+  - Name: guide-ctor-too-many-params
+    Query: |
+      match cxxConstructorDecl(
+        unless(isImplicit()),
+        unless(
+          anyOf(parameterCountIs(0),parameterCountIs(1),parameterCountIs(2),parameterCountIs(3))
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "constructor takes more than three parameters"
+        Level: Warning
+
+  - Name: guide-fetch-logger-in-class
+    Query: |
+      match callExpr(
+        callee(functionDecl(hasName("::ocudulog::fetch_basic_logger"))),
+        anyOf(hasAncestor(cxxMethodDecl()),hasAncestor(fieldDecl()))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "logger fetched inside a class; inject it"
+        Level: Warning
+
+  - Name: guide-global-declaration-in-header
+    Query: |
+      match namedDecl(
+        isExpansionInFileMatching("\.h$"),
+        hasDeclContext(translationUnitDecl()),
+        unless(isImplicit()),
+        anyOf(
+          functionDecl(),
+          varDecl(unless(parmVarDecl())),
+          tagDecl(isDefinition()),
+          typedefNameDecl()
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "declaration in a header outside any namespace"
+        Level: Warning
+
+  - Name: guide-namespace-in-source
+    Query: |
+      match namespaceDecl(
+        hasName("::ocudu"),
+        isExpansionInFileMatching("\.cpp$")
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "namespace ocudu opened in a source file; use 'using namespace ocudu' and qualify the definitions"
+        Level: Warning
+
+  - Name: guide-using-namespace-in-header
+    Query: |
+      match usingDirectiveDecl(
+        isExpansionInFileMatching("\.h$"),
+        unless(isImplicit()),
+        hasDeclContext(anyOf(namespaceDecl(),translationUnitDecl()))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "using namespace in a header leaks into every file that includes it"
+        Level: Warning
+
+  - Name: guide-redundant-ocudu-qualifier
+    Query: |
+      match nestedNameSpecifierLoc(
+        loc(nestedNameSpecifier(specifiesNamespace(hasName("::ocudu")))),
+        unless(hasParent(declRefExpr(to(functionDecl(unless(cxxMethodDecl())))))),
+        unless(
+          hasAncestor(
+            stmt(
+              anyOf(expr(),declStmt()),
+              anyOf(
+                isExpandedFromMacro("CORO_BEGIN"),
+                isExpandedFromMacro("CORO_RETURN"),
+                isExpandedFromMacro("CORO_AWAIT_SUSPEND_"),
+                isExpandedFromMacro("CORO_ENTER_FINAL_SUSPEND_"),
+                isExpandedFromMacro("report_fatal_error_if_not"),
+                isExpandedFromMacro("report_error_if_not"),
+                isExpandedFromMacro("OCUDU_ASSERT_FAILURE__"),
+                isExpandedFromMacro("OCUDU_RTSAN_SCOPED_ENABLER")
+              )
+            )
+          )
+        ),
+        anyOf(
+          hasAncestor(namespaceDecl(hasName("::ocudu"))),
+          hasAncestor(compoundStmt(hasAncestor(functionDecl(matchesName("^::ocudu::")))))
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "redundant ocudu:: qualifier inside namespace ocudu"
+        Level: Warning
+
+  - Name: guide-const-could-be-constexpr
+    Query: |
+      match varDecl(
+        hasGlobalStorage(),
+        hasType(isConstQualified()),
+        unless(isConstexpr()),
+        unless(allOf(hasDeclContext(recordDecl()),hasParent(decl(anyOf(namespaceDecl(),translationUnitDecl()))))),
+        has(
+          expr(
+            unless(anyOf(callExpr(),cxxConstructExpr(),cxxUnresolvedConstructExpr(),cxxReinterpretCastExpr())),
+            unless(
+              hasDescendant(
+                expr(
+                  anyOf(
+                    callExpr(),
+                    cxxConstructExpr(),
+                    cxxUnresolvedConstructExpr(),
+                    cxxReinterpretCastExpr(),
+                    cxxNewExpr(),
+                    lambdaExpr(),
+                    declRefExpr(to(varDecl(unless(isConstexpr()))))
+                  )
+                )
+              )
+            )
+          )
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "const variable with a constant initializer; make it constexpr"
+        Level: Warning
+
+  - Name: guide-header-constant-not-inline
+    Query: |
+      match varDecl(
+        isExpansionInFileMatching("\.h$"),
+        hasDeclContext(anyOf(namespaceDecl(),translationUnitDecl())),
+        hasParent(decl(anyOf(namespaceDecl(),translationUnitDecl()))),
+        unless(isTemplateInstantiation()),
+        anyOf(
+          isStaticStorageClass(),
+          allOf(hasInitializer(anything()),unless(isInline()),unless(isConstexpr()))
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "header variable must be constexpr or inline, and not static"
+        Level: Warning
+
+  - Name: guide-const-rvalue-param
+    Query: |
+      match parmVarDecl(
+        hasType(rValueReferenceType(pointee(isConstQualified()))),
+        hasAncestor(functionDecl(unless(isDeleted()),unless(isImplicit()),unless(isTemplateInstantiation())))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "const rvalue reference parameter; it cannot be moved from"
+        Level: Warning
+
+  - Name: guide-unqualified-system-call
+    Query: |
+      match callExpr(
+        callee(
+          functionDecl(
+            isExternC(),
+            isExpansionInSystemHeader(),
+            isExpansionInFileMatching("/bits/(unistd_ext|getopt_core)\.h$|/(sys|netinet|net|arpa|linux|asm|asm-generic)/|/(unistd|fcntl|poll|sched|pthread|signal|time|dlfcn|ifaddrs|netdb|dirent|termios|semaphore|syslog|mqueue|pwd|grp|stdio|stdlib|string|strings)\.h$"),
+            unless(matchesName("^::_|^::(hton[sl]|ntoh[sl])$")),
+            unless(hasAnyName(
+              "::round","::ceil","::floor","::trunc","::rint","::nearbyint","::lround","::llround",
+              "::log","::log2","::log10","::log1p","::exp","::exp2","::expm1","::pow","::sqrt",
+              "::cbrt","::hypot","::sin","::cos","::tan","::asin","::acos","::atan","::atan2",
+              "::sinh","::cosh","::tanh","::fabs","::fmod","::fmin","::fmax","::remainder",
+              "::ldexp","::frexp","::modf","::copysign","::memcpy","::memmove","::memset",
+              "::memcmp","::memchr","::strlen","::strcmp","::strncmp","::strcpy","::strncpy",
+              "::strcat","::strncat","::strchr","::strrchr","::strstr","::strtok","::strerror",
+              "::strtol","::strtoul","::strtoll","::strtoull","::strtod","::strtof","::atoi",
+              "::atol","::atoll","::atof","::abs","::labs","::llabs","::malloc","::calloc",
+              "::realloc","::free","::exit","::abort","::atexit","::getenv","::system","::rand",
+              "::srand","::qsort","::printf","::fprintf","::sprintf","::snprintf","::vprintf",
+              "::vfprintf","::vsnprintf","::sscanf","::fscanf","::scanf","::puts","::fputs",
+              "::fputc","::fgets","::fgetc","::putchar","::perror","::fopen","::fclose","::fread",
+              "::fwrite","::fflush","::fseek","::ftell","::rewind","::feof","::ferror","::remove",
+              "::rename","::time","::clock","::difftime","::mktime","::gmtime","::localtime",
+              "::strftime","::signal","::raise","::isalpha","::isdigit","::isalnum","::isspace",
+              "::isupper","::islower","::isxdigit","::isprint","::toupper","::tolower"
+            ))
+          )
+        ),
+        callee(
+          expr(
+            ignoringParenImpCasts(
+              declRefExpr(unless(has(nestedNameSpecifierLoc(anything())))).bind("v")
+            )
+          )
+        )
+      )
+    Diagnostic:
+      - BindName: v
+        Message: "system call without the :: prefix"
+        Level: Warning
+
+  - Name: guide-unqualified-system-type
+    Query: |
+      match typeLoc(
+        anyOf(
+          loc(
+            recordType(
+              hasDeclaration(
+                recordDecl(
+                  isExpansionInSystemHeader(),
+                  isExpansionInFileMatching("/(sys|netinet|net|arpa|linux|bits|asm|asm-generic)/|/(unistd|fcntl|poll|sched|pthread|signal|time|dlfcn|ifaddrs|netdb|dirent|termios|semaphore|syslog|mqueue|pwd|grp)\.h$"),
+                  unless(matchesName("^::(_.*|tm|lconv|div_t|ldiv_t|lldiv_t)$")),
+                  hasDeclContext(anyOf(translationUnitDecl(),linkageSpecDecl()))
+                )
+              )
+            )
+          ),
+          loc(
+            typedefType(
+              hasDeclaration(
+                typedefNameDecl(
+                  hasAnyName(
+                    "::cpu_set_t","::pthread_t","::pthread_attr_t","::pthread_mutex_t",
+                    "::pthread_mutexattr_t","::pthread_cond_t","::pthread_condattr_t","::pthread_rwlock_t",
+                    "::pthread_rwlockattr_t","::pthread_spinlock_t","::pthread_barrier_t","::pthread_barrierattr_t",
+                    "::pthread_key_t","::pthread_once_t"
+                  )
+                )
+              )
+            )
+          )
+        ),
+        unless(has(nestedNameSpecifierLoc(anything()))),
+        unless(hasAncestor(functionDecl(anyOf(isImplicit(),isDefaulted()))))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "system type without the :: prefix"
+        Level: Warning
+
+  - Name: guide-unqualified-std-function
+    Query: |
+      match callExpr(
+        unless(cxxOperatorCallExpr()),
+        unless(userDefinedLiteral()),
+        callee(
+          functionDecl(
+            anyOf(
+              allOf(isInStdNamespace(),unless(hasAnyName("get","swap"))),
+              hasAnyName(
+                "::round","::ceil","::floor","::trunc","::rint","::nearbyint","::lround",
+                "::llround","::log","::log2","::log10","::log1p","::exp","::exp2","::expm1","::pow",
+                "::sqrt","::cbrt","::hypot","::sin","::cos","::tan","::asin","::acos","::atan",
+                "::atan2","::sinh","::cosh","::tanh","::fabs","::fmod","::fmin","::fmax",
+                "::remainder","::ldexp","::frexp","::modf","::copysign","::memcpy","::memmove",
+                "::memset","::memcmp","::memchr","::strlen","::strcmp","::strncmp","::strcpy",
+                "::strncpy","::strcat","::strncat","::strchr","::strrchr","::strstr","::strtok",
+                "::strerror","::strtol","::strtoul","::strtoll","::strtoull","::strtod","::strtof",
+                "::atoi","::atol","::atoll","::atof","::abs","::labs","::llabs","::malloc",
+                "::calloc","::realloc","::free","::exit","::abort","::atexit","::getenv","::system",
+                "::rand","::srand","::qsort","::printf","::fprintf","::sprintf","::snprintf",
+                "::vprintf","::vfprintf","::vsnprintf","::sscanf","::fscanf","::scanf","::puts",
+                "::fputs","::fputc","::fgets","::fgetc","::putchar","::perror","::fopen","::fclose",
+                "::fread","::fwrite","::fflush","::fseek","::ftell","::rewind","::feof","::ferror",
+                "::remove","::rename","::time","::clock","::difftime","::mktime","::gmtime",
+                "::localtime","::strftime","::signal","::raise","::isalpha","::isdigit","::isalnum",
+                "::isspace","::isupper","::islower","::isxdigit","::isprint","::toupper",
+                "::tolower"
+              )
+            )
+          )
+        ),
+        callee(
+          expr(
+            ignoringParenImpCasts(
+              declRefExpr(
+                unless(has(nestedNameSpecifierLoc(loc(nestedNameSpecifier(specifiesNamespace(anything()))))))
+              ).bind("v")
+            )
+          )
+        )
+      )
+    Diagnostic:
+      - BindName: v
+        Message: "standard library function without the std:: prefix"
+        Level: Warning
+
+  - Name: guide-c-math-function
+    Query: |
+      match declRefExpr(
+        to(
+          functionDecl(
+            hasAnyName(
+              "::roundf","::ceilf","::floorf","::truncf","::rintf","::nearbyintf","::lroundf",
+              "::llroundf","::logf","::log2f","::log10f","::log1pf","::expf","::exp2f","::expm1f",
+              "::powf","::sqrtf","::cbrtf","::hypotf","::sinf","::cosf","::tanf","::asinf",
+              "::acosf","::atanf","::atan2f","::sinhf","::coshf","::tanhf","::fabsf","::fmodf",
+              "::fminf","::fmaxf","::remainderf","::ldexpf","::frexpf","::modff","::copysignf"
+            )
+          )
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "C float math function; use the std:: overload without the f suffix"
+        Level: Warning
+
+  - Name: guide-fmt-string-view
+    Query: |
+      match typeLoc(
+        loc(qualType(hasDeclaration(namedDecl(hasName("::fmt::string_view")))))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "fmt::string_view used; prefer std::string_view"
+        Level: Warning
+
+  - Name: guide-variant-get-after-check
+    Query: |
+      match callExpr(callee(functionDecl(hasName("::std::get"),hasTemplateArgument(0,
+      refersToType(hasCanonicalType(qualType().bind("t")))))),hasArgument(0,
+      ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl().bind("x"))),
+      memberExpr(member(valueDecl().bind("x")),
+      hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())).bind("r"))))),
+      memberExpr(member(valueDecl().bind("x")),
+      unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+      cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+      ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl().bind("x"))),
+      memberExpr(member(valueDecl().bind("x"))))))))))),
+      hasAncestor(stmt(anyOf(ifStmt(hasCondition(expr(anyOf(callExpr(callee(functionDecl(hasName("::std::holds_alternative"),
+      hasTemplateArgument(0,refersToType(hasCanonicalType(qualType(equalsBoundNode("t"))))))),hasArgument(0,
+      ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+      cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+      ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))))))))))))),
+      hasDescendant(callExpr(callee(functionDecl(hasName("::std::holds_alternative"),hasTemplateArgument(0,
+      refersToType(hasCanonicalType(qualType(equalsBoundNode("t"))))))),hasArgument(0,
+      ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+      cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+      ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x")))))))))))))))))),
+      conditionalOperator(hasCondition(expr(anyOf(callExpr(callee(functionDecl(hasName("::std::holds_alternative"),
+      hasTemplateArgument(0,refersToType(hasCanonicalType(qualType(equalsBoundNode("t"))))))),hasArgument(0,
+      ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+      cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+      ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))))))))))))),
+      hasDescendant(callExpr(callee(functionDecl(hasName("::std::holds_alternative"),hasTemplateArgument(0,
+      refersToType(hasCanonicalType(qualType(equalsBoundNode("t"))))))),hasArgument(0,
+      ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+      cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+      ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x")))))))))))))))))),
+      compoundStmt(has(ifStmt(hasCondition(ignoringParenImpCasts(unaryOperator(hasOperatorName("!"),
+      hasUnaryOperand(ignoringParenImpCasts(callExpr(callee(functionDecl(hasName("::std::holds_alternative"),
+      hasTemplateArgument(0,refersToType(hasCanonicalType(qualType(equalsBoundNode("t"))))))),hasArgument(0,
+      ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+      memberExpr(member(valueDecl(equalsBoundNode("x"))),
+      unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+      cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+      ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+      memberExpr(member(valueDecl(equalsBoundNode("x")))))))))))))))))),hasThen(anyOf(returnStmt(),continueStmt(),
+      compoundStmt(has(stmt(anyOf(returnStmt(),continueStmt()))))))))))))).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "std::get after std::holds_alternative on the same object; use std::get_if"
+        Level: Warning
+
+  - Name: guide-variant-get-wrong-type
+    Query: |
+      match ifStmt(hasCondition(ignoringParenImpCasts(callExpr(callee(functionDecl(hasName("::std::holds_alternative"),
+        hasTemplateArgument(0,refersToType(hasCanonicalType(qualType().bind("t")))))),hasArgument(0,
+        ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl().bind("x"))),
+        memberExpr(member(valueDecl().bind("x")),
+        hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())).bind("r"))))),
+        memberExpr(member(valueDecl().bind("x")),
+        unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+        cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+        ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl().bind("x"))),
+        memberExpr(member(valueDecl().bind("x")))))))))))))),
+        hasThen(stmt(hasDescendant(callExpr(callee(functionDecl(hasName("::std::get"),hasTemplateArgument(0,
+        refersToType(hasCanonicalType(qualType(unless(equalsBoundNode("t")))))))),hasArgument(0,
+        ignoringParenImpCasts(expr(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+        memberExpr(member(valueDecl(equalsBoundNode("x"))),
+        hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+        memberExpr(member(valueDecl(equalsBoundNode("x"))),
+        unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl()))))))),
+        cxxOperatorCallExpr(hasOverloadedOperatorName("*"),hasArgument(0,
+        ignoringParenImpCasts(anyOf(declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+        memberExpr(member(valueDecl(equalsBoundNode("x"))))))))))))).bind("v")))))
+    Diagnostic:
+      - BindName: v
+        Message: "std::get of a different type than the one checked with std::holds_alternative"
+        Level: Warning
+
+  - Name: guide-value-after-check
+    Query: |
+      match cxxMemberCallExpr(
+        cxxMemberCallExpr().bind("v"),
+        callee(cxxMethodDecl(hasName("value"),ofClass(hasDescendant(functionDecl(hasOverloadedOperatorName("*")))))),
+        on(ignoringParenImpCasts(expr(anyOf(
+          declRefExpr(to(valueDecl().bind("x"))),
+          memberExpr(member(valueDecl().bind("x")),hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())).bind("r"))))),
+          memberExpr(member(valueDecl().bind("x")),unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())))))))
+        )))),
+        hasAncestor(stmt(anyOf(
+          stmt(
+            stmt().bind("b"),
+            hasParent(stmt(
+              anyOf(
+                ifStmt(hasThen(equalsBoundNode("b"))),
+                whileStmt(hasBody(equalsBoundNode("b"))),
+                conditionalOperator(hasTrueExpression(equalsBoundNode("b"))),
+                binaryOperator(hasOperatorName("&&"),hasRHS(equalsBoundNode("b")))
+              ),
+              has(expr(unless(equalsBoundNode("b")),anyOf(
+                cxxMemberCallExpr(
+                  callee(cxxMethodDecl(hasAnyName("has_value","operator bool"))),
+                  on(ignoringParenImpCasts(expr(anyOf(
+                    declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+                    memberExpr(member(valueDecl(equalsBoundNode("x"))),hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+                    memberExpr(member(valueDecl(equalsBoundNode("x"))),unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())))))))
+                  )))),
+                  unless(hasAncestor(unaryOperator(hasOperatorName("!"),unless(hasDescendant(lambdaExpr()))))),
+                  unless(hasAncestor(binaryOperator(hasOperatorName("||"),unless(hasDescendant(lambdaExpr())))))
+                ),
+                hasDescendant(
+                  cxxMemberCallExpr(
+                    callee(cxxMethodDecl(hasAnyName("has_value","operator bool"))),
+                    on(ignoringParenImpCasts(expr(anyOf(
+                      declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+                      memberExpr(member(valueDecl(equalsBoundNode("x"))),hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+                      memberExpr(member(valueDecl(equalsBoundNode("x"))),unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())))))))
+                    )))),
+                    unless(hasAncestor(unaryOperator(hasOperatorName("!"),unless(hasDescendant(lambdaExpr()))))),
+                    unless(hasAncestor(binaryOperator(hasOperatorName("||"),unless(hasDescendant(lambdaExpr())))))
+                  )
+                )
+              )))
+            ))
+          ),
+          stmt(
+            stmt().bind("b"),
+            hasParent(stmt(
+              anyOf(ifStmt(hasElse(equalsBoundNode("b"))),binaryOperator(hasOperatorName("||"),hasRHS(equalsBoundNode("b")))),
+              has(expr(unless(equalsBoundNode("b")),unless(binaryOperator(hasOperatorName("&&"))),unless(hasDescendant(binaryOperator(hasOperatorName("&&")))),hasDescendant(
+                cxxMemberCallExpr(
+                  callee(cxxMethodDecl(hasAnyName("has_value","operator bool"))),
+                  on(ignoringParenImpCasts(expr(anyOf(
+                    declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+                    memberExpr(member(valueDecl(equalsBoundNode("x"))),hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+                    memberExpr(member(valueDecl(equalsBoundNode("x"))),unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())))))))
+                  )))),
+                  hasParent(expr(anyOf(
+                    unaryOperator(hasOperatorName("!")),
+                    implicitCastExpr(hasParent(unaryOperator(hasOperatorName("!"))))
+                  )))
+                )
+              )))
+            ))
+          ),
+          compoundStmt(has(ifStmt(
+            unless(hasDescendant(expr(equalsBoundNode("v")))),
+            hasCondition(expr(unless(binaryOperator(hasOperatorName("&&"))),unless(hasDescendant(binaryOperator(hasOperatorName("&&")))),hasDescendant(
+              cxxMemberCallExpr(
+                callee(cxxMethodDecl(hasAnyName("has_value","operator bool"))),
+                on(ignoringParenImpCasts(expr(anyOf(
+                  declRefExpr(to(valueDecl(equalsBoundNode("x")))),
+                  memberExpr(member(valueDecl(equalsBoundNode("x"))),hasDescendant(declRefExpr(to(valueDecl(equalsBoundNode("r")))))),
+                  memberExpr(member(valueDecl(equalsBoundNode("x"))),unless(hasDescendant(declRefExpr(to(valueDecl(unless(functionDecl())))))))
+                )))),
+                hasParent(expr(anyOf(
+                  unaryOperator(hasOperatorName("!")),
+                  implicitCastExpr(hasParent(unaryOperator(hasOperatorName("!"))))
+                )))
+              )
+            ))),
+            hasThen(anyOf(returnStmt(),continueStmt(),compoundStmt(has(stmt(anyOf(returnStmt(),continueStmt()))))))
+          )))
+        )))
+      )
+    Diagnostic:
+      - BindName: v
+        Message: "value() on an object already checked; use operator* or operator->"
+        Level: Warning
+
+  - Name: guide-small-type-by-const-ref
+    Query: |
+      match parmVarDecl(
+        parmVarDecl().bind("v"),
+        hasType(
+          lValueReferenceType(
+            pointee(
+              isConstQualified(),
+              anyOf(
+                hasCanonicalType(builtinType()),
+                hasCanonicalType(enumType())
+              )
+            )
+          )
+        ),
+        hasDeclContext(
+          functionDecl(
+            unless(isImplicit()),
+            unless(isTemplateInstantiation()),
+            unless(cxxMethodDecl(isOverride())),
+            unless(
+              cxxConstructorDecl(
+                hasAnyConstructorInitializer(
+                  allOf(
+                    forField(hasType(referenceType())),
+                    withInitializer(ignoringImplicit(declRefExpr(to(parmVarDecl(equalsBoundNode("v"))))))
+                  )
+                )
+              )
+            )
+          )
+        ),
+        unless(hasAncestor(classTemplateSpecializationDecl()))
+      )
+    Diagnostic:
+      - BindName: v
+        Message: "number or enum passed by const reference; pass it by value"
+        Level: Warning
+
+  - Name: guide-enum-forward-declaration
+    Query: |
+      match enumDecl(
+        unless(isDefinition()),
+        unless(isImplicit()),
+        unless(hasDeclContext(recordDecl())),
+        unless(hasAncestor(classTemplateSpecializationDecl()))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "forward declared enum; include the header that defines it"
+        Level: Warning
+
+  - Name: guide-lambda-default-capture
+    Query: |
+      match lambdaExpr(
+        hasAnyCapture(lambdaCapture(isImplicit())),
+        unless(hasAncestor(functionDecl(isTemplateInstantiation())))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "default lambda capture; list the captures explicitly"
+        Level: Warning
+
+  - Name: guide-loop-end-reevaluated
+    Query: |
+      match forStmt(
+        hasLoopInit(declStmt()),
+        hasIncrement(expr()),
+        hasCondition(
+          ignoringImplicit(
+            binaryOperation(
+              hasAnyOperatorName("!=","<"),
+              hasEitherOperand(
+                ignoringImplicit(cxxMemberCallExpr(callee(cxxMethodDecl(hasAnyName("end","cend")))))
+              )
+            )
+          )
+        ),
+        unless(
+          hasBody(
+            hasDescendant(
+              cxxMemberCallExpr(
+                callee(
+                  cxxMethodDecl(
+                    hasAnyName(
+                      "erase","insert","emplace","try_emplace","insert_or_assign","push_back","emplace_back",
+                      "push_front","emplace_front","pop_back","pop_front","clear","resize","assign"
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "end() is evaluated on every iteration; store it in the loop initializer"
+        Level: Warning
+
+  - Name: guide-static-inline-function
+    Query: |
+      match functionDecl(
+        isStaticStorageClass(),
+        isInline(),
+        unless(isConstexpr()),
+        unless(cxxMethodDecl()),
+        unless(isTemplateInstantiation()),
+        unless(hasAttr("attr::AlwaysInline"))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "static inline function; use only static in a source file and only inline in a header"
+        Level: Warning
+
+  - Name: guide-no-exceptions
+    Query: |
+      match stmt(
+        anyOf(cxxThrowExpr(),cxxTryStmt()),
+        unless(isExpandedFromMacro("CLI11_PARSE"))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "exceptions are not allowed"
+        Level: Warning
+
+  - Name: guide-no-dynamic-cast
+    Query: |
+      match cxxDynamicCastExpr().bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "dynamic_cast needs RTTI, which is not allowed"
+        Level: Warning
+
+  - Name: guide-manual-mutex-lock
+    Query: |
+      match cxxMemberCallExpr(
+        callee(
+          cxxMethodDecl(
+            hasAnyName("lock","unlock","try_lock","lock_shared","unlock_shared","try_lock_shared"),
+            ofClass(
+              hasAnyName(
+                "::std::mutex","::std::recursive_mutex","::std::timed_mutex","::std::recursive_timed_mutex",
+                "::std::shared_mutex","::std::shared_timed_mutex"
+              )
+            )
+          )
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "mutex locked or unlocked by hand; use std::lock_guard, std::unique_lock or std::scoped_lock"
+        Level: Warning
+
+  - Name: guide-logger-parameter
+    Query: |
+      match parmVarDecl(
+        anyOf(
+          hasType(cxxRecordDecl(hasName("::ocudulog::basic_logger"))),
+          hasType(
+            lValueReferenceType(
+              pointee(isConstQualified(),hasDeclaration(cxxRecordDecl(hasName("::ocudulog::basic_logger"))))
+            )
+          )
+        )
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "logger must be passed as ocudulog::basic_logger&"
+        Level: Warning
+
+  - Name: guide-raw-new-delete
+    Query: |
+      match expr(
+        anyOf(
+          cxxNewExpr(unless(hasAnyPlacementArg(anything()))),
+          cxxDeleteExpr()
+        ),
+        unless(isExpansionInFileMatching("/include/ocudu/(adt|ocudulog|support/async|support/memory_pool)/|/lib/ocudulog/"))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "raw new or delete; use std::make_unique"
+        Level: Warning
+
+  - Name: guide-long-type
+    Query: |
+      match typeLoc(
+        loc(qualType(anyOf(asString("long"),asString("unsigned long")))),
+        unless(hasAncestor(functionDecl(isTemplateInstantiation()))),
+        unless(hasAncestor(classTemplateSpecializationDecl()))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "the size of long depends on the platform; use int, unsigned or a fixed width type"
+        Level: Warning
+
+  - Name: guide-raw-union
+    Query: |
+      match recordDecl(
+        isUnion(),
+        isDefinition(),
+        unless(isImplicit()),
+        unless(hasAncestor(classTemplateSpecializationDecl())),
+        unless(isExpansionInFileMatching("/include/ocudu/adt/"))
+      ).bind("v")
+    Diagnostic:
+      - BindName: v
+        Message: "raw union; use std::variant"
+        Level: Warning
