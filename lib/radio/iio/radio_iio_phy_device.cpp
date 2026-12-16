@@ -223,9 +223,8 @@ radio_iio_phy_device::radio_iio_phy_device(::iio_context&          context_,
 {
   // Check if the requested RFIC is supported and try to find a PHY device.
   if (!check_iio_rfic_support(rfic_type)) {
-    fmt::print("[IIO] Unsupported RFIC type '{}'.\n", rfic_type);
     list_supported_iio_rfic();
-    return;
+    report_fatal_error("[IIO] Unsupported RFIC type '{}'.", rfic_type);
   }
 
   phy_device = ::iio_context_find_device(&context_, fmt::format("{}-phy", rfic_type).c_str());

@@ -27,14 +27,6 @@ struct rfic_descriptor {
   const char* rx_streamer = nullptr;
 };
 
-/// Device argument given as a key-value pair.
-struct iio_arg {
-  /// Argument key.
-  std::string key;
-  /// Argument value.
-  std::string value;
-};
-
 } // namespace
 
 /// FMT formatter for RFIC descriptor.
@@ -157,8 +149,7 @@ static std::optional<unsigned> match_indexed_port(std::string_view key, std::str
   return port_index;
 }
 
-/// Splits the device arguments string into key-value pairs, in order of appearance.
-static std::vector<iio_arg> split_iio_args(std::string_view args)
+std::vector<iio_arg> ocudu::split_iio_args(std::string_view args)
 {
   // The validator already enforces the key=value(,key=value)* format, so args can be iterated token by token.
   static const std::regex token_regex(R"(([a-zA-Z_][a-zA-Z_0-9]*)=([A-Za-z0-9_:./\-]+))");
@@ -177,8 +168,7 @@ static std::vector<iio_arg> split_iio_args(std::string_view args)
   return tokens;
 }
 
-/// Returns the value of the last argument with the given key, or \c std::nullopt if the key is not present.
-static std::optional<std::string> find_iio_arg(span<const iio_arg> tokens, std::string_view key)
+std::optional<std::string> ocudu::find_iio_arg(span<const iio_arg> tokens, std::string_view key)
 {
   auto it = std::find_if(tokens.rbegin(), tokens.rend(), [key](const iio_arg& token) { return token.key == key; });
   if (it == tokens.rend()) {
@@ -186,6 +176,17 @@ static std::optional<std::string> find_iio_arg(span<const iio_arg> tokens, std::
   }
 
   return it->value;
+}
+
+std::optional<bool> ocudu::parse_iio_bool(std::string_view value)
+{
+  if (value == "1" || value == "true" || value == "on") {
+    return true;
+  }
+  if (value == "0" || value == "false" || value == "off") {
+    return false;
+  }
+  return std::nullopt;
 }
 
 /// \brief Parses a boolean argument.
@@ -199,11 +200,8 @@ parse_bool_arg(span<const iio_arg> tokens, std::string_view key, bool default_va
     return default_value;
   }
 
-  if (*value == "1" || *value == "true" || *value == "on") {
-    return true;
-  }
-  if (*value == "0" || *value == "false" || *value == "off") {
-    return false;
+  if (std::optional<bool> parsed = parse_iio_bool(*value)) {
+    return *parsed;
   }
 
   logger.warning("[IIO] Ignoring invalid value '{}' for argument '{}'.", *value, key);

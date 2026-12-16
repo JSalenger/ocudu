@@ -3,13 +3,15 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "radio_config_iio_validator.h"
+#include "helpers/iio_helper_functions.h"
 #include "iio_constants.h"
-#include "fmt/base.h"
+#include "fmt/format.h"
 #include <charconv>
 #include <cmath>
 #include <regex>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using namespace ocudu;
 
@@ -35,21 +37,6 @@ static bool validate_args_format(std::string_view args)
   }
 
   return true;
-}
-
-/// \brief Parses the value of the "backend" key from a key=value,key=value arguments string.
-///
-/// \return The backend selector, or an empty string when the key is not present.
-static std::string extract_backend_arg(std::string_view args)
-{
-  // Index of the regular expression group that captures the backend selector.
-  static constexpr unsigned backend_value_group = 1;
-
-  std::regex backend_regex(R"(backend=([^,]*))");
-  if (std::cmatch match; std::regex_search(args.data(), args.data() + args.size(), match, backend_regex)) {
-    return match[backend_value_group].str();
-  }
-  return {};
 }
 
 /// Returns true when the given string starts with the given prefix.
@@ -158,8 +145,9 @@ static bool validate_tx_mode(radio_configuration::transmission_mode tx_mode)
   return true;
 }
 
-/// \brief Validates the device arguments string format and that the optional backend selector is one of the
-/// libiio-supported prefixes.
+/// \brief Validates the device arguments string format, that the optional backend selector is one of the
+/// libiio-supported prefixes, that the optional RFIC type is supported and that the optional boolean arguments are
+/// valid.
 ///
 /// Example of a valid device args: "backend=ip:192.168.2.1,rfic_type=ad9361,tx_port0=A,rx_port0=A_BALANCED".
 static bool validate_device_args(std::string_view args)
@@ -172,10 +160,30 @@ static bool validate_device_args(std::string_view args)
     return false;
   }
 
+  // Read the values as the device does.
+  std::vector<iio_arg> tokens = split_iio_args(args);
+
   // Backend is optional; if present, it must use a known libiio prefix.
-  if (std::string backend = extract_backend_arg(args); !backend.empty() && !is_backend_valid(backend)) {
+  if (std::string backend = find_iio_arg(tokens, "backend").value_or(std::string());
+      !backend.empty() && !is_backend_valid(backend)) {
     fmt::print("iio: backend '{}' is not supported; expected one of [local:, usb:, ip:, xml:, serial:].\n", backend);
     return false;
+  }
+
+  // RFIC type is optional; if present, it must be supported.
+  if (std::string rfic_type = find_iio_arg(tokens, "rfic_type").value_or(std::string());
+      !rfic_type.empty() && !check_iio_rfic_support(rfic_type)) {
+    fmt::print("iio: RFIC type '{}' is not supported.\n", rfic_type);
+    return false;
+  }
+
+  // Boolean arguments are optional; if present, they must hold a valid boolean.
+  for (std::string_view key : {"metrics", "tx_align", "rx_align"}) {
+    if (std::optional<std::string> value = find_iio_arg(tokens, key); value && !parse_iio_bool(*value)) {
+      fmt::print(
+          "iio: invalid value '{}' for argument '{}'; expected one of [1, true, on, 0, false, off].\n", *value, key);
+      return false;
+    }
   }
 
   return true;

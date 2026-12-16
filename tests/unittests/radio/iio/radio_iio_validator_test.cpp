@@ -204,6 +204,40 @@ static const std::vector<test_case_t> radio_iio_validator_test_data = {
         .message = fmt::format(
             "iio: port index in key 'rx_port1' is out of range; up to {} channel(s) per stream are supported.\n",
             iio_nof_stream_channels_supported)},
+    // Whitespace around the separating commas is not part of the values.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "backend=local: ,rfic_type=ad9361 , tx_port0=A";
+                      return config;
+                    },
+                .message = ""},
+    // Valid boolean arguments.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "backend=usb:,tx_align=off,rx_align=1,metrics=true";
+                      return config;
+                    },
+                .message = ""},
+    // Invalid boolean value for the receive block alignment.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "backend=usb:,rx_align=no";
+                      return config;
+                    },
+                .message =
+                    "iio: invalid value 'no' for argument 'rx_align'; expected one of [1, true, on, 0, false, off].\n"},
+    // Invalid boolean value for the metrics.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "backend=usb:,metrics=yes";
+                      return config;
+                    },
+                .message =
+                    "iio: invalid value 'yes' for argument 'metrics'; expected one of [1, true, on, 0, false, off].\n"},
     // In-range indexed ports (index 0) are valid.
     test_case_t{.get_config =
                     [] {
@@ -217,14 +251,6 @@ static const std::vector<test_case_t> radio_iio_validator_test_data = {
                     [] {
                       radio_configuration::radio config = radio_base_config;
                       config.args                       = "backend=local:";
-                      return config;
-                    },
-                .message = ""},
-    // Metrics argument is accepted.
-    test_case_t{.get_config =
-                    [] {
-                      radio_configuration::radio config = radio_base_config;
-                      config.args                       = "backend=local:,metrics=1";
                       return config;
                     },
                 .message = ""},
@@ -274,6 +300,30 @@ static const std::vector<test_case_t> radio_iio_validator_test_data = {
                     [] {
                       radio_configuration::radio config = radio_base_config;
                       config.args                       = "rfic_type=ad9361, backend=ip:192.168.2.1";
+                      return config;
+                    },
+                .message = ""},
+    // Unsupported RFIC type is rejected.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "backend=usb:,rfic_type=ad9364";
+                      return config;
+                    },
+                .message = "iio: RFIC type 'ad9364' is not supported.\n"},
+    // The last occurrence of a repeated key is validated, as it is the one the device uses.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "rfic_type=ad9361,rfic_type=ad9364";
+                      return config;
+                    },
+                .message = "iio: RFIC type 'ad9364' is not supported.\n"},
+    // A key ending in "backend" is not taken as the backend selector.
+    test_case_t{.get_config =
+                    [] {
+                      radio_configuration::radio config = radio_base_config;
+                      config.args                       = "xbackend=pcie:0000";
                       return config;
                     },
                 .message = ""},

@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace ocudu {
 
@@ -57,6 +58,28 @@ void list_supported_iio_rfic();
 
 /// Returns a channel name as required by IIO functions (e.g. "voltage0").
 [[nodiscard]] std::string get_iio_channel_name(std::string_view channel_type, unsigned channel_id);
+
+/// Device argument given as a key-value pair.
+struct iio_arg {
+  /// Argument key.
+  std::string key;
+  /// Argument value.
+  std::string value;
+};
+
+/// \brief Splits the device arguments string into key-value pairs, in order of appearance.
+///
+/// Whitespace around the separating commas is not part of the keys or values.
+[[nodiscard]] std::vector<iio_arg> split_iio_args(std::string_view args);
+
+/// Returns the value of the last argument with the given key, or \c std::nullopt if the key is not present.
+[[nodiscard]] std::optional<std::string> find_iio_arg(span<const iio_arg> tokens, std::string_view key);
+
+/// \brief Parses a boolean argument value.
+///
+/// Accepts "1", "true" and "on" as \c true, and "0", "false" and "off" as \c false.
+/// \return The parsed value, or \c std::nullopt if the value is not a valid boolean.
+[[nodiscard]] std::optional<bool> parse_iio_bool(std::string_view value);
 
 /// \brief Parses the arguments string into known keys.
 ///
