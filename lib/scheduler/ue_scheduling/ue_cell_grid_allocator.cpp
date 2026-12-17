@@ -1429,8 +1429,10 @@ ue_cell_grid_allocator::set_pusch_params(ul_grant_info& grant, const vrb_interva
   // Check if is possible to allocate an aperiodic SRS.
   // NOTE: the scheduler allocates aperiodic SRS only if the cell uses aperiodic SRS, and only in the PCell of the UE,
   // as the RRM allocates no SRS resource to the SCells.
-  // The SRS comes after the repetition occasions, which take the PRBs of the base grant in each of their slots: the SRS
-  // allocator sees the occasions in the UL resource grid and refuses an SRS that overlaps them.
+  // The repetition entry of the TDRA list ends before the SRS region of the cell, so an occasion in the SRS slot ends
+  // before the SRS, as TS 38.214, Section 6.2.1, requires, and the two cannot collide in the UL resource grid. The SRS
+  // still comes after the occasions, as a defensive measure: the SRS allocator then sees all the grants of the SRS slot
+  // when it checks the RBs of the SRS.
   if (cell_cfg.aperiodic_srs_prohibit_time.has_value() and ue_cc.is_pcell() and
       dci_type == dci_ul_rnti_config_type::c_rnti_f0_1) {
     const auto [srs_res_trigger, slot_offset] = srs_alloc.allocate_aperiodic_srs(

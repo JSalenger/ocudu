@@ -11,7 +11,6 @@
 #include "lib/scheduler/pucch_scheduling/pucch_allocator_impl.h"
 #include "lib/scheduler/slicing/ran_slice_instance.h"
 #include "lib/scheduler/srs/srs_allocator_impl.h"
-#include "lib/scheduler/srs/srs_helpers.h"
 #include "lib/scheduler/support/dmrs_helpers.h"
 #include "lib/scheduler/uci_scheduling/uci_allocator_impl.h"
 #include "lib/scheduler/ue_context/ue.h"
@@ -35,7 +34,9 @@
 #include "ocudu/ran/sch/sch_segmentation.h"
 #include "ocudu/ran/sch/tbs_calculator.h"
 #include "ocudu/scheduler/config/logical_channel_config_factory.h"
+#include "ocudu/scheduler/config/ran_cell_config_helper.h"
 #include "ocudu/scheduler/config/scheduler_expert_config_factory.h"
+#include "ocudu/scheduler/rrm/cell_rrm_config.h"
 #include "ocudu/scheduler/support/rb_helper.h"
 #include <gtest/gtest.h>
 
@@ -69,6 +70,10 @@ struct test_params {
 
 class ue_grid_allocator_test : public ::testing::TestWithParam<duplex_mode>
 {
+  /// Maximum number of PUSCH repetitions of the cell, which bounds those of the UEs. See TS 38.331,
+  /// \c numberOfRepetitions-r16.
+  static constexpr unsigned MAX_CELL_PUSCH_REPETITIONS = 8;
+
   static sched_cell_configuration_request_message
   make_cell_config_request(const cell_config_builder_params& builder_params, const test_params& params)
   {
@@ -93,10 +98,10 @@ class ue_grid_allocator_test : public ::testing::TestWithParam<duplex_mode>
     req.rrm.pusch.dmrs_max_len = params.pusch_dmrs_max_length;
     req.rrm.pdsch.rbg_sz       = params.pdsch_rbg_size;
     if (params.pusch_repetitions) {
-      // The cell has a Rel-16 PUSCH TDRA list that mirrors the common list and appends a repetition entry.
-      const auto& common_list = req.ran.ul_cfg_common.init_ul_bwp.pusch_cfg_common->pusch_td_alloc_list;
-      req.rrm.pusch.rep_td_alloc_list.assign(common_list.begin(), common_list.end());
-      req.rrm.pusch.rep_td_alloc_list.push_back(common_list.front());
+      // The cell has a Rel-16 PUSCH TDRA list that mirrors the common list and appends a repetition entry, which ends
+      // before the SRS region of the cell.
+      req.ran.init_bwp.pusch.max_nof_repetitions = MAX_CELL_PUSCH_REPETITIONS;
+      req.rrm.pusch.rep_td_alloc_list            = make_pusch_rep_td_alloc_list(req.ran);
     }
     if (params.pdsch_repetitions) {
       // The cell has a Rel-16 PDSCH TDRA list that mirrors the common list and appends a repetition entry.
@@ -2817,8 +2822,9 @@ protected:
 };
 
 // The DCI of a PUSCH repetition bundle can trigger an aperiodic SRS that falls in one of the occasion slots. The
-// occasions keep the PRBs of the base grant, so the SRS must not take any of them.
-TEST_P(ue_grid_allocator_pusch_repetition_aperiodic_srs_test, aperiodic_srs_does_not_overlap_the_pusch_occasions)
+// occasions end before the SRS region of the cell, so the SRS shares no symbol with them, and TS 38.214, Section
+// 6.2.1, allows the SRS of the UE after its PUSCH in the same slot.
+TEST_P(ue_grid_allocator_pusch_repetition_aperiodic_srs_test, aperiodic_srs_in_an_occasion_slot_follows_the_occasion)
 {
   const ue&         u       = add_repetition_ue();
   ue_cell&          ue_cc   = ues[u.ue_index].get_pcell();
@@ -2838,30 +2844,24 @@ TEST_P(ue_grid_allocator_pusch_repetition_aperiodic_srs_test, aperiodic_srs_does
   ASSERT_EQ(allocate_ul_newtx_grant(pusch_slot, slice_ues[u.ue_index], units::bytes{1000}), alloc_status::success);
   ASSERT_EQ(current_ul_dci_time_resource(u.crnti), rep_time_resource) << "The grant is not a repetition bundle";
 
-  const bwp_configuration& ul_bwp = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
-  for (unsigned k = rep_k2; k != static_cast<unsigned>(rep_k2 + nof_reps); ++k) {
-    const auto           ul_res = res_grid[k].result_reader().ul();
-    const ul_sched_info* occ    = find_ue_pusch(u.crnti, ul_res.puschs());
-    ASSERT_NE(occ, nullptr) << fmt::format("Missing PUSCH occasion at slot={}", res_grid[k].slot);
-    const crb_interval occ_crbs = prb_to_crb(ul_bwp, occ->pusch_cfg.rbs.type1().convert_to<prb_interval>());
-    for (const srs_info& srs : ul_res.srss()) {
-      if (srs.crnti != u.crnti) {
-        continue;
-      }
-      const crb_interval srs_crbs = get_srs_grant(ul_bwp, srs_cfg.srs_res_list.front()).crbs;
-      ASSERT_FALSE(srs.symbols.overlaps(occ->pusch_cfg.symbols) and srs_crbs.overlaps(occ_crbs))
-          << fmt::format("The aperiodic SRS overlaps the PUSCH occasion at slot={}", res_grid[k].slot);
-    }
-  }
-
-  // The DCI triggers the aperiodic SRS if and only if the SRS slot holds the SRS of the UE.
+  // The DCI triggers the aperiodic SRS, and the SRS slot holds it.
   const pdcch_ul_information* pdcch = find_ue_ul_pdcch(u.crnti, res_grid[0].result_reader().dl());
   ASSERT_NE(pdcch, nullptr);
-  const auto srs_slot_srss = res_grid[srs_slot_offset].result_reader().ul().srss();
-  const bool has_ue_srs    = std::any_of(
+  ASSERT_NE(pdcch->dci.as_c_rnti_f0_1().srs_request, 0U) << "The DCI does not trigger the aperiodic SRS";
+  const auto      srs_slot_srss = res_grid[srs_slot_offset].result_reader().ul().srss();
+  const srs_info* ue_srs        = std::find_if(
       srs_slot_srss.begin(), srs_slot_srss.end(), [&u](const srs_info& srs) { return srs.crnti == u.crnti; });
-  ASSERT_EQ(pdcch->dci.as_c_rnti_f0_1().srs_request != 0, has_ue_srs)
-      << "The DCI SRS request does not match the aperiodic SRS in the SRS slot";
+  ASSERT_NE(ue_srs, srs_slot_srss.end()) << "The SRS slot does not hold the aperiodic SRS of the UE";
+
+  // Each occasion ends before the SRS region, hence before the SRS of the UE.
+  const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params);
+  ASSERT_LE(last_non_srs_symbol, ue_srs->symbols.start());
+  for (unsigned k = rep_k2; k != static_cast<unsigned>(rep_k2 + nof_reps); ++k) {
+    const ul_sched_info* occ = find_ue_pusch(u.crnti, res_grid[k].result_reader().ul().puschs());
+    ASSERT_NE(occ, nullptr) << fmt::format("Missing PUSCH occasion at slot={}", res_grid[k].slot);
+    ASSERT_LE(occ->pusch_cfg.symbols.stop(), last_non_srs_symbol)
+        << fmt::format("The PUSCH occasion at slot={} reaches the SRS region", res_grid[k].slot);
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(ue_grid_allocator_test,

@@ -137,6 +137,15 @@ struct cell_rrm_config {
 /// more entry, or it has no entry that ends at the last symbol of the slot.
 std::vector<pdsch_time_domain_resource_allocation> make_pdsch_rep_td_alloc_list(const ran_cell_config& cell_cfg);
 
+/// \brief Makes the PUSCH time domain allocation list of the UEs with repetitions: the common list plus one entry for
+/// the repetitions.
+///
+/// The repetition entry ends where the SRS region of the cell starts, as given by \ref
+/// config_helpers::compute_last_non_srs_symbol, so that no occasion overlaps an SRS. The list is empty if the cell has
+/// no repetitions: the app does not enable them, the common list has no room for one more entry, or it has no entry
+/// that reaches the SRS region.
+std::vector<pusch_time_domain_resource_allocation> make_pusch_rep_td_alloc_list(const ran_cell_config& cell_cfg);
+
 /// \brief Makes the dedicated PDSCH time domain allocation list of a UE.
 ///
 /// The list is empty if the UE has no repetitions (\c nof_repetitions of 1) or the cell has no repetition list, thus

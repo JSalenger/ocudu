@@ -9,6 +9,7 @@
 #include "tests/test_doubles/scheduler/cell_config_builder_profiles.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/du/du_cell_config_helpers.h"
+#include "ocudu/scheduler/config/ran_cell_config_helper.h"
 #include "ocudu/scheduler/config/serving_cell_config_factory.h"
 #include "ocudu/scheduler/rrm/cell_rrm_config.h"
 #include <gtest/gtest.h>
@@ -179,6 +180,27 @@ TEST_F(du_pxsch_repetition_resource_manager_test, when_ue_supports_pusch_repetit
   ASSERT_EQ(rep_entry.k2, common_list[0].k2);
   ASSERT_EQ(rep_entry.map_type, common_list[0].map_type);
   ASSERT_EQ(rep_entry.symbols, common_list[0].symbols);
+}
+
+// The occasions of a bundle all use the symbols of the repetition entry, and the slot of an occasion may hold the SRS
+// of the UE, which TS 38.214, Section 6.2.1, allows only after the PUSCH of the UE. The entry thus ends where the SRS
+// region of the cell starts.
+TEST_F(du_pxsch_repetition_resource_manager_test, when_cell_has_srs_then_pusch_repetition_entry_ends_before_the_srs)
+{
+  ran_cell_config& ran                  = cell_cfg_list.front().ran;
+  ran.init_bwp.srs_cfg.srs_type_enabled = srs_type::aperiodic;
+  ran.init_bwp.srs_cfg.max_nof_symbols  = 4U;
+  const unsigned last_non_srs_symbol    = config_helpers::compute_last_non_srs_symbol(ran);
+  ASSERT_EQ(last_non_srs_symbol, NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - 4U);
+
+  const auto& common_list = ran.ul_cfg_common.init_ul_bwp.pusch_cfg_common.value().pusch_td_alloc_list;
+  const auto  list        = make_pusch_rep_td_alloc_list(ran);
+
+  ASSERT_EQ(list.size(), common_list.size() + 1);
+  const auto& rep_entry = list.back();
+  ASSERT_EQ(rep_entry.k2, common_list[0].k2);
+  ASSERT_EQ(rep_entry.map_type, common_list[0].map_type);
+  ASSERT_EQ(rep_entry.symbols, (ofdm_symbol_range{common_list[0].symbols.start(), last_non_srs_symbol}));
 }
 
 // The dedicated list must reach exactly the same slots as the common one: the UL slice scheduler derives a cell's

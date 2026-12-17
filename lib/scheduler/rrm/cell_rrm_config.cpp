@@ -32,12 +32,15 @@ static cell_pucch_rrm_config make_cell_pucch_rrm_config(const ran_cell_config& c
 /// \brief Makes the time domain allocation list of the UEs with repetitions.
 ///
 /// The list is the common list, plus one entry for the repetitions. That entry is the shortest common entry that ends
-/// at the last symbol of the slot, so it is for full DL or full UL slots only.
+/// at or after \c stop_symbol, cut to end at \c stop_symbol. The entries that reach \c stop_symbol are those of the
+/// full DL or full UL slots, so the repetitions are for those slots only.
 ///
+/// \param stop_symbol Symbol where the repetition entry ends. All the occasions of a bundle use the same symbols, and
+/// the slots of the occasions may hold symbols that the repetitions must leave free at the end of the slot.
 /// \return The list, or an empty list if there is no room for the entry or no common entry qualifies.
 template <typename TdAlloc>
 static std::vector<TdAlloc>
-make_rep_td_alloc_list(span<const TdAlloc> common_list, unsigned symbols_per_slot, unsigned max_nof_allocs)
+make_rep_td_alloc_list(span<const TdAlloc> common_list, unsigned stop_symbol, unsigned max_nof_allocs)
 {
   if (common_list.size() >= max_nof_allocs) {
     return {};
@@ -45,9 +48,13 @@ make_rep_td_alloc_list(span<const TdAlloc> common_list, unsigned symbols_per_slo
 
   std::optional<TdAlloc> base_alloc;
   for (const auto& alloc : common_list) {
-    if (alloc.symbols.stop() == symbols_per_slot and
-        (not base_alloc.has_value() or alloc.symbols.length() < base_alloc->symbols.length())) {
-      base_alloc = alloc;
+    if (alloc.symbols.stop() < stop_symbol or alloc.symbols.start() >= stop_symbol) {
+      continue;
+    }
+    TdAlloc cut_alloc = alloc;
+    cut_alloc.symbols = ofdm_symbol_range{alloc.symbols.start(), stop_symbol};
+    if (not base_alloc.has_value() or cut_alloc.symbols.length() < base_alloc->symbols.length()) {
+      base_alloc = cut_alloc;
     }
   }
   if (not base_alloc.has_value()) {
@@ -149,6 +156,25 @@ ocudu::make_ue_pusch_td_alloc_list(span<const pusch_time_domain_resource_allocat
       cell_rep_list, nof_repetitions, &pusch_time_domain_resource_allocation::nof_repetitions);
 }
 
+std::vector<pusch_time_domain_resource_allocation> ocudu::make_pusch_rep_td_alloc_list(const ran_cell_config& cell_cfg)
+{
+  // The cell has no repetitions when the app does not enable them.
+  if (cell_cfg.init_bwp.pusch.max_nof_repetitions <= 1 or
+      not cell_cfg.ul_cfg_common.init_ul_bwp.pusch_cfg_common.has_value()) {
+    return {};
+  }
+
+  // See TS 38.331, \c maxNrofUL-Allocations-r16.
+  static constexpr unsigned max_nof_ul_allocs = 64;
+  // The repetition entry ends before the SRS region, as the occasions of a bundle all use the same symbols, and the
+  // slot of an occasion may hold the SRS of any UE, the UE of the bundle included. TS 38.214, Section 6.2.1, allows
+  // the SRS of a UE only after its PUSCH in the same slot.
+  return make_rep_td_alloc_list<pusch_time_domain_resource_allocation>(
+      cell_cfg.ul_cfg_common.init_ul_bwp.pusch_cfg_common->pusch_td_alloc_list,
+      config_helpers::compute_last_non_srs_symbol(cell_cfg),
+      max_nof_ul_allocs);
+}
+
 static cell_pusch_rrm_config make_cell_pusch_rrm_config(const ran_cell_config& cell_cfg)
 {
   const pusch_builder_params& params = cell_cfg.init_bwp.pusch;
@@ -160,15 +186,7 @@ static cell_pusch_rrm_config make_cell_pusch_rrm_config(const ran_cell_config& c
   pusch.dmrs_add_pos     = params.additional_positions;
   pusch.uci_beta_offsets = params.uci_beta_offsets.value_or(config_helpers::make_default_uci_on_pusch_beta_offsets());
 
-  // The cell has no repetitions when the app does not enable them.
-  if (params.max_nof_repetitions > 1 and cell_cfg.ul_cfg_common.init_ul_bwp.pusch_cfg_common.has_value()) {
-    // See TS 38.331, \c maxNrofUL-Allocations-r16.
-    static constexpr unsigned max_nof_ul_allocs = 64;
-    pusch.rep_td_alloc_list                     = make_rep_td_alloc_list<pusch_time_domain_resource_allocation>(
-        cell_cfg.ul_cfg_common.init_ul_bwp.pusch_cfg_common->pusch_td_alloc_list,
-        get_nsymb_per_slot(cell_cfg.ul_cfg_common.init_ul_bwp.generic_params.cp),
-        max_nof_ul_allocs);
-  }
+  pusch.rep_td_alloc_list = make_pusch_rep_td_alloc_list(cell_cfg);
   return pusch;
 }
 
