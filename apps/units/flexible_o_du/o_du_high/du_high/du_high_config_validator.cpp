@@ -1171,11 +1171,14 @@ static bool validate_srs_cell_unit_config(const du_high_unit_srs_config&        
     }
   }
 
-  if (config.nof_symbols > config.max_nof_symbols_per_slot) {
-    fmt::print("The number of symbols per SRS resource ({}) should be less than or equal to the maximum number of SRS "
-               "symbols per slot ({})\n",
-               config.nof_symbols,
-               config.max_nof_symbols_per_slot);
+  // The SRS resources are blocks of srs.nof_sym_per_resource symbols that fill the last srs.max_nof_sym_per_slot
+  // symbols of the slot. A remainder would be too short for an SRS resource, and the PUSCH and the PUCCH leave it free
+  // as part of the SRS symbols, so no channel would use it.
+  if (config.max_nof_symbols_per_slot % config.nof_symbols != 0) {
+    fmt::print("The maximum number of SRS symbols per slot ({}) should be a multiple of the number of symbols per SRS "
+               "resource ({})\n",
+               config.max_nof_symbols_per_slot,
+               config.nof_symbols);
     return false;
   }
 

@@ -307,24 +307,22 @@ TEST(find_cg_pusch_td_res_idx_test, resource_clear_of_the_srs_is_selected)
 }
 
 /// A CG PUSCH is sized against the cell's whole SRS budget, so every SRS configuration an FDD cell accepts must leave
-/// it a PUSCH TD resource to pick. The resource list is generated in steps of one SRS resource length, which used to
-/// stop short of the SRS region whenever the budget was not a multiple of that length, leaving the CG PUSCH nothing
-/// clear of the SRS.
+/// it a PUSCH TD resource to pick. The resource list is generated in steps of one SRS resource length, which reach the
+/// SRS region because the budget is a multiple of that length.
 TEST(find_cg_pusch_td_res_idx_test, every_fdd_srs_configuration_leaves_a_resource_clear_of_the_srs)
 {
   OCUDU_TEST_REQUIREMENTS("MVP-FUNC-BW-16-3");
 
-  // Values the DU accepts: an SRS resource spans 1, 2 or 4 symbols, and the per-slot budget is 1 to 6 symbols and at
-  // least one resource long.
+  // Values the DU accepts: an SRS resource spans 1, 2 or 4 symbols, and the per-slot budget is a multiple of it, up to
+  // 6 symbols.
   for (srs_nof_symbols nof_symbols : {srs_nof_symbols::n1, srs_nof_symbols::n2, srs_nof_symbols::n4}) {
     const unsigned res_syms = static_cast<unsigned>(nof_symbols);
-    for (unsigned max_nof_symbols = res_syms; max_nof_symbols <= 6; ++max_nof_symbols) {
+    for (unsigned max_nof_symbols = res_syms; max_nof_symbols <= 6; max_nof_symbols += res_syms) {
       ran_cell_config cell_cfg = make_cg_cell_cfg(std::nullopt, cg_periodicity::sl40);
       enable_srs(cell_cfg, max_nof_symbols, nof_symbols);
 
-      // The SRS resources of the cell are whole blocks anchored at the last symbol of the slot, so they reach no
-      // lower than the largest multiple of a resource length that fits in the budget.
-      const unsigned first_srs_symbol  = NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - (max_nof_symbols / res_syms) * res_syms;
+      // The SRS resources of the cell are whole blocks anchored at the last symbol of the slot, which fill the budget.
+      const unsigned first_srs_symbol  = NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - max_nof_symbols;
       unsigned       lowest_srs_symbol = NOF_OFDM_SYM_PER_SLOT_NORMAL_CP;
       for (const du_srs_resource& srs_res : generate_cell_srs_list(cell_cfg)) {
         lowest_srs_symbol = std::min<unsigned>(lowest_srs_symbol, srs_res.symbols.start());

@@ -373,6 +373,28 @@ protected:
   du_high_parsed_config parsed_cfg;
 };
 
+TEST_F(du_high_srs_config_test, srs_symbols_per_slot_must_be_a_multiple_of_the_symbols_per_resource)
+{
+  bool is_valid = false;
+
+  srs_cfg().nof_symbols              = 2;
+  srs_cfg().max_nof_symbols_per_slot = 4;
+  validate_and_capture_output(is_valid);
+  ASSERT_TRUE(is_valid);
+
+  srs_cfg().max_nof_symbols_per_slot = 3;
+  std::string output                 = validate_and_capture_output(is_valid);
+  ASSERT_FALSE(is_valid);
+  ASSERT_NE(output.find("should be a multiple of the number of symbols per SRS resource"), std::string::npos) << output;
+
+  // Fewer SRS symbols per slot than per resource are not a multiple either.
+  srs_cfg().nof_symbols              = 4;
+  srs_cfg().max_nof_symbols_per_slot = 2;
+  output                             = validate_and_capture_output(is_valid);
+  ASSERT_FALSE(is_valid);
+  ASSERT_NE(output.find("should be a multiple of the number of symbols per SRS resource"), std::string::npos) << output;
+}
+
 TEST_F(du_high_srs_config_test, default_periodic_srs_configuration_is_valid_without_warning)
 {
   bool              is_valid = false;

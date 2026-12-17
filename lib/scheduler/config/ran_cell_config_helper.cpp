@@ -486,16 +486,17 @@ uint8_t config_helpers::compute_max_nof_candidates(aggregation_level aggr_lvl, c
 
 unsigned config_helpers::compute_last_non_srs_symbol(const ran_cell_config& cell_cfg)
 {
-  // The cell's SRS resources are whole blocks of srs_cfg.nof_symbols anchored at the last symbol of the slot, so the
-  // region actually occupied is the largest multiple of that length that fits in the configured budget: what is left of
-  // max_nof_symbols below it is too short for another resource and stays free.
-  const srs_builder_params& srs_cfg         = cell_cfg.init_bwp.srs_cfg;
-  const unsigned            srs_res_syms    = static_cast<unsigned>(srs_cfg.nof_symbols);
-  const unsigned            nof_srs_symbols = srs_cfg.srs_type_enabled != srs_type::disabled
-                                                  ? (srs_cfg.max_nof_symbols.value() / srs_res_syms) * srs_res_syms
-                                                  : 0U;
+  const srs_builder_params& srs_cfg = cell_cfg.init_bwp.srs_cfg;
+  if (srs_cfg.srs_type_enabled == srs_type::disabled) {
+    return NOF_OFDM_SYM_PER_SLOT_NORMAL_CP;
+  }
 
-  return NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - nof_srs_symbols;
+  // The cell's SRS resources are blocks of srs_cfg.nof_symbols that fill the last max_nof_symbols symbols of the slot.
+  ocudu_assert(srs_cfg.max_nof_symbols.value() % static_cast<unsigned>(srs_cfg.nof_symbols) == 0,
+               "The {} SRS symbols of a slot are not a multiple of the {} symbols of an SRS resource",
+               srs_cfg.max_nof_symbols.value(),
+               static_cast<unsigned>(srs_cfg.nof_symbols));
+  return NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - srs_cfg.max_nof_symbols.value();
 }
 
 bool config_helpers::is_cg_pusch_td_res_usable(const pusch_time_domain_resource_allocation& td,

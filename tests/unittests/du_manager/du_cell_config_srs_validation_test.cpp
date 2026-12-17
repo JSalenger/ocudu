@@ -114,3 +114,52 @@ TEST(du_cell_config_srs_validation_test, aperiodic_srs_with_ul_symbols_only_in_t
   ASSERT_FALSE(result.has_value());
   ASSERT_NE(result.error().find("must have the same number of symbols"), std::string::npos) << result.error();
 }
+
+namespace {
+
+struct srs_symbols_params {
+  unsigned        max_nof_symbols;
+  srs_nof_symbols nof_srs_symbols;
+  bool            is_valid;
+};
+
+void PrintTo(const srs_symbols_params& params, std::ostream* os)
+{
+  *os << fmt::format(
+      "max_nof_symbols={} nof_srs_symbols={}", params.max_nof_symbols, static_cast<unsigned>(params.nof_srs_symbols));
+}
+
+class du_cell_config_srs_symbols_validation_test : public ::testing::TestWithParam<srs_symbols_params>
+{};
+
+} // namespace
+
+TEST_P(du_cell_config_srs_symbols_validation_test, srs_symbols_of_a_slot_must_be_a_multiple_of_the_resource_symbols)
+{
+  // A TDD pattern without UL symbols in the special slot, so that only the fully-UL slots hold the SRS.
+  const tdd_ul_dl_config_common tdd_cfg{.ref_scs = subcarrier_spacing::kHz30, .pattern1 = {10, 6, 8, 3, 0}};
+  odu::du_cell_config cell_cfg = make_tdd_srs_cell_config(tdd_cfg, srs_type::periodic, GetParam().nof_srs_symbols);
+  cell_cfg.ran.init_bwp.srs_cfg.max_nof_symbols = GetParam().max_nof_symbols;
+  pucch_helper::cap_pucch_symbols(cell_cfg.ran.init_bwp.pucch.resources,
+                                  config_helpers::compute_max_nof_pucch_symbols(cell_cfg.ran.init_bwp.srs_cfg).value());
+
+  const auto result = is_du_cell_config_valid(cell_cfg, default_sched_cfg);
+  if (GetParam().is_valid) {
+    ASSERT_TRUE(result.has_value()) << result.error();
+  } else {
+    ASSERT_FALSE(result.has_value());
+    ASSERT_NE(result.error().find("are not a multiple of"), std::string::npos) << result.error();
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(srs_symbols,
+                         du_cell_config_srs_symbols_validation_test,
+                         ::testing::Values(srs_symbols_params{2, srs_nof_symbols::n1, true},
+                                           srs_symbols_params{3, srs_nof_symbols::n1, true},
+                                           srs_symbols_params{4, srs_nof_symbols::n2, true},
+                                           srs_symbols_params{6, srs_nof_symbols::n2, true},
+                                           srs_symbols_params{4, srs_nof_symbols::n4, true},
+                                           srs_symbols_params{3, srs_nof_symbols::n2, false},
+                                           srs_symbols_params{5, srs_nof_symbols::n2, false},
+                                           srs_symbols_params{2, srs_nof_symbols::n4, false},
+                                           srs_symbols_params{6, srs_nof_symbols::n4, false}));

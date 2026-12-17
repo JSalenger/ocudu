@@ -839,14 +839,23 @@ static check_outcome check_pucch_common_ded_overlap(const du_cell_config& cell_c
   return {};
 }
 
-/// Fails if the dedicated PUCCH resources overlap the SRS symbols. Warns if a manually configured SRS bandwidth
-/// overlaps with the common PUCCH resources, which the scheduler tolerates.
+/// Fails if the SRS symbols of a slot are not a whole number of SRS resources, or if the dedicated PUCCH resources
+/// overlap the SRS symbols. Warns if a manually configured SRS bandwidth overlaps with the common PUCCH resources,
+/// which the scheduler tolerates.
 static check_outcome check_srs_config(const du_cell_config& cell_cfg)
 {
   const auto& srs_cfg = cell_cfg.ran.init_bwp.srs_cfg;
   if (srs_cfg.srs_type_enabled == srs_type::disabled) {
     return {};
   }
+
+  // The SRS resources are blocks of nof_symbols symbols that fill the last max_nof_symbols symbols of the slot. A
+  // remainder would be too short for an SRS resource, and the PUSCH and the PUCCH leave it free as part of the SRS
+  // symbols, so no channel would use it.
+  CHECK_TRUE(srs_cfg.max_nof_symbols.value() % static_cast<unsigned>(srs_cfg.nof_symbols) == 0,
+             "The {} SRS symbols of a slot are not a multiple of the {} symbols of an SRS resource",
+             srs_cfg.max_nof_symbols,
+             static_cast<unsigned>(srs_cfg.nof_symbols));
 
   // The dedicated PUCCH resources are placed starting from the first symbol of the slot, so their symbol budget must
   // leave the last symbols of the slot free for the SRS. Otherwise, the PUCCH resources at the BWP edges overlap the

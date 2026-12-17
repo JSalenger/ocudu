@@ -58,9 +58,10 @@ make_default_common_search_space_config(const config_helpers::cell_config_builde
 /// Compute the maximum number of candidates that can be accommodated in a CORESET for a given aggregation level.
 uint8_t compute_max_nof_candidates(aggregation_level aggr_lvl, const coreset_configuration& cs_cfg);
 
-/// \brief Returns the first symbol of the slot that the cell's SRS resources can never occupy.
+/// \brief Returns the first symbol of the SRS region of the cell, which spans the last \c max_nof_symbols symbols of
+/// the fully-UL slots.
 ///
-/// \return The number of symbols in the slot, if SRS is disabled or no SRS resource fits.
+/// \return The number of symbols in the slot, if SRS is disabled.
 unsigned compute_last_non_srs_symbol(const ran_cell_config& cell_cfg);
 
 /// \brief Returns whether a Configured Grant PUSCH can use the PUSCH time-domain resource \c td, i.e. it ends at or
