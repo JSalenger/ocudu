@@ -1266,21 +1266,6 @@ ue_cell_grid_allocator::set_pusch_params(ul_grant_info& grant, const vrb_interva
   const uint8_t tpc_command = ue_cc.get_pusch_power_controller().compute_tpc_command(
       pdcch_alloc.slot + cell_cfg.ul_delay(pusch_td_cfg.k2 + ue_cc.ntn_koffset()));
 
-  // Check if is possible to allocate an aperiodic SRS.
-  // NOTE: the scheduler allocates aperiodic SRS only if the cell uses aperiodic SRS, and only in the PCell of the UE,
-  // as the RRM allocates no SRS resource to the SCells.
-  unsigned aperiodic_srs_res_trigger = 0U;
-  if (cell_cfg.aperiodic_srs_prohibit_time.has_value() and ue_cc.is_pcell() and
-      dci_type == dci_ul_rnti_config_type::c_rnti_f0_1) {
-    const auto [srs_res_trigger, slot_offset] = srs_alloc.allocate_aperiodic_srs(
-        cell_alloc, ue_cc.channel_state_manager().last_aperiodic_srs_slot, ue_cell_cfg, ue_cc.ntn_koffset());
-    if (srs_res_trigger != 0) {
-      ue_cc.channel_state_manager().on_scheduled_aperiodic_srs(pdcch_alloc.slot +
-                                                               cell_cfg.ul_delay(slot_offset + ue_cc.ntn_koffset()));
-      aperiodic_srs_res_trigger = srs_res_trigger;
-    }
-  }
-
   // Fill UL PDCCH DCI.
   const uint8_t rv = ue_cc.get_pusch_rv(grant.h_ul.nof_retxs());
   switch (dci_type) {
@@ -1311,7 +1296,7 @@ ue_cell_grid_allocator::set_pusch_params(ul_grant_info& grant, const vrb_interva
                             grant.cfg.pusch_cfg.aperiodic_csi
                                 ? std::optional<bool>(grant.cfg.pusch_cfg.nof_csi_part1_bits != 0)
                                 : std::nullopt,
-                            aperiodic_srs_res_trigger);
+                            /* srs_request */ 0U);
       break;
     default:
       report_fatal_error("Unsupported PDCCH UL DCI format");
@@ -1438,6 +1423,22 @@ ue_cell_grid_allocator::set_pusch_params(ul_grant_info& grant, const vrb_interva
       // rides on the overlapped occasion. No-op without a PUCCH here; the DCI's aperiodic CSI stays on the base one.
       uci_alloc.multiplex_uci_on_pusch(rep_msg, rep_alloc, ue_cell_cfg, /* include_aperiodic_csi */ false);
       committed_repetition_slots.push_back(rep_alloc.slot);
+    }
+  }
+
+  // Check if is possible to allocate an aperiodic SRS.
+  // NOTE: the scheduler allocates aperiodic SRS only if the cell uses aperiodic SRS, and only in the PCell of the UE,
+  // as the RRM allocates no SRS resource to the SCells.
+  // The SRS comes after the repetition occasions, which take the PRBs of the base grant in each of their slots: the SRS
+  // allocator sees the occasions in the UL resource grid and refuses an SRS that overlaps them.
+  if (cell_cfg.aperiodic_srs_prohibit_time.has_value() and ue_cc.is_pcell() and
+      dci_type == dci_ul_rnti_config_type::c_rnti_f0_1) {
+    const auto [srs_res_trigger, slot_offset] = srs_alloc.allocate_aperiodic_srs(
+        cell_alloc, ue_cc.channel_state_manager().last_aperiodic_srs_slot, ue_cell_cfg, ue_cc.ntn_koffset());
+    if (srs_res_trigger != 0) {
+      ue_cc.channel_state_manager().on_scheduled_aperiodic_srs(pdcch_alloc.slot +
+                                                               cell_cfg.ul_delay(slot_offset + ue_cc.ntn_koffset()));
+      grant.pdcch->dci.as_c_rnti_f0_1().srs_request = srs_res_trigger;
     }
   }
 

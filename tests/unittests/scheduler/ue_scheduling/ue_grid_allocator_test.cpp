@@ -11,6 +11,7 @@
 #include "lib/scheduler/pucch_scheduling/pucch_allocator_impl.h"
 #include "lib/scheduler/slicing/ran_slice_instance.h"
 #include "lib/scheduler/srs/srs_allocator_impl.h"
+#include "lib/scheduler/srs/srs_helpers.h"
 #include "lib/scheduler/support/dmrs_helpers.h"
 #include "lib/scheduler/uci_scheduling/uci_allocator_impl.h"
 #include "lib/scheduler/ue_context/ue.h"
@@ -2146,7 +2147,9 @@ protected:
 
   /// \param pusch_crb_limits CRB window the UE PUSCH is confined to.
   /// \param force_rep         Request repetitions regardless of the estimated SINR.
-  static test_params make_test_params(crb_interval pusch_crb_limits, bool force_rep, std::chrono::milliseconds k_mac)
+  /// \param aperiodic_srs     Whether the cell uses aperiodic SRS.
+  static test_params
+  make_test_params(crb_interval pusch_crb_limits, bool force_rep, std::chrono::milliseconds k_mac, bool aperiodic_srs)
   {
     test_params params;
     params.sched_cfg                             = config_helpers::make_default_scheduler_expert_config();
@@ -2157,13 +2160,15 @@ protected:
     params.sched_cfg.ue.pusch_force_rep  = force_rep;
     params.ntn_k_mac                     = k_mac;
     params.pusch_repetitions             = true;
+    params.aperiodic_srs                 = aperiodic_srs;
     return params;
   }
 
   explicit ue_grid_allocator_pusch_repetition_test(crb_interval              pusch_crb_limits,
                                                    bool                      force_rep = false,
-                                                   std::chrono::milliseconds ntn_k_mac = std::chrono::milliseconds{0}) :
-    ue_grid_allocator_test(make_test_params(pusch_crb_limits, force_rep, ntn_k_mac))
+                                                   std::chrono::milliseconds ntn_k_mac = std::chrono::milliseconds{0},
+                                                   bool                      aperiodic_srs = false) :
+    ue_grid_allocator_test(make_test_params(pusch_crb_limits, force_rep, ntn_k_mac, aperiodic_srs))
   {
   }
 
@@ -2797,6 +2802,70 @@ TEST_P(ue_grid_allocator_pusch_repetition_wideband_test, pucch_in_an_occasion_sl
 
 INSTANTIATE_TEST_SUITE_P(ue_grid_allocator_test,
                          ue_grid_allocator_pusch_repetition_wideband_test,
+                         testing::Values(duplex_mode::FDD));
+
+class ue_grid_allocator_pusch_repetition_aperiodic_srs_test : public ue_grid_allocator_pusch_repetition_test
+{
+protected:
+  ue_grid_allocator_pusch_repetition_aperiodic_srs_test() :
+    ue_grid_allocator_pusch_repetition_test(crb_interval{0, MAX_NOF_PRBS},
+                                            /* force_rep */ false,
+                                            std::chrono::milliseconds{0},
+                                            /* aperiodic_srs */ true)
+  {
+  }
+};
+
+// The DCI of a PUSCH repetition bundle can trigger an aperiodic SRS that falls in one of the occasion slots. The
+// occasions keep the PRBs of the base grant, so the SRS must not take any of them.
+TEST_P(ue_grid_allocator_pusch_repetition_aperiodic_srs_test, aperiodic_srs_does_not_overlap_the_pusch_occasions)
+{
+  const ue&         u       = add_repetition_ue();
+  ue_cell&          ue_cc   = ues[u.ue_index].get_pcell();
+  const srs_config& srs_cfg = ue_cc.cfg().init_bwp().ul.ded()->srs_cfg.value();
+
+  // The SRS slot is one of the occasion slots after the base one.
+  const unsigned srs_slot_offset =
+      std::get<srs_config::srs_resource_set::aperiodic_resource_type>(srs_cfg.srs_res_set_list.front().res_type)
+          .slot_offset.value();
+  ASSERT_GT(srs_slot_offset, rep_k2);
+  ASSERT_LT(srs_slot_offset, rep_k2 + nof_reps);
+
+  slot_indication();
+
+  set_pusch_snr(ue_cc, 0.0F);
+  const slot_point pusch_slot = current_slot + rep_k2;
+  ASSERT_EQ(allocate_ul_newtx_grant(pusch_slot, slice_ues[u.ue_index], units::bytes{1000}), alloc_status::success);
+  ASSERT_EQ(current_ul_dci_time_resource(u.crnti), rep_time_resource) << "The grant is not a repetition bundle";
+
+  const bwp_configuration& ul_bwp = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
+  for (unsigned k = rep_k2; k != static_cast<unsigned>(rep_k2 + nof_reps); ++k) {
+    const auto           ul_res = res_grid[k].result_reader().ul();
+    const ul_sched_info* occ    = find_ue_pusch(u.crnti, ul_res.puschs());
+    ASSERT_NE(occ, nullptr) << fmt::format("Missing PUSCH occasion at slot={}", res_grid[k].slot);
+    const crb_interval occ_crbs = prb_to_crb(ul_bwp, occ->pusch_cfg.rbs.type1().convert_to<prb_interval>());
+    for (const srs_info& srs : ul_res.srss()) {
+      if (srs.crnti != u.crnti) {
+        continue;
+      }
+      const crb_interval srs_crbs = get_srs_grant(ul_bwp, srs_cfg.srs_res_list.front()).crbs;
+      ASSERT_FALSE(srs.symbols.overlaps(occ->pusch_cfg.symbols) and srs_crbs.overlaps(occ_crbs))
+          << fmt::format("The aperiodic SRS overlaps the PUSCH occasion at slot={}", res_grid[k].slot);
+    }
+  }
+
+  // The DCI triggers the aperiodic SRS if and only if the SRS slot holds the SRS of the UE.
+  const pdcch_ul_information* pdcch = find_ue_ul_pdcch(u.crnti, res_grid[0].result_reader().dl());
+  ASSERT_NE(pdcch, nullptr);
+  const auto srs_slot_srss = res_grid[srs_slot_offset].result_reader().ul().srss();
+  const bool has_ue_srs    = std::any_of(
+      srs_slot_srss.begin(), srs_slot_srss.end(), [&u](const srs_info& srs) { return srs.crnti == u.crnti; });
+  ASSERT_EQ(pdcch->dci.as_c_rnti_f0_1().srs_request != 0, has_ue_srs)
+      << "The DCI SRS request does not match the aperiodic SRS in the SRS slot";
+}
+
+INSTANTIATE_TEST_SUITE_P(ue_grid_allocator_test,
+                         ue_grid_allocator_pusch_repetition_aperiodic_srs_test,
                          testing::Values(duplex_mode::FDD));
 
 INSTANTIATE_TEST_SUITE_P(ue_grid_allocator_test,
