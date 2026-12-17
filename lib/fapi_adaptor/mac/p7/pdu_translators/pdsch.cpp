@@ -154,8 +154,13 @@ static void fill_pdsch_vrb_to_prb_configuration(fapi::dl_pdsch_pdu_builder& buil
       ocudu_assert(mac_pdu.coreset_cfg != nullptr,
                    "CORESET configuration cannot be null for a PDSCH scheduled by DCI 1_0 in a common search space");
       // The scheduler allocates the VRBs relative to the CORESET start, as per TS 38.211 Section 7.3.1.6.
-      unsigned N_start_coreset = mac_pdu.coreset_cfg->get_coreset_start_crb() - get_crb_interval(mac_pdu).start();
-      builder.set_vrb_to_prb_non_interleaved_common_ss_parameters(N_start_coreset);
+      unsigned coreset_start_crb = mac_pdu.coreset_cfg->get_coreset_start_crb();
+      unsigned bwp_start_crb     = get_crb_interval(mac_pdu).start();
+      ocudu_assert(coreset_start_crb >= bwp_start_crb,
+                   "CORESET start CRB {} cannot be lower than the BWP start CRB {}",
+                   coreset_start_crb,
+                   bwp_start_crb);
+      builder.set_vrb_to_prb_non_interleaved_common_ss_parameters(coreset_start_crb - bwp_start_crb);
       return;
     }
 

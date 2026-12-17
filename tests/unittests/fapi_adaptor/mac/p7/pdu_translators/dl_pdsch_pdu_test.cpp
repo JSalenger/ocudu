@@ -388,6 +388,8 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, non_interleaved_common_ss_mapping_starts
 {
   static constexpr unsigned nof_rbs_per_rb_group = 6;
   // The test BWP starts at CRB 10, so a CORESET starting at RB group 2 (CRB 12) starts 2 RBs after the BWP start.
+  // The RB groups are counted from CRB 0, as the scheduler does. TS 38.213 Section 10.1 counts them from the first
+  // RB group in the BWP instead, which would place this CORESET at CRB 24.
   static constexpr unsigned first_rb_group = 2;
 
   dl_msg_allocation_test_helper pdu_test = build_valid_dl_msg_alloc_pdu();
@@ -407,7 +409,8 @@ TEST(mac_fapi_pdsch_pdu_conversor_test, non_interleaved_common_ss_mapping_starts
 TEST(mac_fapi_pdsch_pdu_conversor_test, pdsch_in_a_non_coreset0_uses_the_bwp_as_its_bandwidth)
 {
   dl_msg_allocation_test_helper pdu_test = build_valid_dl_msg_alloc_pdu();
-  *pdu_test.coreset_cfg                  = build_valid_non_coreset0_configuration(false);
+  // The CORESET starts at RB group 2 (CRB 12), inside the test BWP that starts at CRB 10.
+  *pdu_test.coreset_cfg = build_non_coreset0_configuration_from_rb_group(2);
 
   fapi::dl_pdsch_pdu fapi_pdu = convert_pdsch(pdu_test.pdu, *make_four_port_codebooks().first);
 
