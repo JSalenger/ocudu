@@ -49,7 +49,9 @@ static void configure_cli11_f1ap_args(CLI::App& app, ocucp::f1ap_appconfig& f1ap
 
 void ocudu::configure_cli11_with_cu_cp_appconfig_schema(CLI::App& app, cu_cp_appconfig& cu_cp_cfg)
 {
-  app.add_flag("--dryrun", cu_cp_cfg.enable_dryrun, "Validate the configuration, print all its values and exit")
+  app.add_flag("--dryrun",
+               cu_cp_cfg.enable_dryrun,
+               "Parse the configuration, print all its values and exit (validates only expert_execution)")
       ->capture_default_str();
 
   // Logging section.
