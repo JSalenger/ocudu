@@ -123,8 +123,12 @@ private:
   /// UEs configured in this cell.
   ue_cell_repository ue_cell_db;
 
-  ra_scheduler       ra_sch;
-  prach_scheduler    prach_sch;
+  ra_scheduler    ra_sch;
+  prach_scheduler prach_sch;
+
+  /// SRS of each slot, shared by the SRS scheduler and the SRS allocator.
+  srs_collision_manager srs_col_mng;
+
   srs_allocator_impl srs_alloc;
 
   /// Scheduler of the periodic SRS of the UEs of this cell.

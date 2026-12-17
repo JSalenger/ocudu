@@ -6,6 +6,7 @@
 #pragma once
 
 #include "../ue_context/ue_cell_repository.h"
+#include "srs_collision_manager.h"
 #include "srs_scheduler.h"
 #include "ocudu/ran/srs/srs_configuration.h"
 
@@ -18,7 +19,9 @@ struct srs_info;
 class srs_scheduler_impl : public srs_scheduler
 {
 public:
-  explicit srs_scheduler_impl(const cell_configuration& cell_cfg_, ue_cell_repository& ue_cell_db_);
+  srs_scheduler_impl(const cell_configuration& cell_cfg_,
+                     ue_cell_repository&       ue_cell_db_,
+                     srs_collision_manager&    srs_col_mng_);
 
   ~srs_scheduler_impl() override;
 
@@ -74,6 +77,8 @@ private:
   const cell_configuration& cell_cfg;
   // UEs configured in this cell.
   ue_cell_repository& ue_cell_db;
+  // SRS of each slot, shared with the SRS allocator.
+  srs_collision_manager& srs_col_mng;
 
   ocudulog::basic_logger& logger;
 

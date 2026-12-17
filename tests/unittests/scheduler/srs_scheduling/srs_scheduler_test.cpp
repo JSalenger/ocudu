@@ -175,7 +175,8 @@ public:
     cell_cfg(*cfg_mng.add_cell(make_srs_cell_request(cfg_mng, k_mac_ms, cs_koffset_ms))),
     cell_ues(cell_cfg, nullptr),
     ues(expert_cfg.ue),
-    srs_sched(cell_cfg, cell_ues),
+    srs_col_mng(cell_cfg),
+    srs_sched(cell_cfg, cell_ues, srs_col_mng),
     current_sl_tx{to_numerology_value(cell_cfg.params.dl_cfg_common.init_dl_bwp.generic_params.scs), 0}
   {
     ues.register_cell(cell_ues);
@@ -193,6 +194,7 @@ public:
   ue_repository                           ues;
   std::vector<const ue_configuration*>    ue_ded_cfgs;
   cell_resource_allocator                 res_grid{cell_cfg};
+  srs_collision_manager                   srs_col_mng;
   srs_scheduler_impl                      srs_sched;
   slot_point                              current_sl_tx;
 
@@ -231,6 +233,7 @@ public:
     mac_logger.set_context(slot_tx.sfn(), slot_tx.slot_index());
     test_logger.set_context(slot_tx.sfn(), slot_tx.slot_index());
     res_grid.slot_indication(slot_tx);
+    srs_col_mng.slot_indication(slot_tx);
   }
 
   expected<bool, std::string> test_srs_pdu(const srs_info& srs_pdu) const

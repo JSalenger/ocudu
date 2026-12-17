@@ -29,9 +29,10 @@ cell_scheduler::cell_scheduler(const scheduler_expert_config&                  s
   ue_cell_db(cell_cfg, &metrics),
   ra_sch(cell_cfg, pdcch_sch, pucch_alloc, uci_alloc, ra_ue_repo, ue_cell_db, event_logger, metrics),
   prach_sch(cell_cfg),
+  srs_col_mng(cell_cfg),
   // The SRS allocator is only used if the cell uses aperiodic SRS.
-  srs_alloc(cell_cfg),
-  srs_sch(cell_cfg, ue_cell_db),
+  srs_alloc(cell_cfg, srs_col_mng),
+  srs_sch(cell_cfg, ue_cell_db, srs_col_mng),
   uci_sch(cell_cfg, uci_alloc, ue_cell_db),
   uci_sel(uci_timeout_fwd,
           uci_indication_selector::DEFAULT_ACK_TIMEOUT_SLOTS,
@@ -193,7 +194,7 @@ void cell_scheduler::reset_resource_grid(slot_point sl_tx)
   uci_alloc.slot_indication(sl_tx);
 
   // Reset SRS slot context.
-  srs_alloc.slot_indication(sl_tx);
+  srs_col_mng.slot_indication(sl_tx);
 }
 
 void cell_scheduler::start()
@@ -238,6 +239,7 @@ void cell_scheduler::stop()
   pdcch_sch.stop();
   pucch_alloc.stop();
   uci_alloc.stop();
+  srs_col_mng.stop();
 
   // Report last metrics.
   metrics.handle_cell_deactivation();

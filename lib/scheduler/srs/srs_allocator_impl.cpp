@@ -13,19 +13,13 @@ using namespace ocudu;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-srs_allocator_impl::srs_allocator_impl(const cell_configuration& cell_cfg_) :
+srs_allocator_impl::srs_allocator_impl(const cell_configuration& cell_cfg_, srs_collision_manager& srs_col_mng_) :
   cell_cfg(cell_cfg_),
   srs_prohibit_time(cell_cfg_.aperiodic_srs_prohibit_time.has_value()
                         ? std::optional<unsigned>(static_cast<unsigned>(*cell_cfg_.aperiodic_srs_prohibit_time))
                         : std::nullopt),
-  srs_allocation_ring(
-      get_allocator_ring_size_gt_min(get_max_slot_ul_alloc_delay(cell_cfg_.ntn_ul_alloc_delay_slots()) + 1),
-      slot_srs_allocation(MAX_NOF_DU_UES))
+  srs_col_mng(srs_col_mng_)
 {
-  for (auto& srs_slot_alloc : srs_allocation_ring) {
-    srs_slot_alloc.reset();
-  }
-
   if (not cell_cfg.is_tdd()) {
     // With FDD, we consider all the slots can be used for aperiodic SRS; we only use one entry in the bitset.
     srs_slots.resize(1U);
@@ -38,22 +32,6 @@ srs_allocator_impl::srs_allocator_impl(const cell_configuration& cell_cfg_) :
 }
 
 /////////////////////          Public functions        ////////////////////////////
-
-void srs_allocator_impl::slot_indication(slot_point slot_tx)
-{
-  if (not srs_prohibit_time.has_value()) {
-    return;
-  }
-
-  // If last_sl_ind is not valid (not initialized), then the check sl_tx == last_sl_ind + 1 does not matter.
-  ocudu_sanity_check(not last_sl_ind.valid() or slot_tx == last_sl_ind + 1, "Detected a skipped slot");
-
-  // Update Slot.
-  last_sl_ind = slot_tx;
-
-  // Clear previous slot SRS usage.
-  srs_allocation_ring[(slot_tx - 1).count()].reset();
-}
 
 aperiodic_srs_alloc_info srs_allocator_impl::allocate_aperiodic_srs(cell_resource_allocator&     res_alloc,
                                                                     slot_point                   last_srs_slot,
@@ -95,36 +73,18 @@ aperiodic_srs_alloc_info srs_allocator_impl::allocate_aperiodic_srs(cell_resourc
     return {};
   }
 
-  if (not alloc_srs_resource(candidate_srs_slot, srs_res.id.cell_res_id)) {
+  const bwp_configuration& ul_bwp_cfg = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
+  const grant_info         srs_grant  = get_srs_grant(ul_bwp_cfg, srs_res);
+  if (not srs_col_mng.can_allocate(srs_slot_res_alloc, srs_res.id.cell_res_id, srs_grant)) {
     return {};
   }
 
-  // At this point, the SRS allocation has been successful, we proceed with adding the results (SRS PDU and marking the
-  // resource grid).
   // Note: t_srs_period, t_offset and positioning_report_requested do not apply to aperiodic SRS.
-  const bwp_configuration&         ul_bwp_cfg = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
-  [[maybe_unused]] const srs_info* pdu =
-      srs_slot_res_alloc.result_builder().ul().srss().emplace_back(make_srs_pdu(ue_cfg.crnti, ul_bwp_cfg, srs_res));
+  [[maybe_unused]] const srs_info* pdu = srs_col_mng.allocate(
+      srs_slot_res_alloc, make_srs_pdu(ue_cfg.crnti, ul_bwp_cfg, srs_res), srs_grant, srs_res.id.cell_res_id);
   ocudu_assert(pdu != nullptr, "c-rnti={}: Failed to allocate SRS PDU", ue_cfg.crnti);
-  srs_slot_res_alloc.ul_res_grid.fill(get_srs_grant(ul_bwp_cfg, srs_res));
 
   return {.aperiodic_srs_res_trigger = aperiodic_srs_set.aperiodic_srs_res_trigger, .slot_offset = sl_offset};
-}
-
-bool srs_allocator_impl::alloc_srs_resource(slot_point srs_slot, unsigned cell_res_id)
-{
-  auto& slot_alloc = srs_allocation_ring[srs_slot.count()];
-
-  ocudu_assert(cell_res_id < slot_alloc.size(),
-               "Cell resource ID {} exceeds the bitset size {}",
-               cell_res_id,
-               slot_alloc.size());
-  if (slot_alloc.test(cell_res_id)) {
-    return false;
-  }
-
-  slot_alloc.set(cell_res_id);
-  return true;
 }
 
 unsigned srs_allocator_impl::get_slot_idx(slot_point sl) const

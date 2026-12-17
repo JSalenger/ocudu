@@ -51,8 +51,10 @@ static srs_info create_periodic_srs_pdu(rnti_t                          rnti,
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-srs_scheduler_impl::srs_scheduler_impl(const cell_configuration& cell_cfg_, ue_cell_repository& ue_cell_db_) :
-  cell_cfg(cell_cfg_), ue_cell_db(ue_cell_db_), logger(ocudulog::fetch_basic_logger("SCHED"))
+srs_scheduler_impl::srs_scheduler_impl(const cell_configuration& cell_cfg_,
+                                       ue_cell_repository&       ue_cell_db_,
+                                       srs_collision_manager&    srs_col_mng_) :
+  cell_cfg(cell_cfg_), ue_cell_db(ue_cell_db_), srs_col_mng(srs_col_mng_), logger(ocudulog::fetch_basic_logger("SCHED"))
 {
   // Max size of the SRS resource slot wheel, dimensioned based on the maximum SRS periods.
   periodic_srs_slot_wheel.resize(static_cast<unsigned>(srs_periodicity::sl2560));
@@ -482,11 +484,14 @@ bool srs_scheduler_impl::allocate_srs_opportunity(cell_slot_resource_allocator& 
 
   const bwp_configuration& ul_bwp_cfg = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
   // Note: We do not check for collisions because SRSs of multiple UEs can use the same RBs and symbols.
-  slot_alloc.ul_res_grid.fill(get_srs_grant(ul_bwp_cfg, *srs_res));
-
-  // Add SRS PDU into results.
-  [[maybe_unused]] const srs_info* pdu = slot_alloc.result_builder().ul().srss().emplace_back(
-      create_periodic_srs_pdu(srs_opportunity.rnti, ul_bwp_cfg, *srs_res, pos_req != nullptr));
+  // The SRS of UEs of other cells use the SRS resources of their cells, thus they take no SRS resource of this cell.
+  const std::optional<unsigned> cell_res_id =
+      is_crnti(srs_opportunity.rnti) ? std::optional<unsigned>(srs_res->id.cell_res_id) : std::nullopt;
+  [[maybe_unused]] const srs_info* pdu =
+      srs_col_mng.allocate(slot_alloc,
+                           create_periodic_srs_pdu(srs_opportunity.rnti, ul_bwp_cfg, *srs_res, pos_req != nullptr),
+                           get_srs_grant(ul_bwp_cfg, *srs_res),
+                           cell_res_id);
   ocudu_assert(pdu != nullptr, "c-rnti={}: Failed to allocate SRS PDU", srs_opportunity.rnti);
 
   return true;

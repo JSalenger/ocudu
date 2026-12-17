@@ -88,6 +88,7 @@ protected:
     pdcch_alloc.slot_indication(next_slot);
     pucch_alloc.slot_indication(next_slot);
     uci_alloc.slot_indication(next_slot);
+    srs_col_mng.slot_indication(next_slot);
     ues.slot_indication(next_slot);
     intra_slice_sched.slot_indication(next_slot, slice_sched.nof_slices());
     slice_sched.slot_indication(next_slot, res_grid);
@@ -195,12 +196,13 @@ protected:
 
   cell_resource_allocator       res_grid{cell_cfg};
   pdcch_resource_allocator_impl pdcch_alloc{cell_cfg};
-  pucch_allocator_impl pucch_alloc{cell_cfg, sched_cfg.ue.max_pucchs_per_slot, sched_cfg.ue.max_ul_grants_per_slot};
-  uci_allocator_impl   uci_alloc{cell_cfg, pucch_alloc};
-  srs_allocator_impl   srs_alloc{cell_cfg};
-  cell_metrics_handler cell_metrics;
-  ue_cell_repository   cell_ues;
-  ue_repository        ues;
+  pucch_allocator_impl  pucch_alloc{cell_cfg, sched_cfg.ue.max_pucchs_per_slot, sched_cfg.ue.max_ul_grants_per_slot};
+  uci_allocator_impl    uci_alloc{cell_cfg, pucch_alloc};
+  srs_collision_manager srs_col_mng{cell_cfg};
+  srs_allocator_impl    srs_alloc{cell_cfg, srs_col_mng};
+  cell_metrics_handler  cell_metrics;
+  ue_cell_repository    cell_ues;
+  ue_repository         ues;
   // NOTE: Policy scheduler is part of RAN slice instances created in slice scheduler.
   inter_slice_scheduler slice_sched;
   intra_slice_scheduler intra_slice_sched;

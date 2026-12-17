@@ -38,6 +38,7 @@ set(SOURCES
         scheduler_impl.cpp
         support/csi_rs_helper.cpp
         srs/srs_allocator_impl.cpp
+        srs/srs_collision_manager.cpp
         configured_grant/cg_sched_helpers.cpp
         configured_grant/configured_grant_scheduler_base.cpp
         configured_grant/configured_grant_type1_sched_impl.cpp

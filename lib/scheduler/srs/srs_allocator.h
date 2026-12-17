@@ -26,9 +26,6 @@ class srs_allocator
 public:
   virtual ~srs_allocator() = default;
 
-  /// \brief Signals the SRS allocator the start of a new slot
-  virtual void slot_indication(slot_point slot_tx) = 0;
-
   /// \brief Attempts to allocate an aperiodic SRS.
   /// \param[out,in] res_alloc struct with scheduling results.
   /// \param[in] last_srs_slot slot at which this UE has its last aperiodic SRS allocated.

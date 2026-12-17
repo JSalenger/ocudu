@@ -6,6 +6,7 @@
 #include "../test_utils/config_generators.h"
 #include "lib/scheduler/cell/resource_grid.h"
 #include "lib/scheduler/srs/srs_allocator_impl.h"
+#include "lib/scheduler/srs/srs_helpers.h"
 #include "lib/scheduler/srs/srs_scheduler_impl.h"
 #include "lib/scheduler/ue_context/ue_cell_repository.h"
 #include "lib/scheduler/ue_context/ue_repository.h"
@@ -115,7 +116,8 @@ public:
     cell_cfg(*cfg_mng.add_cell(make_srs_alloc_cell_request(cfg_mng, params.srs_prohib_time, cs_koffset_ms, k_mac_ms))),
     cell_ues(cell_cfg, nullptr),
     ues(expert_cfg.ue),
-    srs_alloc(cell_cfg),
+    srs_col_mng(cell_cfg),
+    srs_alloc(cell_cfg, srs_col_mng),
     current_sl_tx{to_numerology_value(cell_cfg.params.dl_cfg_common.init_dl_bwp.generic_params.scs), 0}
   {
     ues.register_cell(cell_ues);
@@ -133,6 +135,7 @@ public:
   ue_repository                           ues;
   std::vector<const ue_configuration*>    ue_ded_cfgs;
   cell_resource_allocator                 res_grid{cell_cfg};
+  srs_collision_manager                   srs_col_mng;
   srs_allocator_impl                      srs_alloc;
   slot_point                              current_sl_tx;
   du_ue_index_t                           next_du_ue_idx  = to_du_ue_index(0U);
@@ -176,7 +179,7 @@ public:
     mac_logger.set_context(slot_tx.sfn(), slot_tx.slot_index());
     test_logger.set_context(slot_tx.sfn(), slot_tx.slot_index());
     res_grid.slot_indication(slot_tx);
-    srs_alloc.slot_indication(slot_tx);
+    srs_col_mng.slot_indication(slot_tx);
   }
 
   expected<bool, std::string> test_srs_pdu(const srs_info& srs_pdu, du_ue_index_t du_ue_idx) const
@@ -507,6 +510,81 @@ TEST_F(srs_alloc_positioning_reserve_test, aperiodic_srs_leaves_the_positioning_
 
   const auto& slot_srss = res_grid[srs_slot_dl].result_reader().ul().srss();
   ASSERT_EQ(slot_srss.size(), MAX_UE_SRS_PDUS_PER_SLOT);
+}
+
+/// Fixture for an aperiodic SRS whose RBs other UL grants or the SRS of other UEs may take.
+class srs_alloc_collision_test : public ::testing::Test, public srs_alloc_test_bench
+{
+protected:
+  static constexpr srs_params PARAMS{.is_tdd = false, .slot_offset = 5, .srs_prohib_time = srs_periodicity::sl40};
+
+  srs_alloc_collision_test() : srs_alloc_test_bench(PARAMS) {}
+
+  grant_info get_ue_srs_grant(du_ue_index_t ue_idx) const
+  {
+    const auto& srs_res = ues[ue_idx].get_pcell().cfg().init_bwp().ul.ded()->srs_cfg.value().srs_res_list.front();
+    return get_srs_grant(cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params, srs_res);
+  }
+
+  aperiodic_srs_alloc_info allocate(du_ue_index_t ue_idx)
+  {
+    const ue& u = ues[ue_idx];
+    return srs_alloc.allocate_aperiodic_srs(res_grid, slot_point{}, u.get_pcell().cfg(), u.get_pcell().ntn_koffset());
+  }
+
+  cell_slot_resource_allocator& srs_slot_alloc() { return res_grid[cell_cfg.ul_delay(PARAMS.slot_offset)]; }
+};
+
+/// Verifies that the aperiodic SRS is refused when another UL grant takes some of its RBs in its symbols.
+TEST_F(srs_alloc_collision_test, aperiodic_srs_is_refused_when_another_grant_takes_some_of_its_rbs)
+{
+  const du_ue_index_t ue_idx    = add_ue(PARAMS);
+  const grant_info    srs_grant = get_ue_srs_grant(ue_idx);
+
+  // Another grant, e.g. a PUSCH repetition occasion, takes the last CRB of the SRS in the SRS symbols.
+  srs_slot_alloc().ul_res_grid.fill(
+      grant_info{srs_grant.scs, srs_grant.symbols, crb_interval{srs_grant.crbs.stop() - 1, srs_grant.crbs.stop()}});
+
+  ASSERT_EQ(allocate(ue_idx).aperiodic_srs_res_trigger, 0U) << "The aperiodic SRS overlaps another grant";
+  ASSERT_TRUE(srs_slot_alloc().result_reader().ul().srss().empty());
+}
+
+/// Verifies that the aperiodic SRS is allocated when another UL grant takes its RBs only before its symbols.
+TEST_F(srs_alloc_collision_test, aperiodic_srs_is_allocated_when_another_grant_ends_before_its_symbols)
+{
+  const du_ue_index_t ue_idx    = add_ue(PARAMS);
+  const grant_info    srs_grant = get_ue_srs_grant(ue_idx);
+  ASSERT_GT(srs_grant.symbols.start(), 0U);
+
+  // A PUSCH shortened to end before the SRS symbols takes all the CRBs of the SRS.
+  srs_slot_alloc().ul_res_grid.fill(
+      grant_info{srs_grant.scs, ofdm_symbol_range{0, srs_grant.symbols.start()}, srs_grant.crbs});
+
+  ASSERT_NE(allocate(ue_idx).aperiodic_srs_res_trigger, 0U) << "No aperiodic SRS was allocated";
+  ASSERT_EQ(srs_slot_alloc().result_reader().ul().srss().size(), 1);
+}
+
+/// Verifies that the aperiodic SRS of two UEs with different SRS cell resources share their RBs and symbols.
+TEST_F(srs_alloc_collision_test, aperiodic_srs_of_ues_with_different_srs_resources_share_their_rbs)
+{
+  const du_ue_index_t ue_idx_0 = add_ue(PARAMS, 0U);
+  const du_ue_index_t ue_idx_1 = add_ue(PARAMS, 1U);
+  ASSERT_EQ(get_ue_srs_grant(ue_idx_0), get_ue_srs_grant(ue_idx_1));
+
+  ASSERT_NE(allocate(ue_idx_0).aperiodic_srs_res_trigger, 0U) << "No aperiodic SRS was allocated for the first UE";
+  ASSERT_NE(allocate(ue_idx_1).aperiodic_srs_res_trigger, 0U) << "No aperiodic SRS was allocated for the second UE";
+  ASSERT_EQ(srs_slot_alloc().result_reader().ul().srss().size(), 2);
+}
+
+/// Verifies that the aperiodic SRS of a UE is refused when another UE uses the same SRS cell resource in the slot.
+TEST_F(srs_alloc_collision_test, aperiodic_srs_is_refused_on_the_srs_resource_of_another_ue)
+{
+  const du_ue_index_t ue_idx_0 = add_ue(PARAMS, 0U);
+  const du_ue_index_t ue_idx_1 = add_ue(PARAMS, 0U);
+
+  ASSERT_NE(allocate(ue_idx_0).aperiodic_srs_res_trigger, 0U) << "No aperiodic SRS was allocated for the first UE";
+  ASSERT_EQ(allocate(ue_idx_1).aperiodic_srs_res_trigger, 0U) << "Two UEs use the same SRS resource in the slot";
+  ASSERT_EQ(srs_slot_alloc().result_reader().ul().srss().size(), 1);
 }
 
 class srs_alloc_multi_ue_tester : public ::testing::TestWithParam<srs_params>, public srs_alloc_test_bench
