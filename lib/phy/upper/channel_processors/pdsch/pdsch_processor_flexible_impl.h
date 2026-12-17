@@ -76,7 +76,7 @@ public:
   void process(resource_grid_writer&                                           grid,
                pdsch_processor_notifier&                                       notifier,
                static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-               const pdu_t&                                                    pdu) override;
+               pdsch_tx_parameters_ptr                                         pdu) override;
 
 private:
   /// PDSCH processor configuration parameters for each codeword.
@@ -106,10 +106,10 @@ private:
   void initialize_new_transmission(resource_grid_writer&                                           grid,
                                    pdsch_processor_notifier&                                       notifier,
                                    static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-                                   const pdu_t&                                                    pdu);
+                                   pdsch_tx_parameters_ptr                                         pdu);
 
   /// Configures a new codeword processing context.
-  void initialize_codeword(unsigned i_cw, shared_transport_block& data, const pdu_t& pdu);
+  void initialize_codeword(unsigned i_cw, shared_transport_block& data);
 
   /// Synchronous CB processing.
   void sync_pdsch_cb_processing();
@@ -159,7 +159,7 @@ private:
 
   resource_grid_writer*     grid;
   pdsch_processor_notifier* notifier;
-  pdsch_processor::pdu_t    config;
+  pdsch_tx_parameters_ptr   config;
 
   /// Maximum number of codeblocks per batch.
   unsigned max_nof_codeblocks_per_batch;

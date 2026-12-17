@@ -25,8 +25,7 @@ namespace ocudu {
 /// \param[out] grid Resource grid writer interface.
 /// \param[out] dmrs DM-RS PDSCH processor interface.
 /// \param[in]  pdu  Provides the PDSCH processor PDU.
-inline void
-pdsch_process_dmrs(resource_grid_writer& grid, dmrs_pdsch_processor& dmrs, const pdsch_processor::pdu_t& pdu)
+inline void pdsch_process_dmrs(resource_grid_writer& grid, dmrs_pdsch_processor& dmrs, const pdsch_tx_parameters& pdu)
 {
   trace_point process_dmrs_tp = l1_dl_tracer.now();
 
@@ -34,7 +33,7 @@ pdsch_process_dmrs(resource_grid_writer& grid, dmrs_pdsch_processor& dmrs, const
 
   // Select the DM-RS reference point.
   unsigned dmrs_reference_point_k_rb = 0;
-  if (pdu.ref_point == pdsch_processor::pdu_t::PRB0) {
+  if (pdu.ref_point == pdsch_tx_parameters::PRB0) {
     dmrs_reference_point_k_rb = pdu.bwp_start_rb;
   }
 
@@ -63,18 +62,18 @@ pdsch_process_dmrs(resource_grid_writer& grid, dmrs_pdsch_processor& dmrs, const
 /// \param[out] ptrs_generator PT-RS PDSCH generator interface.
 /// \param[in]  pdu            Provides the PDSCH processor PDU.
 inline void
-pdsch_process_ptrs(resource_grid_writer& grid, ptrs_pdsch_generator& ptrs_generator, const pdsch_processor::pdu_t& pdu)
+pdsch_process_ptrs(resource_grid_writer& grid, ptrs_pdsch_generator& ptrs_generator, const pdsch_tx_parameters& pdu)
 {
   trace_point process_ptrs_tp = l1_dl_tracer.now();
 
   // Extract PT-RS configuration parameters.
-  const pdsch_processor::ptrs_configuration& ptrs = *pdu.ptrs;
+  const pdsch_tx_ptrs_parameters& ptrs = *pdu.ptrs;
 
   crb_bitmap rb_mask_bitset = pdu.freq_alloc.get_crb_mask(pdu.bwp_start_rb, pdu.bwp_size_rb);
 
   // Select the DM-RS reference point.
   unsigned ptrs_reference_point_k_rb = 0;
-  if (pdu.ref_point == pdsch_processor::pdu_t::PRB0) {
+  if (pdu.ref_point == pdsch_tx_parameters::PRB0) {
     ptrs_reference_point_k_rb = pdu.bwp_start_rb;
   }
 
@@ -111,7 +110,7 @@ pdsch_process_ptrs(resource_grid_writer& grid, ptrs_pdsch_generator& ptrs_genera
 ///
 /// \param[in] pdu Describes a PDSCH transmission.
 /// \return The number of resource elements.
-inline unsigned pdsch_compute_nof_data_re(const pdsch_processor::pdu_t& pdu)
+inline unsigned pdsch_compute_nof_data_re(const pdsch_tx_parameters& pdu)
 {
   // Get PRB mask.
   crb_bitmap crb_mask = pdu.freq_alloc.get_crb_mask(pdu.bwp_start_rb, pdu.bwp_size_rb);
@@ -135,7 +134,7 @@ inline unsigned pdsch_compute_nof_data_re(const pdsch_processor::pdu_t& pdu)
   // If the pattern contains PT-RS, append the reserved elements to the list.
   if (pdu.ptrs.has_value()) {
     // Extract specific PT-RS configuration.
-    const pdsch_processor::ptrs_configuration& ptrs_config = *pdu.ptrs;
+    const pdsch_tx_ptrs_parameters& ptrs_config = *pdu.ptrs;
 
     // Create PT-RS pattern configuration.
     ptrs_pattern_configuration ptrs_pattern_config = {

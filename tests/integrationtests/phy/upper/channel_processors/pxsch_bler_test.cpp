@@ -231,25 +231,28 @@ private:
     dmrs_port_mask dmrs_ports(DMRS_MAX_NPORTS);
     dmrs_ports.fill(0, cfg.nof_layers);
 
-    // Prepare PDSCH processor configuration.
+    // Prepare PDSCH processor configuration. Each transmission takes its own reference to the configuration.
+    pdsch_pool = std::make_unique<pdsch_tx_parameters_pool>(cfg.rep_rv_sequence.size());
     pdsch_config.reserve(cfg.rep_rv_sequence.size());
     for (unsigned i_rep = 0, rep_end = cfg.rep_rv_sequence.size(); i_rep != rep_end; ++i_rep) {
       unsigned rep_rv = cfg.rep_rv_sequence[i_rep];
 
-      pdsch_config.push_back(pdsch_processor::pdu_t{
-          .context          = std::nullopt,
-          .slot             = slot_point(to_numerology_value(scs), 0),
-          .rnti             = rnti,
-          .bwp_size_rb      = cfg.bwp_size_rb,
-          .bwp_start_rb     = bwp_start_rb,
-          .cp               = cp_prefix,
-          .codewords        = {pdsch_processor::codeword_description{mcs_descr.modulation, rep_rv, ldpc_base_graph}},
-          .n_id             = n_id,
-          .ref_point        = pdsch_processor::pdu_t::PRB0,
-          .dmrs_symbol_mask = dmrs_symbols,
-          .dmrs             = dmrs,
-          .scrambling_id    = scrambling_id,
-          .n_scid           = n_scid,
+      pdsch_tx_parameters_ptr& pdsch_pdu = pdsch_config.emplace_back(pdsch_pool->get());
+      report_error_if_not(pdsch_pdu, "Failed to retrieve PDSCH transmission parameters.");
+      *pdsch_pdu = pdsch_tx_parameters{
+          .context                     = std::nullopt,
+          .slot                        = slot_point(to_numerology_value(scs), 0),
+          .rnti                        = rnti,
+          .bwp_size_rb                 = cfg.bwp_size_rb,
+          .bwp_start_rb                = bwp_start_rb,
+          .cp                          = cp_prefix,
+          .codewords                   = {pdsch_tx_codeword_parameters{mcs_descr.modulation, rep_rv, ldpc_base_graph}},
+          .n_id                        = n_id,
+          .ref_point                   = pdsch_tx_parameters::PRB0,
+          .dmrs_symbol_mask            = dmrs_symbols,
+          .dmrs                        = dmrs,
+          .scrambling_id               = scrambling_id,
+          .n_scid                      = n_scid,
           .nof_cdm_groups_without_data = nof_cdm_groups_without_data,
           .dmrs_ports                  = dmrs_ports,
           .freq_alloc                  = freq_alloc,
@@ -261,7 +264,7 @@ private:
           .ratio_pdsch_data_to_sss_dB  = 0.0F,
           .precoding_and_beamforming =
               precoding_beamforming_configuration::make_wideband(make_identity(cfg.nof_layers)),
-      });
+      };
 
       static_vector<uint8_t, MAX_PORTS> rx_ports(cfg.nof_rx_ports);
       std::iota(rx_ports.begin(), rx_ports.end(), 0U);
@@ -391,7 +394,7 @@ private:
 
         // Process PDSCH
         tx_processors[i_rep]->process(
-            tx_grids[i_rep]->get_writer(), tx_notifier, {shared_transport_block(tx_data)}, pdsch_config[i_rep]);
+            tx_grids[i_rep]->get_writer(), tx_notifier, {shared_transport_block(tx_data)}, pdsch_config[i_rep].clone());
       }
 
       // Wait for PDSCH processing to complete.
@@ -472,7 +475,7 @@ private:
 
       // Increment slots.
       for (unsigned i_rep = 0, rep_end = cfg.rep_rv_sequence.size(); i_rep != rep_end; ++i_rep) {
-        ++pdsch_config[i_rep].slot;
+        ++pdsch_config[i_rep]->slot;
         ++pusch_config[i_rep].slot;
       }
 
@@ -509,7 +512,9 @@ private:
   std::vector<std::unique_ptr<pdsch_processor>> tx_processors;
   std::unique_ptr<rx_buffer_pool_controller>    buffer_pool;
 
-  std::vector<pdsch_processor::pdu_t>             pdsch_config;
+  /// PDSCH transmission parameters pool. Declared before the PDSCH configurations, so that it outlives them.
+  std::unique_ptr<pdsch_tx_parameters_pool>       pdsch_pool;
+  std::vector<pdsch_tx_parameters_ptr>            pdsch_config;
   std::vector<pusch_processor::common_parameters> pusch_config;
   std::vector<pusch_processor::ue_grant>          pusch_grants;
 

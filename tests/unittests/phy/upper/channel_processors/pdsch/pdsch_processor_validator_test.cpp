@@ -22,74 +22,74 @@ namespace {
 constexpr unsigned grid_nof_prb = 106;
 
 // Valid PDSCH configuration used as a base for the test cases.
-const pdsch_processor::pdu_t base_pdu = {.context          = std::nullopt,
-                                         .slot             = {0, 19},
-                                         .rnti             = to_rnti(1),
-                                         .bwp_size_rb      = 52,
-                                         .bwp_start_rb     = 0,
-                                         .cp               = cyclic_prefix::NORMAL,
-                                         .codewords        = {{modulation_scheme::QPSK, 0, ldpc_base_graph_type::BG1}},
-                                         .n_id             = 1,
-                                         .ref_point        = pdsch_processor::pdu_t::CRB0,
-                                         .dmrs_symbol_mask = {0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0},
-                                         .dmrs             = dmrs_config_type::type1,
-                                         .scrambling_id    = 0,
-                                         .n_scid           = false,
-                                         .nof_cdm_groups_without_data = 1,
-                                         .dmrs_ports                  = {1},
-                                         .freq_alloc                  = rb_allocation::make_type1(0, 52),
-                                         .start_symbol_index          = 2,
-                                         .nof_symbols                 = 12,
-                                         .tbs_lbrm                    = units::bytes(3168),
-                                         .reserved                    = {},
-                                         .ptrs                        = std::nullopt,
-                                         .ratio_pdsch_dmrs_to_sss_dB  = 0,
-                                         .ratio_pdsch_data_to_sss_dB  = 0,
-                                         .precoding_and_beamforming =
-                                             precoding_beamforming_configuration::make_wideband(make_single_port())};
+const pdsch_tx_parameters base_pdu = {.context          = std::nullopt,
+                                      .slot             = {0, 19},
+                                      .rnti             = to_rnti(1),
+                                      .bwp_size_rb      = 52,
+                                      .bwp_start_rb     = 0,
+                                      .cp               = cyclic_prefix::NORMAL,
+                                      .codewords        = {{modulation_scheme::QPSK, 0, ldpc_base_graph_type::BG1}},
+                                      .n_id             = 1,
+                                      .ref_point        = pdsch_tx_parameters::CRB0,
+                                      .dmrs_symbol_mask = {0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0},
+                                      .dmrs             = dmrs_config_type::type1,
+                                      .scrambling_id    = 0,
+                                      .n_scid           = false,
+                                      .nof_cdm_groups_without_data = 1,
+                                      .dmrs_ports                  = {1},
+                                      .freq_alloc                  = rb_allocation::make_type1(0, 52),
+                                      .start_symbol_index          = 2,
+                                      .nof_symbols                 = 12,
+                                      .tbs_lbrm                    = units::bytes(3168),
+                                      .reserved                    = {},
+                                      .ptrs                        = std::nullopt,
+                                      .ratio_pdsch_dmrs_to_sss_dB  = 0,
+                                      .ratio_pdsch_data_to_sss_dB  = 0,
+                                      .precoding_and_beamforming =
+                                          precoding_beamforming_configuration::make_wideband(make_single_port())};
 
 struct test_case_t {
-  std::function<pdsch_processor::pdu_t()> get_pdu;
-  std::string                             expr;
+  std::function<pdsch_tx_parameters()> get_pdu;
+  std::string                          expr;
 };
 
 std::ostream& operator<<(std::ostream& os, const test_case_t& test_case)
 {
-  pdsch_processor::pdu_t pdu = test_case.get_pdu();
+  pdsch_tx_parameters pdu = test_case.get_pdu();
   fmt::print(os, "{}", pdu);
   return os;
 }
 
 const std::vector<test_case_t> pdsch_processor_validator_test_data = {
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.bwp_size_rb            = MAX_NOF_PRBS + 1;
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.bwp_size_rb         = MAX_NOF_PRBS + 1;
        return pdu;
      },
      fmt::format(R"(Invalid BWP configuration, i\.e\., \[0, {}\) for the given RB allocation, i\.e\., \[0, 52\)\.)",
                  MAX_NOF_PRBS + 1)},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.bwp_size_rb            = grid_nof_prb + 1;
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.bwp_size_rb         = grid_nof_prb + 1;
        return pdu;
      },
      fmt::format(R"(Invalid BWP configuration, i\.e\., \[0, {}\) for the given RB allocation, i\.e\., \[0, 52\)\.)",
                  grid_nof_prb + 1)},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_symbol_mask       = {true};
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_symbol_mask    = {true};
        return pdu;
      },
      R"(The DM-RS symbol mask size \(i\.e\., 1\) must be equal to the slot size \(i\.e\., 14\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_symbol_mask       = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_symbol_mask    = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
        return pdu;
      },
      R"(The number of OFDM symbols carrying DM-RS must be greater than zero\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_symbol_mask       = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_symbol_mask    = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
        pdu.dmrs_symbol_mask.set(0);
        pdu.start_symbol_index = 1;
        pdu.nof_symbols        = 10;
@@ -97,8 +97,8 @@ const std::vector<test_case_t> pdsch_processor_validator_test_data = {
      },
      R"(The index of the first OFDM symbol carrying DM-RS \(i\.e\., 0\) must be equal to or greater than the first symbol allocated to transmission \(i\.e\., 1\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_symbol_mask       = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_symbol_mask    = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
        pdu.dmrs_symbol_mask.set(13);
        pdu.start_symbol_index = 0;
        pdu.nof_symbols        = 10;
@@ -106,73 +106,73 @@ const std::vector<test_case_t> pdsch_processor_validator_test_data = {
      },
      R"(The index of the last OFDM symbol carrying DM-RS \(i\.e\., 13\) must be less than or equal to the last symbol allocated to transmission \(i\.e\., 9\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.start_symbol_index     = 2;
-       pdu.nof_symbols            = 13;
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.start_symbol_index  = 2;
+       pdu.nof_symbols         = 13;
        return pdu;
      },
      R"(The symbol allocation \(i\.e\., \[2, 15\)\) exceeds the slot size \(i\.e\., 14\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs                   = dmrs_config_type::type2;
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs                = dmrs_config_type::type2;
        return pdu;
      },
      R"(Only DM-RS Type 1 is currently supported.)"},
     {[] {
-       pdsch_processor::pdu_t pdu      = base_pdu;
+       pdsch_tx_parameters pdu         = base_pdu;
        pdu.nof_cdm_groups_without_data = get_max_nof_cdm_groups_without_data(dmrs_config_type::type1) + 1;
        return pdu;
      },
      R"(The number of CDM groups without data \(i\.e\., 3\) must not exceed the maximum supported by the DM-RS type \(i\.e\., 2\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_ports             = {1, 1};
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_ports          = {1, 1};
        return pdu;
      },
      R"(The number of DM-RS ports \(i\.e\., 2\) must be equal to the number of layers \(i\.e\., 1\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
+       pdsch_tx_parameters pdu = base_pdu;
        pdu.codewords.push_back(pdu.codewords.front());
        return pdu;
      },
      R"(The number of codewords \(i\.e\., 2\) does not correspond to the number of layers \(i\.e\., 1\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_ports             = dmrs_port_mask(DMRS_MAX_NPORTS);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_ports          = dmrs_port_mask(DMRS_MAX_NPORTS);
        pdu.dmrs_ports.set(8);
        return pdu;
      },
      R"(The DM-RS ports \(i\.e\., 000100000000\) exceed the maximum number of ports for DM-RS Type1 \(i\.e\., 8\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
+       pdsch_tx_parameters pdu = base_pdu;
        pdu.precoding_and_beamforming =
            precoding_beamforming_configuration::make_wideband(precoding_weight_matrix({cf_t()}, 1, 1));
        return pdu;
      },
      R"(The precoding weights of codeword 0 are zero for all beams and PRGs\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu    = base_pdu;
+       pdsch_tx_parameters pdu       = base_pdu;
        pdu.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(
            precoding_weight_matrix({cf_t(1.0F, 0.0F), cf_t(1.0F, 0.0F)}, 1, 2), {to_beam_id(0), to_beam_id(0)});
        return pdu;
      },
      R"(The beam 0 is repeated in PRG 0\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_ports             = dmrs_port_mask(DMRS_MAX_NPORTS);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_ports          = dmrs_port_mask(DMRS_MAX_NPORTS);
        pdu.dmrs_ports.set(2);
        return pdu;
      },
      R"(The DM-RS ports \(i\.e\., 000000000100\) belong to CDM groups that carry data \(number of CDM groups without data is 1\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_ports             = dmrs_port_mask(DMRS_MAX_NPORTS);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_ports          = dmrs_port_mask(DMRS_MAX_NPORTS);
        pdu.dmrs_ports.set(4);
        return pdu;
      },
      R"(The DM-RS ports \(i\.e\., 000000010000\) require double-symbol DM-RS, but the DM-RS symbol mask \(i\.e\., \{2, 7, 11\}\) is not composed of adjacent symbol pairs\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu      = base_pdu;
+       pdsch_tx_parameters pdu         = base_pdu;
        pdu.nof_cdm_groups_without_data = 2;
        pdu.dmrs_ports                  = dmrs_port_mask(DMRS_MAX_NPORTS);
        pdu.dmrs_ports.set(2);
@@ -181,40 +181,40 @@ const std::vector<test_case_t> pdsch_processor_validator_test_data = {
      },
      R"(PT-RS is only supported if the DM-RS port mask \(i\.e\., 000000000100\) includes port index 0\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.tbs_lbrm               = units::bytes(0);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.tbs_lbrm            = units::bytes(0);
        return pdu;
      },
      R"(Invalid LBRM size \(0 bytes\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.bwp_start_rb           = 0;
-       pdu.bwp_size_rb            = 52;
-       pdu.freq_alloc             = rb_allocation::make_type1(0, 52);
-       pdu.freq_alloc             = rb_allocation::make_type1(0, 52, vrb_to_prb::create_non_interleaved_common_ss(1));
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.bwp_start_rb        = 0;
+       pdu.bwp_size_rb         = 52;
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 52);
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 52, vrb_to_prb::create_non_interleaved_common_ss(1));
        return pdu;
      },
      R"(Invalid BWP configuration, i\.e\., \[0, 52\) for the given RB allocation, i\.e\., \[0, 52\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.bwp_start_rb           = 0;
-       pdu.bwp_size_rb            = 52;
-       pdu.freq_alloc             = rb_allocation::make_type1(0, 52);
-       pdu.freq_alloc = rb_allocation::make_type1(0, 52, vrb_to_prb::create_interleaved_common_ss(1, 0, 52));
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.bwp_start_rb        = 0;
+       pdu.bwp_size_rb         = 52;
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 52);
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 52, vrb_to_prb::create_interleaved_common_ss(1, 0, 52));
        return pdu;
      },
      R"(Invalid BWP configuration, i\.e\., \[0, 52\) for the given RB allocation, i\.e\., \[0, 52\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.bwp_start_rb           = 0;
-       pdu.bwp_size_rb            = 52;
-       pdu.freq_alloc             = rb_allocation::make_type1(0, 52);
-       pdu.freq_alloc             = rb_allocation::make_type1(0, 52, vrb_to_prb::create_interleaved_coreset0(1, 52));
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.bwp_start_rb        = 0;
+       pdu.bwp_size_rb         = 52;
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 52);
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 52, vrb_to_prb::create_interleaved_coreset0(1, 52));
        return pdu;
      },
      R"(Invalid BWP configuration, i\.e\., \[0, 52\) for the given RB allocation, i\.e\., \[0, 52\)\.)"},
     {[] {
-       pdsch_processor::pdu_t pdu = base_pdu;
+       pdsch_tx_parameters pdu = base_pdu;
 
        // Create RE pattern that collides with DM-RS.
        re_pattern reserved_pattern;
@@ -229,8 +229,8 @@ const std::vector<test_case_t> pdsch_processor_validator_test_data = {
      R"(Reserved REs collide with DM-RS\.)"},
     {[] {
        // A single OFDM symbol carrying DM-RS on both CDM groups leaves no resource element for data.
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.dmrs_symbol_mask       = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.dmrs_symbol_mask    = bounded_bitset<MAX_NSYMB_PER_SLOT>(MAX_NSYMB_PER_SLOT);
        pdu.dmrs_symbol_mask.set(2);
        pdu.start_symbol_index          = 2;
        pdu.nof_symbols                 = 1;
@@ -240,8 +240,8 @@ const std::vector<test_case_t> pdsch_processor_validator_test_data = {
      R"(The PDSCH allocation has no data resource elements\.)"},
     {[] {
        // An empty frequency allocation leaves no resource block for the transmission.
-       pdsch_processor::pdu_t pdu = base_pdu;
-       pdu.freq_alloc             = rb_allocation::make_type1(0, 0);
+       pdsch_tx_parameters pdu = base_pdu;
+       pdu.freq_alloc          = rb_allocation::make_type1(0, 0);
        return pdu;
      },
      R"(The PDSCH allocation has no resource blocks\.)"},

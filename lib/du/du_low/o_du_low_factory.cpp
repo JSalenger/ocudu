@@ -80,12 +80,23 @@ std::unique_ptr<o_du_low> ocudu::odu::make_o_du_low(const o_du_low_config& confi
   auto du_lo = make_du_low(config.du_low_cfg, std::move(du_low_deps));
   report_error_if_not(du_lo != nullptr, "Unable to create DU low.");
 
+  report_error_if_not(config.fapi_cfg.sectors.size() == config.du_low_cfg.cells.size(),
+                      "The number of sectors in FAPI configuration (i.e., {}) does not match with number of sectors in "
+                      "DU low configuration (i.e., {}).",
+                      config.fapi_cfg.sectors.size(),
+                      config.du_low_cfg.cells.size());
+
+  fapi_adaptor::phy_fapi_fastpath_adaptor_config fapi_cfg = config.fapi_cfg;
+  for (unsigned i_sector = 0, nof_sectors = config.fapi_cfg.sectors.size(); i_sector != nof_sectors; ++i_sector) {
+    fapi_cfg.sectors[i_sector].p7_config.nof_dl_processors =
+        config.du_low_cfg.cells[i_sector].upper_phy_cfg.nof_dl_processors;
+  }
+
   auto fapi = fapi_adaptor::create_phy_fapi_fastpath_adaptor_factory()->create(
-      config.fapi_cfg,
-      generate_fapi_fastpath_adaptor_dependencies(*du_lo, config.fapi_cfg, o_du_low_deps.fapi_p5_executor));
+      fapi_cfg, generate_fapi_fastpath_adaptor_dependencies(*du_lo, fapi_cfg, o_du_low_deps.fapi_p5_executor));
   report_error_if_not(fapi != nullptr, "Unable to create FAPI-PHY adpators.");
 
-  auto o_du_lo = std::make_unique<o_du_low_impl>(std::move(du_lo), std::move(fapi), config.fapi_cfg.sectors.size());
+  auto o_du_lo = std::make_unique<o_du_low_impl>(std::move(du_lo), std::move(fapi), fapi_cfg.sectors.size());
   report_error_if_not(o_du_lo != nullptr, "Unable to create O-DU low.");
 
   return o_du_lo;

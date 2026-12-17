@@ -32,18 +32,20 @@ using namespace ocudu;
 void pdsch_processor_flexible_impl::process(resource_grid_writer&                                           grid_,
                                             pdsch_processor_notifier&                                       notifier_,
                                             static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data_,
-                                            const pdsch_processor::pdu_t&                                   pdu_)
+                                            pdsch_tx_parameters_ptr                                         pdu_)
 {
+  ocudu_assert(pdu_, "Invalid PDSCH transmit parameters.");
+
   // Makes sure the PDU is valid.
   [[maybe_unused]] std::string msg;
   ocudu_assert(handle_validation(msg,
                                  pdsch_processor_validator_impl().is_valid(
-                                     pdu_, divide_ceil(grid_.get_nof_subc(), NOF_SUBCARRIERS_PER_RB))),
+                                     *pdu_, divide_ceil(grid_.get_nof_subc(), NOF_SUBCARRIERS_PER_RB))),
                "{}",
                msg);
 
   // Initialize transmission and save inputs.
-  initialize_new_transmission(grid_, notifier_, std::move(data_), pdu_);
+  initialize_new_transmission(grid_, notifier_, std::move(data_), std::move(pdu_));
 
   if (!async_proc) {
     trace_point process_pdsch_tp = l1_dl_tracer.now();
@@ -57,7 +59,7 @@ void pdsch_processor_flexible_impl::process(resource_grid_writer&               
     async_task_counter = 2;
 
     // Add PT-RS to the asynchronous tasks.
-    if (config.ptrs) {
+    if (config->ptrs) {
       ++async_task_counter;
 
       // Process PT-RS concurrently.
@@ -65,6 +67,8 @@ void pdsch_processor_flexible_impl::process(resource_grid_writer&               
         auto execute_on_exit = make_scope_exit([this]() {
           // Decrement asynchronous task counter.
           if (async_task_counter.fetch_sub(1) == 1) {
+            // Release PDU handle.
+            config.reset();
             // Notify end of the processing.
             notifier->on_finish_processing();
           }
@@ -76,7 +80,7 @@ void pdsch_processor_flexible_impl::process(resource_grid_writer&               
           return;
         }
 
-        pdsch_process_ptrs(*grid, *ptrs_generator, config);
+        pdsch_process_ptrs(*grid, *ptrs_generator, *config);
       };
 
       bool success_ptrs = executor.defer(ptrs_task);
@@ -90,6 +94,8 @@ void pdsch_processor_flexible_impl::process(resource_grid_writer&               
       auto execute_on_exit = make_scope_exit([this]() {
         // Decrement asynchronous task counter.
         if (async_task_counter.fetch_sub(1) == 1) {
+          // Release PDU handle.
+          config.reset();
           // Notify end of the processing.
           notifier->on_finish_processing();
         }
@@ -101,7 +107,7 @@ void pdsch_processor_flexible_impl::process(resource_grid_writer&               
         return;
       }
 
-      pdsch_process_dmrs(*grid, *dmrs_generator, config);
+      pdsch_process_dmrs(*grid, *dmrs_generator, *config);
     };
 
     bool success_dmrs = executor.defer(dmrs_task);
@@ -121,7 +127,7 @@ void pdsch_processor_flexible_impl::process(resource_grid_writer&               
   }
 }
 
-void pdsch_processor_flexible_impl::initialize_codeword(unsigned i_cw, shared_transport_block& data, const pdu_t& pdu)
+void pdsch_processor_flexible_impl::initialize_codeword(unsigned i_cw, shared_transport_block& data)
 {
   // Get the PDSCH processor context for this codeword.
   pdsch_processor_cw_context& codeword_context = processor_context[i_cw];
@@ -130,7 +136,7 @@ void pdsch_processor_flexible_impl::initialize_codeword(unsigned i_cw, shared_tr
   codeword_context.data = std::move(data);
 
   // Get the codeword LDPC base graph.
-  ldpc_base_graph_type ldpc_base_graph = config.codewords[i_cw].ldpc_base_graph;
+  ldpc_base_graph_type ldpc_base_graph = config->codewords[i_cw].ldpc_base_graph;
 
   // Calculate transport block size.
   units::bits tbs = units::bytes(codeword_context.data.get_buffer().size()).to_bits();
@@ -154,10 +160,10 @@ void pdsch_processor_flexible_impl::initialize_codeword(unsigned i_cw, shared_tr
   }
 
   // Extract the modulation scheme.
-  modulation_scheme modulation = config.codewords[i_cw].modulation;
+  modulation_scheme modulation = config->codewords[i_cw].modulation;
 
   // Number of transmission layers from the precoding and beamforming configuration.
-  unsigned nof_layers = pdu.precoding_and_beamforming.get_nof_layers();
+  unsigned nof_layers = config->precoding_and_beamforming.get_nof_layers();
 
   // The layer mapping per codeword is defined in TS38.211 Table 7.3.1.3-1.
   unsigned base_layers = nof_layers / nof_codewords;
@@ -170,28 +176,28 @@ void pdsch_processor_flexible_impl::initialize_codeword(unsigned i_cw, shared_tr
   codeword_context.nof_layers = nof_layers_cw;
 
   // Calculate the codeword symbol scaling.
-  codeword_context.scaling = convert_dB_to_amplitude(-config.ratio_pdsch_data_to_sss_dB) *
+  codeword_context.scaling = convert_dB_to_amplitude(-config->ratio_pdsch_data_to_sss_dB) *
                              modulation_mapper::get_modulation_scaling(modulation);
 
   // Extract the precoding and beamforming of the codeword. Overlapping codewords use the transmission precoding.
   if (!overlapped) {
     codeword_context.precoding_and_beamforming =
-        pdsch_extract_codeword_precoding(config.precoding_and_beamforming, nof_codewords, i_cw);
+        pdsch_extract_codeword_precoding(config->precoding_and_beamforming, nof_codewords, i_cw);
     codeword_context.precoding_and_beamforming *= codeword_context.scaling;
   }
 
   // Extract redundancy version.
-  unsigned rv = config.codewords[i_cw].rv;
+  unsigned rv = config->codewords[i_cw].rv;
 
   // Calculate rate match buffer size.
-  units::bits Nref = ldpc::compute_N_ref(config.tbs_lbrm, codeword_context.nof_cb);
+  units::bits Nref = ldpc::compute_N_ref(config->tbs_lbrm, codeword_context.nof_cb);
 
   // Derive block processor configuration.
-  codeword_context.block_config = pdsch_block_processor::configuration{.rnti            = config.rnti,
+  codeword_context.block_config = pdsch_block_processor::configuration{.rnti            = config->rnti,
                                                                        .modulation      = modulation,
                                                                        .rv              = rv,
-                                                                       .n_id            = config.n_id,
-                                                                       .scrambling_id   = config.scrambling_id,
+                                                                       .n_id            = config->n_id,
+                                                                       .scrambling_id   = config->scrambling_id,
                                                                        .ldpc_base_graph = ldpc_base_graph,
                                                                        .nof_re_pdsch    = nof_re_pdsch,
                                                                        .Nref            = Nref,
@@ -230,56 +236,56 @@ void pdsch_processor_flexible_impl::initialize_new_transmission(
     resource_grid_writer&                                           grid_,
     pdsch_processor_notifier&                                       notifier_,
     static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data_,
-    const pdsch_processor::pdu_t&                                   pdu)
+    pdsch_tx_parameters_ptr                                         pdu)
 {
   using namespace units::literals;
 
   // Save process parameter inputs.
   grid          = &grid_;
   notifier      = &notifier_;
-  config        = pdu;
+  config        = std::move(pdu);
   nof_codewords = data_.size();
 
   // Calculate the number of resource elements used to map PDSCH on the grid. Common for all codewords.
-  nof_re_pdsch = pdsch_compute_nof_data_re(config);
+  nof_re_pdsch = pdsch_compute_nof_data_re(*config);
 
   // If two codewords are transmitted, the processing is asynchronous.
   async_proc = (nof_codewords > 1);
 
   // Determine whether the codewords share resource grid ports.
-  overlapped = pdsch_codewords_overlap(config.precoding_and_beamforming, nof_codewords);
+  overlapped = pdsch_codewords_overlap(config->precoding_and_beamforming, nof_codewords);
 
   // First symbol used in this transmission.
-  unsigned start_symbol_index = config.start_symbol_index;
+  unsigned start_symbol_index = config->start_symbol_index;
 
   // Calculate the end symbol index (excluded) and assert it does not exceed the slot boundary.
-  unsigned end_symbol_index = config.start_symbol_index + config.nof_symbols;
+  unsigned end_symbol_index = config->start_symbol_index + config->nof_symbols;
 
   // PDSCH OFDM symbol mask.
   symbol_slot_mask symbols;
   symbols.fill(start_symbol_index, end_symbol_index);
 
   // Prepare the allocation pattern for the resource grid mapper.
-  allocation.bwp        = {pdu.bwp_start_rb, pdu.bwp_start_rb + pdu.bwp_size_rb};
-  allocation.freq_alloc = pdu.freq_alloc;
-  allocation.time_alloc = {pdu.start_symbol_index, pdu.start_symbol_index + pdu.nof_symbols};
+  allocation.bwp        = {config->bwp_start_rb, config->bwp_start_rb + config->bwp_size_rb};
+  allocation.freq_alloc = config->freq_alloc;
+  allocation.time_alloc = {config->start_symbol_index, config->start_symbol_index + config->nof_symbols};
 
   // Reserved REs, including DM-RS and CSI-RS.
-  reserved = re_pattern_list(config.reserved);
+  reserved = re_pattern_list(config->reserved);
 
   // Get DM-RS RE pattern.
-  re_pattern dmrs_pattern = get_dmrs_pattern(config.dmrs,
-                                             config.bwp_start_rb,
-                                             config.bwp_size_rb,
-                                             config.nof_cdm_groups_without_data,
-                                             config.dmrs_symbol_mask);
+  re_pattern dmrs_pattern = get_dmrs_pattern(config->dmrs,
+                                             config->bwp_start_rb,
+                                             config->bwp_size_rb,
+                                             config->nof_cdm_groups_without_data,
+                                             config->dmrs_symbol_mask);
 
   // Merge DM-RS RE pattern into the reserved RE patterns.
   reserved.merge(dmrs_pattern);
 
   // Initialize the processor for each codeword.
   for (unsigned i_cw = 0; i_cw != nof_codewords; ++i_cw) {
-    initialize_codeword(i_cw, data_[i_cw], pdu);
+    initialize_codeword(i_cw, data_[i_cw]);
   }
 
   // Scale the transmission precoding layers with the scaling of their codeword. The scaling applies to a copy, since
@@ -287,7 +293,7 @@ void pdsch_processor_flexible_impl::initialize_new_transmission(
   if (overlapped) {
     std::array<float, pdsch_constants::MAX_NOF_CODEWORDS> scaling = {processor_context[0].scaling,
                                                                      processor_context[1].scaling};
-    overlapped_precoding                                          = config.precoding_and_beamforming;
+    overlapped_precoding                                          = config->precoding_and_beamforming;
     pdsch_scale_codeword_layers(overlapped_precoding, scaling);
   }
 }
@@ -303,6 +309,8 @@ void pdsch_processor_flexible_impl::sync_pdsch_cb_processing()
   auto execute_on_exit = make_scope_exit([this]() {
     // The codeblock processing is complete. Release the transport block.
     processor_context.front().data.release();
+    // Release the PDU handle.
+    config.reset();
     // Notify end of the processing.
     notifier->on_finish_processing();
   });
@@ -322,14 +330,14 @@ void pdsch_processor_flexible_impl::sync_pdsch_cb_processing()
   mapper->map(*grid, grid_buffer, allocation, reserved, codeword_context.precoding_and_beamforming);
 
   // Prepare PT-RS configuration and generate.
-  if (config.ptrs) {
+  if (config->ptrs) {
     auto ptrs_generator = ptrs_generator_pool->get();
     if (!ptrs_generator) {
       logger.error("Failed to retrieve PT-RS generator.");
       return;
     }
 
-    pdsch_process_ptrs(*grid, *ptrs_generator, config);
+    pdsch_process_ptrs(*grid, *ptrs_generator, *config);
   }
 
   // Process DM-RS.
@@ -340,7 +348,7 @@ void pdsch_processor_flexible_impl::sync_pdsch_cb_processing()
       return;
     }
 
-    pdsch_process_dmrs(*grid, *dmrs_generator, config);
+    pdsch_process_dmrs(*grid, *dmrs_generator, *config);
   }
 }
 
@@ -417,6 +425,8 @@ void pdsch_processor_flexible_impl::on_cb_batch_finished()
 
   // Decrement asynchronous task counter.
   if (async_task_counter.fetch_sub(1) == 1) {
+    // Release PDU handle.
+    config.reset();
     // Notify end of the processing.
     notifier->on_finish_processing();
   }

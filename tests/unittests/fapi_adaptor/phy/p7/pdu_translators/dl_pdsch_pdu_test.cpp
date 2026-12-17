@@ -205,7 +205,7 @@ TEST(fapi_to_phy_pdsch_conversion_test, valid_pdu_conversion_success)
                     set_vrb_to_prb_mapping_into_fapi_pdu(
                         builder, vrb_prb_mapping, dci_format, ss, coreset_start, ref_point, initial_bwp_size);
 
-                    pdsch_processor::pdu_t proc_pdu;
+                    pdsch_tx_parameters proc_pdu;
                     convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot, {}, pm_repo);
 
                     // Test basic parameters.
@@ -279,7 +279,7 @@ TEST(fapi_to_phy_pdsch_conversion_test, type0_allocation_is_mapped_to_its_vrb_bi
   fapi_pdu.vrb_to_prb_mapping = vrb_to_prb::mapping_type::non_interleaved;
   fapi_pdu.mapping            = fapi::dl_pdsch_pdu::non_interleaved_other{};
 
-  pdsch_processor::pdu_t proc_pdu;
+  pdsch_tx_parameters proc_pdu;
   convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_repo);
 
   ASSERT_EQ(proc_pdu.freq_alloc, rb_allocation::make_type0(vrbs, vrb_to_prb::create_non_interleaved_other()));
@@ -295,7 +295,7 @@ TEST(fapi_to_phy_pdsch_conversion_test, beamformed_pdsch_is_mapped_onto_its_beam
   fapi::dl_pdsch_pdu fapi_pdu                  = unittest::build_valid_dl_pdsch_pdu();
   fapi_pdu.precoding_and_beamforming.prg.beams = precoding_beam_list({beam_id});
 
-  pdsch_processor::pdu_t proc_pdu;
+  pdsch_tx_parameters proc_pdu;
   convert_pdsch_fapi_to_phy(proc_pdu, fapi_pdu, slot_point(1, 0), {}, pm_repo);
 
   ASSERT_EQ(proc_pdu.precoding_and_beamforming,

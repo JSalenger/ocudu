@@ -113,6 +113,9 @@ TEST_P(PdschProcessorFixture, UnitTest)
   std::unique_ptr<pdsch_processor> pdsch = pdsch_proc_factory->create();
   ASSERT_NE(pdsch, nullptr);
 
+  // Create pool of PDSCH PDUs.
+  pdsch_tx_parameters_pool pdsch_pool(1);
+
   pdsch_encoder_spy*           encoder_spy   = encoder_factory_spy->get_entries().front();
   pdsch_modulator_spy*         modulator_spy = modulator_factory_spy->get_entries().front();
   dmrs_pdsch_processor_spy*    dmrs_spy      = dmrs_factory_spy->get_entries().front();
@@ -128,38 +131,40 @@ TEST_P(PdschProcessorFixture, UnitTest)
   dmrs_ports.fill(first_dmrs_port, first_dmrs_port + nof_layers);
 
   // Prepare PDSCH PDU.
-  pdsch_processor::pdu_t pdu;
-  pdu.slot         = {0, 0};
-  pdu.rnti         = to_rnti(0x1234);
-  pdu.bwp_size_rb  = 52;
-  pdu.bwp_start_rb = 1;
-  pdu.cp           = cp;
+  pdsch_tx_parameters_ptr pdu = pdsch_pool.get();
+  ASSERT_TRUE(pdu);
+
+  pdu->slot         = {0, 0};
+  pdu->rnti         = to_rnti(0x1234);
+  pdu->bwp_size_rb  = 52;
+  pdu->bwp_start_rb = 1;
+  pdu->cp           = cp;
   for (unsigned codeword = 0; codeword != nof_codewords; ++codeword) {
-    pdu.codewords.emplace_back();
-    pdu.codewords.back().modulation      = modulations[dist_mod(rgen)];
-    pdu.codewords.back().rv              = dist_rv(rgen);
-    pdu.codewords.back().ldpc_base_graph = static_cast<ldpc_base_graph_type>(dist_bool(rgen));
+    pdu->codewords.emplace_back();
+    pdu->codewords.back().modulation      = modulations[dist_mod(rgen)];
+    pdu->codewords.back().rv              = dist_rv(rgen);
+    pdu->codewords.back().ldpc_base_graph = static_cast<ldpc_base_graph_type>(dist_bool(rgen));
   }
-  pdu.n_id             = 0;
-  pdu.ref_point        = dist_bool(rgen) ? pdsch_processor::pdu_t::PRB0 : pdsch_processor::pdu_t::CRB0;
-  pdu.dmrs_symbol_mask = symbol_slot_mask(nof_symbols_slot);
-  while (pdu.dmrs_symbol_mask.none()) {
-    pdu.dmrs_symbol_mask.set(2, static_cast<bool>(dist_bool(rgen)));
-    pdu.dmrs_symbol_mask.set(7, static_cast<bool>(dist_bool(rgen)));
-    pdu.dmrs_symbol_mask.set(11, static_cast<bool>(dist_bool(rgen)));
+  pdu->n_id             = 0;
+  pdu->ref_point        = dist_bool(rgen) ? pdsch_tx_parameters::PRB0 : pdsch_tx_parameters::CRB0;
+  pdu->dmrs_symbol_mask = symbol_slot_mask(nof_symbols_slot);
+  while (pdu->dmrs_symbol_mask.none()) {
+    pdu->dmrs_symbol_mask.set(2, static_cast<bool>(dist_bool(rgen)));
+    pdu->dmrs_symbol_mask.set(7, static_cast<bool>(dist_bool(rgen)));
+    pdu->dmrs_symbol_mask.set(11, static_cast<bool>(dist_bool(rgen)));
   }
-  pdu.dmrs                        = dmrs_type_value;
-  pdu.scrambling_id               = dist_u16(rgen);
-  pdu.n_scid                      = static_cast<bool>(dist_bool(rgen));
-  pdu.nof_cdm_groups_without_data = 2;
-  pdu.dmrs_ports                  = dmrs_ports;
-  pdu.freq_alloc                 = rb_allocation::make_custom({1, 2, 3, 4}, vrb_to_prb::create_non_interleaved_other());
-  pdu.start_symbol_index         = dist_start_symb(rgen);
-  pdu.nof_symbols                = get_nsymb_per_slot(cp) - pdu.start_symbol_index;
-  pdu.tbs_lbrm                   = units::bytes(50);
-  pdu.reserved                   = {};
-  pdu.ratio_pdsch_dmrs_to_sss_dB = get_power();
-  pdu.ratio_pdsch_data_to_sss_dB = get_power();
+  pdu->dmrs                        = dmrs_type_value;
+  pdu->scrambling_id               = dist_u16(rgen);
+  pdu->n_scid                      = static_cast<bool>(dist_bool(rgen));
+  pdu->nof_cdm_groups_without_data = 2;
+  pdu->dmrs_ports                  = dmrs_ports;
+  pdu->freq_alloc         = rb_allocation::make_custom({1, 2, 3, 4}, vrb_to_prb::create_non_interleaved_other());
+  pdu->start_symbol_index = dist_start_symb(rgen);
+  pdu->nof_symbols        = get_nsymb_per_slot(cp) - pdu->start_symbol_index;
+  pdu->tbs_lbrm           = units::bytes(50);
+  pdu->reserved           = {};
+  pdu->ratio_pdsch_dmrs_to_sss_dB = get_power();
+  pdu->ratio_pdsch_data_to_sss_dB = get_power();
 
   // Number of layers of the first codeword.
   unsigned nof_layers_cw1 = nof_layers / nof_codewords;
@@ -167,24 +172,24 @@ TEST_P(PdschProcessorFixture, UnitTest)
   unsigned nof_layers_cw2 = nof_layers - nof_layers_cw1;
 
   // The precoding configuration in the PDSCH processor PDU is the combination of both codewords.
-  pdu.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(make_identity(nof_layers));
+  pdu->precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(make_identity(nof_layers));
 
   // Generate reserved element pattern for DM-RS.
   re_pattern dmrs_reserved_pattern = get_dmrs_pattern(
-      pdu.dmrs, pdu.bwp_start_rb, pdu.bwp_size_rb, pdu.nof_cdm_groups_without_data, pdu.dmrs_symbol_mask);
+      pdu->dmrs, pdu->bwp_start_rb, pdu->bwp_size_rb, pdu->nof_cdm_groups_without_data, pdu->dmrs_symbol_mask);
 
   // Create overall reserved pattern.
-  re_pattern_list reserved = pdu.reserved;
+  re_pattern_list reserved = pdu->reserved;
   reserved.merge(dmrs_reserved_pattern);
 
   // Get RB allocation mask.
-  crb_bitmap rb_mask = pdu.freq_alloc.get_crb_mask(pdu.bwp_start_rb, pdu.bwp_size_rb);
+  crb_bitmap rb_mask = pdu->freq_alloc.get_crb_mask(pdu->bwp_start_rb, pdu->bwp_size_rb);
 
   // Count number of resource elements.
-  unsigned Nre = pdu.freq_alloc.get_nof_rb() * NOF_SUBCARRIERS_PER_RB * pdu.nof_symbols -
-                 reserved.get_inclusion_count(pdu.start_symbol_index, pdu.nof_symbols, rb_mask);
+  unsigned Nre = pdu->freq_alloc.get_nof_rb() * NOF_SUBCARRIERS_PER_RB * pdu->nof_symbols -
+                 reserved.get_inclusion_count(pdu->start_symbol_index, pdu->nof_symbols, rb_mask);
 
-  static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data;
+  static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data;
 
   // Generate random data and prepare TB.
   std::vector<uint8_t> data0(16);
@@ -202,7 +207,7 @@ TEST_P(PdschProcessorFixture, UnitTest)
   }
 
   // Use resource grid dummy, the PDSCH processor must not call any method.
-  resource_grid_dummy rg_dummy(0, 0, pdu.bwp_start_rb + pdu.bwp_size_rb);
+  resource_grid_dummy rg_dummy(0, 0, pdu->bwp_start_rb + pdu->bwp_size_rb);
 
   // Reset spies.
   encoder_spy->reset();
@@ -211,11 +216,17 @@ TEST_P(PdschProcessorFixture, UnitTest)
   ptrs_spy->reset();
   notifier.reset();
 
+  // Bind the PDSCH PDU with the notifier. Only used to check for uniqueness on notification.
+  notifier.set_pdu_handle(pdu);
+
   // Process PDU.
-  pdsch->process(rg_dummy.get_writer(), notifier, data, pdu);
+  pdsch->process(rg_dummy.get_writer(), notifier, data, pdu.clone());
 
   // Wait for the processor to finish.
   notifier.wait_for_finished();
+
+  // The processor must have released the handle.
+  ASSERT_TRUE(notifier.pdu_released_on_finish());
 
   // Validate encoder.
   {
@@ -226,12 +237,12 @@ TEST_P(PdschProcessorFixture, UnitTest)
 
       // Calculate rate match buffer size.
       units::bits Nref = ldpc::compute_N_ref(
-          pdu.tbs_lbrm,
-          compute_nof_codeblocks(units::bytes(data.size()).to_bits(), pdu.codewords[codeword].ldpc_base_graph));
+          pdu->tbs_lbrm,
+          compute_nof_codeblocks(units::bytes(data.size()).to_bits(), pdu->codewords[codeword].ldpc_base_graph));
 
-      ASSERT_EQ(entry.config.base_graph, pdu.codewords[codeword].ldpc_base_graph);
-      ASSERT_EQ(entry.config.rv, pdu.codewords[codeword].rv);
-      ASSERT_EQ(entry.config.mod, pdu.codewords[codeword].modulation);
+      ASSERT_EQ(entry.config.base_graph, pdu->codewords[codeword].ldpc_base_graph);
+      ASSERT_EQ(entry.config.rv, pdu->codewords[codeword].rv);
+      ASSERT_EQ(entry.config.mod, pdu->codewords[codeword].modulation);
       ASSERT_EQ(entry.config.Nref, Nref.value());
       ASSERT_EQ(entry.config.nof_layers, codeword == 0 ? nof_layers_cw1 : nof_layers_cw2);
       ASSERT_EQ(entry.config.nof_ch_symbols, Nre * entry.config.nof_layers);
@@ -244,22 +255,22 @@ TEST_P(PdschProcessorFixture, UnitTest)
     ASSERT_EQ(modulator_spy->get_nof_entries(), 1);
     const auto& entries = modulator_spy->get_entries();
     const auto& entry   = entries.front();
-    ASSERT_EQ(entry.config.rnti, pdu.rnti);
-    ASSERT_EQ(entry.config.bwp.length(), pdu.bwp_size_rb);
-    ASSERT_EQ(entry.config.bwp.start(), pdu.bwp_start_rb);
+    ASSERT_EQ(entry.config.rnti, pdu->rnti);
+    ASSERT_EQ(entry.config.bwp.length(), pdu->bwp_size_rb);
+    ASSERT_EQ(entry.config.bwp.start(), pdu->bwp_start_rb);
 
-    ASSERT_EQ(entry.config.modulation1, pdu.codewords[0].modulation);
+    ASSERT_EQ(entry.config.modulation1, pdu->codewords[0].modulation);
     if (nof_codewords > 1) {
-      ASSERT_EQ(entry.config.modulation2, pdu.codewords[1].modulation);
+      ASSERT_EQ(entry.config.modulation2, pdu->codewords[1].modulation);
     }
 
-    ASSERT_EQ(entry.config.freq_allocation, pdu.freq_alloc);
-    ASSERT_EQ(entry.config.time_alloc.start(), pdu.start_symbol_index);
-    ASSERT_EQ(entry.config.time_alloc.length(), pdu.nof_symbols);
-    ASSERT_EQ(entry.config.n_id, pdu.n_id);
-    ASSERT_NEAR(entry.config.scaling, convert_dB_to_amplitude(-pdu.ratio_pdsch_data_to_sss_dB), amplitude_max_error);
-    ASSERT_EQ(entry.config.reserved, pdu.reserved);
-    ASSERT_EQ(entry.config.precoding_and_beamforming.get(), pdu.precoding_and_beamforming);
+    ASSERT_EQ(entry.config.freq_allocation, pdu->freq_alloc);
+    ASSERT_EQ(entry.config.time_alloc.start(), pdu->start_symbol_index);
+    ASSERT_EQ(entry.config.time_alloc.length(), pdu->nof_symbols);
+    ASSERT_EQ(entry.config.n_id, pdu->n_id);
+    ASSERT_NEAR(entry.config.scaling, convert_dB_to_amplitude(-pdu->ratio_pdsch_data_to_sss_dB), amplitude_max_error);
+    ASSERT_EQ(entry.config.reserved, pdu->reserved);
+    ASSERT_EQ(entry.config.precoding_and_beamforming.get(), pdu->precoding_and_beamforming);
 
     ASSERT_EQ(entry.grid, &rg_dummy.get_writer());
     for (unsigned codeword = 0; codeword != nof_codewords; ++codeword) {
@@ -276,17 +287,16 @@ TEST_P(PdschProcessorFixture, UnitTest)
     ASSERT_EQ(dmrs_spy->get_nof_entries(), 1);
     const auto& entries = dmrs_spy->get_entries();
     auto&       entry   = entries.front();
-    ASSERT_EQ(entry.config.slot, pdu.slot);
-    ASSERT_EQ(entry.config.reference_point_k_rb,
-              (pdu.ref_point == pdsch_processor::pdu_t::PRB0) ? pdu.bwp_start_rb : 0);
-    ASSERT_EQ(entry.config.type, pdu.dmrs);
-    ASSERT_EQ(entry.config.scrambling_id, pdu.scrambling_id);
-    ASSERT_EQ(entry.config.n_scid, pdu.n_scid);
-    ASSERT_NEAR(entry.config.amplitude, convert_dB_to_amplitude(-pdu.ratio_pdsch_dmrs_to_sss_dB), amplitude_max_error);
-    ASSERT_EQ(entry.config.symbols_mask, pdu.dmrs_symbol_mask);
+    ASSERT_EQ(entry.config.slot, pdu->slot);
+    ASSERT_EQ(entry.config.reference_point_k_rb, (pdu->ref_point == pdsch_tx_parameters::PRB0) ? pdu->bwp_start_rb : 0);
+    ASSERT_EQ(entry.config.type, pdu->dmrs);
+    ASSERT_EQ(entry.config.scrambling_id, pdu->scrambling_id);
+    ASSERT_EQ(entry.config.n_scid, pdu->n_scid);
+    ASSERT_NEAR(entry.config.amplitude, convert_dB_to_amplitude(-pdu->ratio_pdsch_dmrs_to_sss_dB), amplitude_max_error);
+    ASSERT_EQ(entry.config.symbols_mask, pdu->dmrs_symbol_mask);
     ASSERT_EQ(entry.config.rb_mask, rb_mask);
-    ASSERT_EQ(entry.config.dmrs_ports, pdu.dmrs_ports);
-    ASSERT_EQ(entry.config.precoding_and_beamforming, pdu.precoding_and_beamforming);
+    ASSERT_EQ(entry.config.dmrs_ports, pdu->dmrs_ports);
+    ASSERT_EQ(entry.config.precoding_and_beamforming, pdu->precoding_and_beamforming);
     ASSERT_EQ(entry.grid, &rg_dummy.get_writer());
   }
 

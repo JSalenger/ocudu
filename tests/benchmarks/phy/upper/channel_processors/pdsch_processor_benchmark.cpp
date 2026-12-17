@@ -30,7 +30,7 @@
 using namespace ocudu;
 
 // A test case consists of a PDSCH PDU configuration and a Transport Block Size.
-using test_case_type = std::tuple<pdsch_processor::pdu_t, unsigned>;
+using test_case_type = std::tuple<pdsch_tx_parameters, unsigned>;
 
 enum class benchmark_modes : unsigned { silent, latency, throughput_total, throughput_thread, all, invalid };
 
@@ -665,13 +665,12 @@ static std::vector<test_case_type> generate_test_cases(const test_profile& profi
         ldpc_base_graph_type ldpc_base_graph =
             get_ldpc_base_graph(mcs.get_normalised_target_code_rate(), units::bits(tbs));
 
-        static_vector<pdsch_processor::codeword_description, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS>
-            codeword_descriptions;
-        codeword_descriptions.push_back(pdsch_processor::codeword_description{mcs.modulation, i_rv, ldpc_base_graph});
+        static_vector<pdsch_tx_codeword_parameters, MAX_NOF_TRANSPORT_BLOCKS> codeword_descriptions;
+        codeword_descriptions.push_back(pdsch_tx_codeword_parameters{mcs.modulation, i_rv, ldpc_base_graph});
 
         if (precoding_config.get_nof_layers() > 4) {
           // Add a second transport block for more than four layers.
-          codeword_descriptions.push_back(pdsch_processor::codeword_description{mcs.modulation, i_rv, ldpc_base_graph});
+          codeword_descriptions.push_back(pdsch_tx_codeword_parameters{mcs.modulation, i_rv, ldpc_base_graph});
         }
 
         // Each layer is mapped to a DM-RS port, starting at port 1000.
@@ -679,31 +678,31 @@ static std::vector<test_case_type> generate_test_cases(const test_profile& profi
         dmrs_ports.fill(0, precoding_config.get_nof_layers());
 
         // Build the PDSCH PDU configuration.
-        pdsch_processor::pdu_t config = {.context                     = std::nullopt,
-                                         .slot                        = slot_point(to_numerology_value(profile.scs), 0),
-                                         .rnti                        = to_rnti(1),
-                                         .bwp_size_rb                 = nof_prb,
-                                         .bwp_start_rb                = 0,
-                                         .cp                          = profile.cp,
-                                         .codewords                   = std::move(codeword_descriptions),
-                                         .n_id                        = 0,
-                                         .ref_point                   = pdsch_processor::pdu_t::CRB0,
-                                         .dmrs_symbol_mask            = dmrs_mask,
-                                         .dmrs                        = dmrs_config_type::type1,
-                                         .scrambling_id               = 0,
-                                         .n_scid                      = false,
-                                         .nof_cdm_groups_without_data = nof_cdm_groups_without_data,
-                                         .dmrs_ports                  = dmrs_ports,
-                                         .freq_alloc         = rb_allocation::make_type1(config.bwp_start_rb, nof_prb),
-                                         .start_symbol_index = profile.start_symbol,
-                                         .nof_symbols        = profile.nof_symbols,
-                                         .tbs_lbrm = units::bits(ldpc::MAX_CODEBLOCK_SIZE).truncate_to_bytes(),
-                                         .reserved = {},
-                                         .ptrs     = std::nullopt,
-                                         .ratio_pdsch_dmrs_to_sss_dB = 0.0,
-                                         .ratio_pdsch_data_to_sss_dB = 0.0,
-                                         .precoding_and_beamforming  = precoding_config};
-        test_case_set.emplace_back(std::tuple<pdsch_processor::pdu_t, unsigned>(config, tbs.value()));
+        pdsch_tx_parameters config = {.context                     = std::nullopt,
+                                      .slot                        = slot_point(to_numerology_value(profile.scs), 0),
+                                      .rnti                        = to_rnti(1),
+                                      .bwp_size_rb                 = nof_prb,
+                                      .bwp_start_rb                = 0,
+                                      .cp                          = profile.cp,
+                                      .codewords                   = std::move(codeword_descriptions),
+                                      .n_id                        = 0,
+                                      .ref_point                   = pdsch_tx_parameters::CRB0,
+                                      .dmrs_symbol_mask            = dmrs_mask,
+                                      .dmrs                        = dmrs_config_type::type1,
+                                      .scrambling_id               = 0,
+                                      .n_scid                      = false,
+                                      .nof_cdm_groups_without_data = nof_cdm_groups_without_data,
+                                      .dmrs_ports                  = dmrs_ports,
+                                      .freq_alloc         = rb_allocation::make_type1(config.bwp_start_rb, nof_prb),
+                                      .start_symbol_index = profile.start_symbol,
+                                      .nof_symbols        = profile.nof_symbols,
+                                      .tbs_lbrm           = units::bits(ldpc::MAX_CODEBLOCK_SIZE).truncate_to_bytes(),
+                                      .reserved           = {},
+                                      .ptrs               = std::nullopt,
+                                      .ratio_pdsch_dmrs_to_sss_dB = 0.0,
+                                      .ratio_pdsch_data_to_sss_dB = 0.0,
+                                      .precoding_and_beamforming  = precoding_config};
+        test_case_set.emplace_back(std::tuple<pdsch_tx_parameters, unsigned>(config, tbs.value()));
       }
     }
   }
@@ -1036,8 +1035,11 @@ int main(int argc, char** argv)
   std::vector<pdsch_processor_notifier_spy> notifiers(nof_threads);
 
   for (const test_case_type& test_case : test_case_set) {
-    // Get the PDSCH configuration.
-    pdsch_processor::pdu_t config = std::get<0>(test_case);
+    // Get the PDSCH configuration. All threads share it, and each transmission takes its own reference.
+    pdsch_tx_parameters_pool config_pool(1);
+    pdsch_tx_parameters_ptr  config = config_pool.get();
+    report_fatal_error_if_not(config, "Failed to retrieve PDSCH transmission parameters.");
+    *config = std::get<0>(test_case);
 
     // Get the TBS in bits.
     unsigned tbs = std::get<1>(test_case);
@@ -1049,12 +1051,12 @@ int main(int argc, char** argv)
     // Update data reference.
     span<const uint8_t> data = data_vector;
 
-    static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> transport_blocks;
+    static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> transport_blocks;
     transport_blocks.push_back(shared_transport_block(data));
 
     // Add a second transport block for more than four layers.
     std::vector<uint8_t> data_vector_2tb;
-    if (config.precoding_and_beamforming.get_nof_layers() > 4) {
+    if (config->precoding_and_beamforming.get_nof_layers() > 4) {
       data_vector_2tb.resize(tbs / 8);
       std::generate(
           data_vector_2tb.begin(), data_vector_2tb.end(), [&rgen]() { return static_cast<uint8_t>(rgen() & 0xff); });
@@ -1065,20 +1067,20 @@ int main(int argc, char** argv)
     std::unique_ptr<pdsch_pdu_validator> validator = create_validator();
 
     // Make sure the configuration is valid.
-    error_type<std::string> validator_result = validator->is_valid(config, MAX_NOF_PRBS);
+    error_type<std::string> validator_result = validator->is_valid(*config, MAX_NOF_PRBS);
     report_fatal_error_if_not(validator_result.has_value(), "{}", validator_result.error());
 
     // Calculate the peak throughput, considering that the number of bits is for a slot.
-    double slot_duration_us     = 1e3 / static_cast<double>(pow2(config.slot.numerology()));
+    double slot_duration_us     = 1e3 / static_cast<double>(pow2(config->slot.numerology()));
     double peak_throughput_Mbps = static_cast<double>(tbs) / slot_duration_us;
 
     // Measurement description.
     fmt::memory_buffer meas_description;
     fmt::format_to(std::back_inserter(meas_description),
                    "PDSCH RB={:<3} Mod={:<6} rv={} - {:>5.1f} Mbps",
-                   config.freq_alloc.get_nof_rb(),
-                   to_string(config.codewords.front().modulation),
-                   config.codewords.front().rv,
+                   config->freq_alloc.get_nof_rb(),
+                   to_string(config->codewords.front().modulation),
+                   config->codewords.front().rv,
                    peak_throughput_Mbps);
 
     std::atomic<unsigned> completion_counter = 0;
@@ -1114,7 +1116,7 @@ int main(int argc, char** argv)
             notifier.reset();
 
             // Process PDSCH transmission.
-            proc->process(grid->get_writer(), notifier, transport_blocks, config);
+            proc->process(grid->get_writer(), notifier, transport_blocks, config.clone());
 
             // Wait for notifier before starting next PDSCH transmission.
             notifier.wait_for_finished();

@@ -13,9 +13,9 @@
 
 namespace fmt {
 
-/// \brief Custom formatter for \c pdsch_processor::codeword_description.
+/// \brief Custom formatter for \c pdsch_tx_codeword_parameters.
 template <>
-struct formatter<ocudu::pdsch_processor::codeword_description> {
+struct formatter<ocudu::pdsch_tx_codeword_parameters> {
   /// Helper used to parse formatting options and format fields.
   ocudu::delimited_formatter helper;
 
@@ -29,7 +29,7 @@ struct formatter<ocudu::pdsch_processor::codeword_description> {
   }
 
   template <typename FormatContext>
-  auto format(const ocudu::pdsch_processor::codeword_description& codeword_descr, FormatContext& ctx) const
+  auto format(const ocudu::pdsch_tx_codeword_parameters& codeword_descr, FormatContext& ctx) const
   {
     helper.format_always(ctx, "mod={}", to_string(codeword_descr.modulation));
     helper.format_always(ctx, "rv={}", codeword_descr.rv);
@@ -40,9 +40,9 @@ struct formatter<ocudu::pdsch_processor::codeword_description> {
   }
 };
 
-/// \brief Custom formatter for \c pdsch_processor::pdu_t.
+/// \brief Custom formatter for \c pdsch_tx_parameters.
 template <>
-struct formatter<ocudu::pdsch_processor::pdu_t> {
+struct formatter<ocudu::pdsch_tx_parameters> {
   /// Helper used to parse formatting options and format fields.
   ocudu::delimited_formatter helper;
 
@@ -56,7 +56,7 @@ struct formatter<ocudu::pdsch_processor::pdu_t> {
   }
 
   template <typename FormatContext>
-  auto format(const ocudu::pdsch_processor::pdu_t& pdu, FormatContext& ctx) const
+  auto format(const ocudu::pdsch_tx_parameters& pdu, FormatContext& ctx) const
   {
     helper.format_always(ctx, "rnti={}", pdu.rnti);
     if (pdu.context.has_value()) {
@@ -69,7 +69,7 @@ struct formatter<ocudu::pdsch_processor::pdu_t> {
 
     helper.format_if_verbose(ctx, "n_id={}", pdu.n_id);
     helper.format_if_verbose(
-        ctx, "ref_point={}", (pdu.ref_point == ocudu::pdsch_processor::pdu_t::CRB0) ? "CRB0" : "PRB0");
+        ctx, "ref_point={}", (pdu.ref_point == ocudu::pdsch_tx_parameters::CRB0) ? "CRB0" : "PRB0");
     helper.format_if_verbose(ctx, "dmrs_type={}", (pdu.dmrs == ocudu::dmrs_config_type::type1) ? 1 : 2);
     helper.format_if_verbose(ctx, "dmrs_mask={}", pdu.dmrs_symbol_mask);
     helper.format_if_verbose(ctx, "n_scidid={}", pdu.scrambling_id);

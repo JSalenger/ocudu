@@ -37,16 +37,16 @@ public:
   }
 
   // See pdsch_processor interface for documentation.
-  void process(resource_grid_writer&                                                            grid,
-               pdsch_processor_notifier&                                                        notifier_,
-               static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data,
-               const pdsch_processor::pdu_t&                                                    pdu) override
+  void process(resource_grid_writer&                                           grid,
+               pdsch_processor_notifier&                                       notifier_,
+               static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
+               pdsch_tx_parameters_ptr                                         pdu) override
   {
     // Save original notifier.
     notifier = &notifier_;
 
     // Process.
-    processor->process(grid, *this, std::move(data), pdu);
+    processor->process(grid, *this, std::move(data), std::move(pdu));
   }
 
   /// Sets the unique pointer that will be released upon the completion of the PDSCH processing.
@@ -88,15 +88,19 @@ public:
   void process(resource_grid_writer&                                           grid,
                pdsch_processor_notifier&                                       notifier,
                static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-               const pdu_t&                                                    pdu) override
+               pdsch_tx_parameters_ptr                                         pdu) override
   {
     // Get a processor from the pool.
     auto unique_processor = pool.get();
 
     // If no processor is available.
     if (!unique_processor) {
-      logger.warning(
-          pdu.slot.sfn(), pdu.slot.slot_index(), "Insufficient number of PDSCH processors. Dropping PDSCH {:s}.", pdu);
+      logger.warning(pdu->slot.sfn(),
+                     pdu->slot.slot_index(),
+                     "Insufficient number of PDSCH processors. Dropping PDSCH {:s}.",
+                     *pdu);
+      // Release PDU handle.
+      pdu.reset();
       notifier.on_finish_processing();
       return;
     }
@@ -108,7 +112,7 @@ public:
     unique_processor->set_unique_ptr(std::move(unique_processor));
 
     // Process PDSCH.
-    processor.process(grid, notifier, std::move(data), pdu);
+    processor.process(grid, notifier, std::move(data), std::move(pdu));
   }
 
 private:

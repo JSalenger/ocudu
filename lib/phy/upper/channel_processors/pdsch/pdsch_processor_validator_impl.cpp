@@ -15,7 +15,7 @@
 using namespace ocudu;
 
 /// Checks that reserved elements do not collide with DM-RS.
-static bool check_dmrs_and_reserved_collision(const pdsch_processor::pdu_t& config)
+static bool check_dmrs_and_reserved_collision(const pdsch_tx_parameters& config)
 {
   // Create an OFDM symbol mask of all reserved elements to check it doesn't collide with the DM-RS one.
   symbol_slot_mask reserved_symbol_mask(config.dmrs_symbol_mask.size());
@@ -27,8 +27,8 @@ static bool check_dmrs_and_reserved_collision(const pdsch_processor::pdu_t& conf
   return reserved_symbol_mask.any();
 }
 
-error_type<std::string> pdsch_processor_validator_impl::is_valid(const pdsch_processor::pdu_t& pdu,
-                                                                 unsigned cell_bandwidth_prbs) const
+error_type<std::string> pdsch_processor_validator_impl::is_valid(const pdsch_tx_parameters& pdu,
+                                                                 unsigned                   cell_bandwidth_prbs) const
 {
   using namespace units::literals;
 

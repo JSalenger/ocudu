@@ -22,6 +22,7 @@
 
 #include "ocudu/phy/upper/channel_processors/pdcch/pdcch_processor.h"
 #include "ocudu/phy/upper/channel_processors/pdsch/pdsch_processor.h"
+#include "ocudu/phy/upper/channel_processors/pdsch/pdsch_tx_parameters.h"
 #include "ocudu/phy/upper/channel_processors/ssb/ssb_processor.h"
 #include "ocudu/phy/upper/signal_processors/nzp_csi_rs/nzp_csi_rs_generator.h"
 #include "ocudu/phy/upper/signal_processors/prs/prs_generator_configuration.h"
@@ -46,8 +47,8 @@ public:
   ///
   /// \param[in]     data      Contains the PDSCH transport blocks.
   /// \param[in]     pdu       PDSCH PDU to process.
-  virtual void process_pdsch(static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data,
-                             const pdsch_processor::pdu_t&                                                    pdu) = 0;
+  virtual void process_pdsch(static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
+                             pdsch_tx_parameters_ptr                                         pdu) = 0;
 
   /// \brief Process the given SSB PDU.
   ///
@@ -190,7 +191,7 @@ public:
   /// \brief Validates PDSCH processor configuration parameters.
   /// \param[in] cell_bandwidth_prbs Carrier bandwidth in PRBs based on common subcarrier spacing.
   /// \return A success if the parameters contained in \c pdu are supported, an error message otherwise.
-  virtual error_type<std::string> is_valid(const pdsch_processor::pdu_t& pdu, unsigned cell_bandwidth_prbs) const = 0;
+  virtual error_type<std::string> is_valid(const pdsch_tx_parameters& pdu, unsigned cell_bandwidth_prbs) const = 0;
 
   /// \brief Validates NZP-CSI-RS generator configuration parameters.
   /// \return A success if the parameters contained in \c config are supported, an error message otherwise.

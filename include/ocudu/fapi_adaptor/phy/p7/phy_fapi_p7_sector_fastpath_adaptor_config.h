@@ -58,6 +58,8 @@ struct phy_fapi_p7_sector_fastpath_adaptor_config {
   /// at DL-clock slot p + k_mac. The adaptor passes it to the PHY as the PDU slot offset, and reports the
   /// RACH.indication occasion slot in the UE UL frame.
   unsigned ntn_k_mac_slots = 0;
+  /// Number of downlink processors of the sector upper PHY.
+  unsigned nof_dl_processors = 0;
 };
 
 /// PHY-FAPI P7 sector fastpath adaptor dependencies.

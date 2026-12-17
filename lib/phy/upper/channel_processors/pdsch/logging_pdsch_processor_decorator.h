@@ -31,14 +31,14 @@ public:
   void process(resource_grid_writer&                                           grid,
                pdsch_processor_notifier&                                       notifier_,
                static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data_,
-               const pdu_t&                                                    pdu_) override
+               pdsch_tx_parameters_ptr                                         pdu_) override
   {
     notifier = &notifier_;
     data     = shared_transport_block(data_.front());
-    pdu      = pdu_;
+    pdu      = std::move(pdu_);
 
     start = std::chrono::steady_clock::now();
-    processor->process(grid, *this, std::move(data_), pdu);
+    processor->process(grid, *this, std::move(data_), pdu.clone());
   }
 
 private:
@@ -48,29 +48,29 @@ private:
     auto end = std::chrono::steady_clock::now();
 
     // Only print if it is allowed.
-    if (enable_logging_broadcast || !is_broadcast_rnti(pdu.rnti)) {
+    if (enable_logging_broadcast || !is_broadcast_rnti(pdu->rnti)) {
       // Get elapsed time.
       std::chrono::nanoseconds time_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
 
       if (logger.debug.enabled()) {
         // Detailed log information, including a list of all PDU fields.
-        logger.debug(pdu.slot.sfn(),
-                     pdu.slot.slot_index(),
+        logger.debug(pdu->slot.sfn(),
+                     pdu->slot.slot_index(),
                      data.get_buffer().data(),
                      data.get_buffer().size(),
                      "PDSCH: {:s} tbs={} {}\n  {:n}",
-                     pdu,
+                     *pdu,
                      data.get_buffer().size(),
                      time_ns,
-                     pdu);
+                     *pdu);
       } else {
         // Single line log entry.
-        logger.info(pdu.slot.sfn(),
-                    pdu.slot.slot_index(),
+        logger.info(pdu->slot.sfn(),
+                    pdu->slot.slot_index(),
                     data.get_buffer().data(),
                     data.get_buffer().size(),
                     "PDSCH: {:s} tbs={} {}",
-                    pdu,
+                    *pdu,
                     data.get_buffer().size(),
                     time_ns);
       }
@@ -86,6 +86,9 @@ private:
     // Release ownership of the TB buffer.
     data.release();
 
+    // Release the PDU handle.
+    pdu.reset();
+
     // Notify original callback. Processor will be available after returning.
     notifier_->on_finish_processing();
   }
@@ -95,7 +98,7 @@ private:
   std::unique_ptr<pdsch_processor>                   processor;
   pdsch_processor_notifier*                          notifier;
   shared_transport_block                             data;
-  pdu_t                                              pdu;
+  pdsch_tx_parameters_ptr                            pdu;
   std::chrono::time_point<std::chrono::steady_clock> start;
 };
 

@@ -17,6 +17,7 @@
 #include "ocudu/fapi_adaptor/uci_part2_correspondence_repository.h"
 #include "ocudu/ocudulog/logger.h"
 #include "ocudu/phy/upper/channel_processors/pdsch/pdsch_processor.h"
+#include "ocudu/phy/upper/channel_processors/pdsch/pdsch_tx_parameters.h"
 #include "ocudu/phy/upper/downlink_processor.h"
 #include "ocudu/phy/upper/uplink_pdu_slot_repository.h"
 #include "ocudu/ran/prach/rach_config_common.h"
@@ -52,6 +53,8 @@ struct fapi_to_phy_fastpath_translator_config {
   std::vector<uint8_t> prach_ports;
   /// NTN k_mac in slots at the cell SCS; zero for terrestrial cells.
   unsigned ntn_k_mac_slots = 0;
+  /// Number of downlink processors of the sector upper PHY.
+  unsigned nof_dl_processors = 0;
 };
 
 /// FAPI-to-PHY fastpath translator dependencies.
@@ -168,8 +171,8 @@ class fapi_to_phy_fastpath_translator : public fapi::p7_requests_gateway, public
   ///
   /// Stores the PDSCH PDUs for later processing.
   struct pdsch_pdu_repository {
-    slot_point                                                     slot;
-    static_vector<pdsch_processor::pdu_t, MAX_PDSCH_PDUS_PER_SLOT> pdus;
+    slot_point                                                      slot;
+    static_vector<pdsch_tx_parameters_ptr, MAX_PDSCH_PDUS_PER_SLOT> pdus;
 
     /// Returns true if the repository is empty, otherwise false.
     bool empty() const { return pdus.empty(); }
@@ -277,7 +280,9 @@ private:
   const static_vector<uint8_t, MAX_PORTS> prach_ports;
   /// NTN k_mac offset, in slots at the cell SCS. Zero for terrestrial.
   const unsigned ntn_k_mac_slots;
-  /// PDSCH PDU repository.
+  /// PDSCH PDU pool.
+  pdsch_tx_parameters_pool pdsch_pdu_pool;
+  /// PDSCH PDU repository for one slot.
   pdsch_pdu_repository pdsch_repository;
 
   static_assert(std::atomic<decltype(current_slot_point)>::is_always_lock_free);

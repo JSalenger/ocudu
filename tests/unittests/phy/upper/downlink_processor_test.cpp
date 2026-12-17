@@ -22,6 +22,9 @@ using namespace ocudu;
 
 static ocudulog::basic_logger& logger = ocudulog::fetch_basic_logger("PHY");
 
+/// PDSCH transmission parameters pool, large enough for every PDSCH a test case processes.
+static pdsch_tx_parameters_pool pdsch_pool(4);
+
 static shared_resource_grid get_dummy_grid()
 {
   static resource_grid_reader_spy rg_reader_spy;
@@ -82,7 +85,7 @@ TEST(downlinkProcessorTest, worksInOrder)
   dl_processor->process_pdcch(pdu);
 
   std::vector<uint8_t> pdsch_data = {1, 2, 3, 4};
-  dl_processor->process_pdsch({shared_transport_block(pdsch_data)}, {});
+  dl_processor->process_pdsch({shared_transport_block(pdsch_data)}, pdsch_pool.get());
   dl_processor->process_nzp_csi_rs({});
 
   unsigned task_count = 0;
@@ -146,7 +149,7 @@ TEST(downlinkProcessorTest, finishIsCalledBeforeProcessingPdus)
   pdu.dci.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(make_single_port());
   dl_processor->process_pdcch(pdu);
   std::vector<uint8_t> data = {1, 2, 3, 4};
-  dl_processor->process_pdsch({shared_transport_block(data)}, {});
+  dl_processor->process_pdsch({shared_transport_block(data)}, pdsch_pool.get());
   dl_processor->process_nzp_csi_rs({});
   dl_processor->process_prs({});
 
@@ -204,7 +207,7 @@ TEST(downlinkProcessorTest, twoConsecutiveSlots)
   pdu.dci.precoding_and_beamforming = precoding_beamforming_configuration::make_wideband(make_single_port());
   dl_processor->process_pdcch(pdu);
   std::vector<uint8_t> data = {1, 2, 3, 4};
-  dl_processor->process_pdsch({shared_transport_block(data)}, {});
+  dl_processor->process_pdsch({shared_transport_block(data)}, pdsch_pool.get());
   dl_processor->process_nzp_csi_rs({});
   ASSERT_TRUE(!gw.sent);
 
@@ -220,7 +223,7 @@ TEST(downlinkProcessorTest, twoConsecutiveSlots)
 
   dl_processor->process_ssb({});
   dl_processor->process_pdcch(pdu);
-  dl_processor->process_pdsch({shared_transport_block(data)}, {});
+  dl_processor->process_pdsch({shared_transport_block(data)}, pdsch_pool.get());
   dl_processor->process_nzp_csi_rs({});
   ASSERT_FALSE(gw.sent);
 

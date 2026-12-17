@@ -124,11 +124,11 @@ public:
   }
 
   // See downlink_processor interface for documentation.
-  void process_pdsch(static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data,
-                     const pdsch_processor::pdu_t&                                                    pdu) override
+  void process_pdsch(static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
+                     pdsch_tx_parameters_ptr                                         pdu) override
   {
     if (base_processor.is_valid()) {
-      base_processor->process_pdsch(data, pdu);
+      base_processor->process_pdsch(data, std::move(pdu));
     }
   }
 

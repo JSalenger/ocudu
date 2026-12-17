@@ -35,7 +35,7 @@ public:
   void process(resource_grid_writer&                                           grid,
                pdsch_processor_notifier&                                       notifier,
                static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-               const pdu_t&                                                    pdu) override;
+               pdsch_tx_parameters_ptr                                         pdu) override;
 
 private:
   /// \brief Encodes a codeword as per TS38.212 Section 7.2.
@@ -46,14 +46,17 @@ private:
   /// \param[in]     Nre         Indicates the number of resource elements used for PDSCH mapping.
   /// \param[in]     pdu         Provides the PDSCH processor PDU.
   /// \return A view of the encoded codeword.
-  const bit_buffer&
-  encode(span<const uint8_t> data, unsigned codeword_id, unsigned nof_layers, unsigned Nre, const pdu_t& pdu);
+  const bit_buffer& encode(span<const uint8_t>        data,
+                           unsigned                   codeword_id,
+                           unsigned                   nof_layers,
+                           unsigned                   Nre,
+                           const pdsch_tx_parameters& pdu);
 
   /// \brief Modulates a PDSCH transmission as per TS38.211 Section 7.3.1.
   /// \param[out] grid          Resource grid writer interface.
   /// \param[in] temp_codewords Provides the encoded codewords.
   /// \param[in] pdu            Provides the PDSCH processor PDU.
-  void modulate(resource_grid_writer& grid, span<const bit_buffer> temp_codewords, const pdu_t& pdu);
+  void modulate(resource_grid_writer& grid, span<const bit_buffer> temp_codewords, const pdsch_tx_parameters& pdu);
 
   std::unique_ptr<pdsch_encoder>                                  encoder;
   std::unique_ptr<pdsch_modulator>                                modulator;

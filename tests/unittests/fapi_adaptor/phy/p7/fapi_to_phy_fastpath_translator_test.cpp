@@ -56,7 +56,7 @@ public:
     return default_success_t();
   }
   error_type<std::string> is_valid(const pdcch_processor::pdu_t& pdu) const override { return default_success_t(); }
-  error_type<std::string> is_valid(const pdsch_processor::pdu_t& pdu, unsigned cell_bandwidth_prbs) const override
+  error_type<std::string> is_valid(const pdsch_tx_parameters& pdu, unsigned cell_bandwidth_prbs) const override
   {
     return default_success_t();
   }
@@ -260,7 +260,7 @@ protected:
   error_indication_notifier_spy          error_notifier_spy;
   manual_task_worker                     worker;
   fapi_to_phy_fastpath_translator_config config =
-      {sector_id, headroom_in_slots, false, scs, prach_cfg, carrier_cfg, {0}};
+      {sector_id, headroom_in_slots, false, scs, prach_cfg, carrier_cfg, {0}, 0, 1};
   fapi_to_phy_fastpath_translator_dependencies dependencies = {
       ocudulog::fetch_basic_logger("FAPI"),
       dl_processor_pool,
@@ -467,7 +467,7 @@ TEST_F(fapi_to_phy_translator_fixture,
 TEST_F(fapi_to_phy_translator_fixture, empty_ul_tti_generates_request_when_allow_request_on_empty_slot_is_enabled)
 {
   fapi_to_phy_fastpath_translator translator_allow(
-      {sector_id, headroom_in_slots, true, scs, prach_cfg, carrier_cfg, {0}},
+      {sector_id, headroom_in_slots, true, scs, prach_cfg, carrier_cfg, {0}, 0, 1},
       {ocudulog::fetch_basic_logger("FAPI"),
        dl_processor_pool,
        rg_pool,

@@ -95,8 +95,8 @@ private:
   void process_pdcch(const pdcch_processor::pdu_t& pdu) override;
 
   // See interface for documentation.
-  void process_pdsch(static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data,
-                     const pdsch_processor::pdu_t&                                                    pdu) override;
+  void process_pdsch(static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
+                     pdsch_tx_parameters_ptr                                         pdu) override;
 
   // See interface for documentation.
   void process_ssb(const ssb_processor::pdu_t& pdu) override;
@@ -145,14 +145,14 @@ private:
 
   /// Holds the PDSCH processor arguments.
   struct pdsch_proc_args {
-    pdsch_proc_args(const pdsch_processor::pdu_t&                                                    pdu_,
-                    static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data_) :
-      pdu(pdu_), data(std::move(data_))
+    pdsch_proc_args(pdsch_tx_parameters_ptr                                         pdu_,
+                    static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data_) :
+      pdu(std::move(pdu_)), data(std::move(data_))
     {
     }
 
-    pdsch_processor::pdu_t                                                           pdu;
-    static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> data;
+    pdsch_tx_parameters_ptr                                         pdu;
+    static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data;
   };
 
   /// Sends the resource grid and updates the processor state to allow configuring a new resource grid.

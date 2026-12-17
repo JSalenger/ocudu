@@ -27,18 +27,18 @@ using namespace ocudu;
 void pdsch_processor_impl::process(resource_grid_writer&                                           grid,
                                    pdsch_processor_notifier&                                       notifier,
                                    static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-                                   const pdsch_processor::pdu_t&                                   pdu)
+                                   pdsch_tx_parameters_ptr                                         pdu)
 {
   // Assert PDU.
   [[maybe_unused]] std::string msg;
   ocudu_assert(handle_validation(msg,
                                  pdsch_processor_validator_impl().is_valid(
-                                     pdu, divide_ceil(grid.get_nof_subc(), NOF_SUBCARRIERS_PER_RB))),
+                                     *pdu, divide_ceil(grid.get_nof_subc(), NOF_SUBCARRIERS_PER_RB))),
                "{}",
                msg);
 
   // Number of layers from the precoding and beamforming configuration.
-  unsigned nof_layers = pdu.precoding_and_beamforming.get_nof_layers();
+  unsigned nof_layers = pdu->precoding_and_beamforming.get_nof_layers();
 
   // Number of codewords.
   unsigned nof_codewords = data.size();
@@ -52,7 +52,7 @@ void pdsch_processor_impl::process(resource_grid_writer&                        
   unsigned nof_layers_cw1 = nof_layers - nof_layers_cw0;
 
   // Calculate the number of resource elements used to map PDSCH on the grid. Common for all codewords.
-  unsigned nof_re_pdsch = pdsch_compute_nof_data_re(pdu);
+  unsigned nof_re_pdsch = pdsch_compute_nof_data_re(*pdu);
 
   // Prepare encoded codewords.
   static_vector<bit_buffer, pdsch_constants::MAX_NOF_CODEWORDS> codewords;
@@ -60,31 +60,34 @@ void pdsch_processor_impl::process(resource_grid_writer&                        
   // Encode each codeword.
   for (unsigned codeword_id = 0; codeword_id != nof_codewords; ++codeword_id) {
     unsigned          nof_layers_cw = (codeword_id == 0) ? nof_layers_cw0 : nof_layers_cw1;
-    const bit_buffer& codeword = encode(data[codeword_id].get_buffer(), codeword_id, nof_layers_cw, nof_re_pdsch, pdu);
+    const bit_buffer& codeword = encode(data[codeword_id].get_buffer(), codeword_id, nof_layers_cw, nof_re_pdsch, *pdu);
 
     codewords.emplace_back(codeword);
   }
 
   // Modulate codewords.
-  modulate(grid, codewords, pdu);
+  modulate(grid, codewords, *pdu);
 
-  if (pdu.ptrs) {
+  if (pdu->ptrs) {
     // Prepare PT-RS configuration and generate.
-    pdsch_process_ptrs(grid, *ptrs, pdu);
+    pdsch_process_ptrs(grid, *ptrs, *pdu);
   }
 
   // Prepare DM-RS configuration and generate.
-  pdsch_process_dmrs(grid, *dmrs, pdu);
+  pdsch_process_dmrs(grid, *dmrs, *pdu);
+
+  // Release the handle before notifying.
+  pdu.reset();
 
   // Notify the end of the processing.
   notifier.on_finish_processing();
 }
 
-const bit_buffer& pdsch_processor_impl::encode(span<const uint8_t> data,
-                                               unsigned            codeword_id,
-                                               unsigned            nof_layers,
-                                               unsigned            Nre,
-                                               const pdu_t&        pdu)
+const bit_buffer& pdsch_processor_impl::encode(span<const uint8_t>        data,
+                                               unsigned                   codeword_id,
+                                               unsigned                   nof_layers,
+                                               unsigned                   Nre,
+                                               const pdsch_tx_parameters& pdu)
 {
   // Select codeword specific parameters.
   unsigned             rv              = pdu.codewords[codeword_id].rv;
@@ -120,7 +123,9 @@ const bit_buffer& pdsch_processor_impl::encode(span<const uint8_t> data,
   return temp_packed_codewords[codeword_id];
 }
 
-void pdsch_processor_impl::modulate(resource_grid_writer& grid, span<const bit_buffer> codewords, const pdu_t& pdu)
+void pdsch_processor_impl::modulate(resource_grid_writer&      grid,
+                                    span<const bit_buffer>     codewords,
+                                    const pdsch_tx_parameters& pdu)
 {
   // Number of codewords in this transmission.
   unsigned nof_codewords = codewords.size();

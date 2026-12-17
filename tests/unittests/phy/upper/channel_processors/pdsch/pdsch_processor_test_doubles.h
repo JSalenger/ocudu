@@ -19,9 +19,10 @@ public:
   void process(resource_grid_writer&                                           grid,
                pdsch_processor_notifier&                                       notifier,
                static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-               const pdu_t&                                                    pdu) override
+               pdsch_tx_parameters_ptr                                         pdu) override
   {
     process_method_called = true;
+    pdu.reset();
     notifier.on_finish_processing();
   }
 
@@ -32,7 +33,16 @@ public:
 class pdsch_processor_notifier_spy : public pdsch_processor_notifier
 {
 public:
-  void on_finish_processing() override { finished = true; }
+  void set_pdu_handle(const pdsch_tx_parameters_ptr& pdu) { pdu_handle = &pdu; }
+
+  void on_finish_processing() override
+  {
+    if (pdu_handle) {
+      released_on_finish = pdu_handle->unique();
+    }
+
+    finished = true;
+  }
 
   void wait_for_finished()
   {
@@ -41,10 +51,18 @@ public:
     }
   }
 
-  void reset() { finished = false; }
+  void reset()
+  {
+    finished           = false;
+    released_on_finish = false;
+  }
+
+  bool pdu_released_on_finish() const { return released_on_finish; }
 
 private:
-  std::atomic<bool> finished = {};
+  const pdsch_tx_parameters_ptr* pdu_handle         = nullptr;
+  std::atomic<bool>              released_on_finish = {};
+  std::atomic<bool>              finished           = {};
 };
 
 } // namespace ocudu

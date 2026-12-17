@@ -168,31 +168,34 @@ protected:
     dmrs_port_mask dmrs_ports(DMRS_MAX_NPORTS);
     dmrs_ports.fill(0, nof_layers);
 
-    pdu = pdsch_processor::pdu_t{.context                     = std::nullopt,
-                                 .slot                        = slot_point(subcarrier_spacing::kHz30, 0),
-                                 .rnti                        = to_rnti(0x4601),
-                                 .bwp_size_rb                 = nof_prb,
-                                 .bwp_start_rb                = 0,
-                                 .cp                          = cyclic_prefix::NORMAL,
-                                 .codewords                   = {},
-                                 .n_id                        = 77,
-                                 .ref_point                   = pdsch_processor::pdu_t::CRB0,
-                                 .dmrs_symbol_mask            = dmrs_mask,
-                                 .dmrs                        = dmrs_config_type::type1,
-                                 .scrambling_id               = 77,
-                                 .n_scid                      = false,
-                                 .nof_cdm_groups_without_data = nof_cdm_groups,
-                                 .dmrs_ports                  = dmrs_ports,
-                                 .freq_alloc                  = rb_allocation::make_type1(0, nof_prb),
-                                 .start_symbol_index          = start_symbol,
-                                 .nof_symbols                 = nof_symbols,
-                                 .tbs_lbrm                    = units::bytes(ldpc::MAX_CODEBLOCK_SIZE / 8),
-                                 .reserved                    = {},
-                                 .ptrs                        = std::nullopt,
-                                 .ratio_pdsch_dmrs_to_sss_dB  = 0.0F,
-                                 .ratio_pdsch_data_to_sss_dB  = 3.0F,
-                                 .precoding_and_beamforming =
-                                     precoding_beamforming_configuration::make_wideband(make_dense_matrix(nof_layers))};
+    pdu = pdsch_pool.get();
+    report_fatal_error_if_not(pdu, "PDSCH transmission parameters pool is exhausted.");
+
+    *pdu = pdsch_tx_parameters{.context                     = std::nullopt,
+                               .slot                        = slot_point(subcarrier_spacing::kHz30, 0),
+                               .rnti                        = to_rnti(0x4601),
+                               .bwp_size_rb                 = nof_prb,
+                               .bwp_start_rb                = 0,
+                               .cp                          = cyclic_prefix::NORMAL,
+                               .codewords                   = {},
+                               .n_id                        = 77,
+                               .ref_point                   = pdsch_tx_parameters::CRB0,
+                               .dmrs_symbol_mask            = dmrs_mask,
+                               .dmrs                        = dmrs_config_type::type1,
+                               .scrambling_id               = 77,
+                               .n_scid                      = false,
+                               .nof_cdm_groups_without_data = nof_cdm_groups,
+                               .dmrs_ports                  = dmrs_ports,
+                               .freq_alloc                  = rb_allocation::make_type1(0, nof_prb),
+                               .start_symbol_index          = start_symbol,
+                               .nof_symbols                 = nof_symbols,
+                               .tbs_lbrm                    = units::bytes(ldpc::MAX_CODEBLOCK_SIZE / 8),
+                               .reserved                    = {},
+                               .ptrs                        = std::nullopt,
+                               .ratio_pdsch_dmrs_to_sss_dB  = 0.0F,
+                               .ratio_pdsch_data_to_sss_dB  = 3.0F,
+                               .precoding_and_beamforming =
+                                   precoding_beamforming_configuration::make_wideband(make_dense_matrix(nof_layers))};
 
     add_codeword(cw_params.first, pdsch_get_codeword_layers(nof_layers, 0).length());
     add_codeword(cw_params.second, pdsch_get_codeword_layers(nof_layers, 1).length());
@@ -209,11 +212,11 @@ protected:
     tbs_config.nof_layers                   = nof_layers_cw;
     tbs_config.nof_symb_sh                  = nof_symbols;
     tbs_config.nof_dmrs_prb =
-        get_nof_re_per_prb(dmrs_config_type::type1) * pdu.dmrs_symbol_mask.count() * nof_cdm_groups;
+        get_nof_re_per_prb(dmrs_config_type::type1) * pdu->dmrs_symbol_mask.count() * nof_cdm_groups;
     units::bytes tbs = tbs_calculator_calculate(tbs_config);
 
-    unsigned i_cw = pdu.codewords.size();
-    pdu.codewords.push_back(
+    unsigned i_cw = pdu->codewords.size();
+    pdu->codewords.push_back(
         {mcs.modulation, i_cw, get_ldpc_base_graph(mcs.get_normalised_target_code_rate(), tbs.to_bits())});
 
     std::uniform_int_distribution<unsigned> dist(0, 255);
@@ -228,13 +231,14 @@ protected:
         create_resource_grid_factory()->create(nof_ports, MAX_NSYMB_PER_SLOT, nof_subc);
     grid->set_all_zero();
 
-    static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS> tbs;
+    static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> tbs;
     for (const std::vector<uint8_t>& tb : data) {
       tbs.emplace_back(tb);
     }
 
     pdsch_processor_notifier_spy notifier;
-    processor.process(grid->get_writer(), notifier, tbs, pdu);
+    // Each run gets its own reference, so the PDU stays available for the next run.
+    processor.process(grid->get_writer(), notifier, tbs, pdu.clone());
     notifier.wait_for_finished();
     return grid;
   }
@@ -248,8 +252,10 @@ protected:
   static std::unique_ptr<task_worker_pool<queue_policy>>          worker_pool;
   static std::unique_ptr<task_worker_pool_executor<queue_policy>> executor;
 
+  /// PDSCH transmission parameters pool. Declared before the PDU, so that it outlives it.
+  pdsch_tx_parameters_pool pdsch_pool{1};
   /// PDSCH transmission with two codewords on overlapping ports.
-  pdsch_processor::pdu_t pdu;
+  pdsch_tx_parameters_ptr pdu;
   /// Transport block of each codeword.
   std::array<std::vector<uint8_t>, pdsch_constants::MAX_NOF_CODEWORDS> data;
 };
@@ -271,7 +277,7 @@ TEST_P(PdschProcessorOverlapFixture, FlexibleVsGeneric)
   unsigned batch_length = std::get<2>(GetParam());
 
   // The dense precoding matrix maps both codewords onto all ports.
-  ASSERT_TRUE(pdsch_codewords_overlap(pdu.precoding_and_beamforming, 2));
+  ASSERT_TRUE(pdsch_codewords_overlap(pdu->precoding_and_beamforming, 2));
 
   std::unique_ptr<pdsch_processor> generic = generic_factory->create();
   ASSERT_NE(generic, nullptr);

@@ -29,7 +29,7 @@ public:
   void process(resource_grid_writer&                                           grid,
                pdsch_processor_notifier&                                       notifier_,
                static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS> data,
-               const pdu_t&                                                    pdu) override
+               pdsch_tx_parameters_ptr                                         pdu) override
   {
     // Save reference to the notifier for this transmission. It must be nullptr to ensure that the processor was
     // released from previous processing.
@@ -39,14 +39,14 @@ public:
     // Prepare transmission.
     start_time                       = std::chrono::steady_clock::now();
     elapsed_completion_and_return_ns = {};
-    slot                             = pdu.slot;
+    slot                             = pdu->slot;
     tbs                              = units::bytes(data.front().get_buffer().size());
 
     // Use scoped resource usage class to measure CPU usage of this block.
     resource_usage_utils::measurements measurements;
     {
       resource_usage_utils::scoped_resource_usage rusage_tracker(measurements);
-      base->process(grid, *this, data, pdu);
+      base->process(grid, *this, data, std::move(pdu));
     }
     self_cpu_usage_ns.store(measurements.duration.count(), std::memory_order_relaxed);
     elapsed_completion_and_return_ns |=

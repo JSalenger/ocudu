@@ -97,7 +97,7 @@ public:
     return ssb->is_valid(pdu, cell_bandwidth_prbs);
   }
   error_type<std::string> is_valid(const pdcch_processor::pdu_t& pdu) const override { return pdcch->is_valid(pdu); }
-  error_type<std::string> is_valid(const pdsch_processor::pdu_t& pdu, unsigned cell_bandwidth_prbs) const override
+  error_type<std::string> is_valid(const pdsch_tx_parameters& pdu, unsigned cell_bandwidth_prbs) const override
   {
     return pdsch->is_valid(pdu, cell_bandwidth_prbs);
   }

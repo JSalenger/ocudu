@@ -21,6 +21,7 @@
 #include "ocudu/phy/support/prach_buffer_context.h"
 #include "ocudu/phy/support/resource_grid_pool.h"
 #include "ocudu/phy/support/shared_resource_grid.h"
+#include "ocudu/phy/upper/channel_processors/pdsch/pdsch_tx_parameters.h"
 #include "ocudu/phy/upper/channel_processors/prach/prach_detector.h"
 #include "ocudu/phy/upper/downlink_processor.h"
 #include "ocudu/phy/upper/uplink_pdu_slot_repository.h"
@@ -46,6 +47,15 @@ public:
 /// notifier.
 static error_notifier_dummy dummy_error_notifier;
 
+/// Returns the PDSCH PDU pool capacity for the given number of downlink processors.
+static unsigned get_pdsch_pdu_pool_capacity(unsigned nof_dl_processors)
+{
+  ocudu_assert(nof_dl_processors > 0, "Invalid number of downlink processors.");
+
+  // Each downlink processor holds the PDSCH PDUs of one slot until their processing finishes.
+  return MAX_PDSCH_PDUS_PER_SLOT * nof_dl_processors;
+}
+
 fapi_to_phy_fastpath_translator::fapi_to_phy_fastpath_translator(
     const fapi_to_phy_fastpath_translator_config& config,
     fapi_to_phy_fastpath_translator_dependencies  dependencies) :
@@ -69,7 +79,8 @@ fapi_to_phy_fastpath_translator::fapi_to_phy_fastpath_translator(
   prach_cfg(config.prach_cfg),
   carrier_cfg(config.carrier_cfg),
   prach_ports(config.prach_ports.begin(), config.prach_ports.end()),
-  ntn_k_mac_slots(config.ntn_k_mac_slots)
+  ntn_k_mac_slots(config.ntn_k_mac_slots),
+  pdsch_pdu_pool(get_pdsch_pdu_pool_capacity(config.nof_dl_processors))
 {
   ocudu_assert(pm_repo, "Invalid precoding codebook repository");
   ocudu_assert(part2_repo, "Invalid UCI Part2 repository");
@@ -123,7 +134,7 @@ namespace {
 /// Helper struct to store the downlink channel PHY PDUs.
 struct downlink_pdus {
   static_vector<pdcch_processor::pdu_t, MAX_DL_PDCCH_PDUS_PER_SLOT>       pdcch;
-  static_vector<pdsch_processor::pdu_t, MAX_PDSCH_PDUS_PER_SLOT>          pdsch;
+  static_vector<pdsch_tx_parameters_ptr, MAX_PDSCH_PDUS_PER_SLOT>         pdsch;
   static_vector<ssb_processor::pdu_t, MAX_SSB_PER_SLOT>                   ssb;
   static_vector<nzp_csi_rs_generator::config_t, MAX_CSI_RS_PDUS_PER_SLOT> csi_rs;
   static_vector<prs_generator_configuration, MAX_PRS_PDUS_PER_SLOT>       prs;
@@ -173,6 +184,7 @@ generate_csi_re_pattern_list(span<const fapi::dl_csi_rs_pdu> csi_rs_pdus, uint16
 /// \note If a PDU fails the validation, the whole DL_TTI.request message is dropped.
 static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_tti_request&   msg,
                                                                  const downlink_pdu_validator& dl_pdu_validator,
+                                                                 pdsch_tx_parameters_pool&     pdsch_pool,
                                                                  ocudulog::basic_logger&       logger,
                                                                  subcarrier_spacing            scs_common,
                                                                  uint16_t                      cell_bandwidth_prb,
@@ -222,9 +234,14 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
   }
 
   for (const auto& pdsch_pdu : msg.pdsch_pdus) {
-    pdsch_processor::pdu_t& pdsch = pdus.pdsch.emplace_back();
-    convert_pdsch_fapi_to_phy(pdsch, pdsch_pdu, msg.slot, csi_re_patterns, pm_repo);
-    if (error_type<std::string> phy_pdsch_validator = dl_pdu_validator.is_valid(pdsch, cell_bandwidth_prb);
+    pdsch_tx_parameters_ptr pdsch = pdsch_pool.get();
+    if (!pdsch) {
+      logger.warning("Sector#{}: PDSCH PDU pool exhausted.", sector_id);
+      return make_unexpected(default_error_t{});
+    }
+
+    convert_pdsch_fapi_to_phy(*pdsch, pdsch_pdu, msg.slot, csi_re_patterns, pm_repo);
+    if (error_type<std::string> phy_pdsch_validator = dl_pdu_validator.is_valid(*pdsch, cell_bandwidth_prb);
         !phy_pdsch_validator.has_value()) {
       logger.warning("Sector#{}: Skipping DL_TTI.request: PDSCH PDU flagged as invalid by the Upper PHY with the "
                      "following error\n    {}",
@@ -232,6 +249,8 @@ static expected<downlink_pdus> translate_dl_tti_pdus_to_phy_pdus(const fapi::dl_
                      phy_pdsch_validator.error());
       return make_unexpected(default_error_t{});
     }
+
+    pdus.pdsch.push_back(std::move(pdsch));
   }
 
   for (const auto& ssb_pdu : msg.ssb_pdus) {
@@ -315,7 +334,7 @@ void fapi_to_phy_fastpath_translator::send_dl_tti_request(const fapi::dl_tti_req
 
   // Translate the downlink PDUs.
   expected<downlink_pdus> pdus = translate_dl_tti_pdus_to_phy_pdus(
-      msg, dl_pdu_validator, logger, scs_common, carrier_cfg.dl_grid_size, *pm_repo, sector_id);
+      msg, dl_pdu_validator, pdsch_pdu_pool, logger, scs_common, carrier_cfg.dl_grid_size, *pm_repo, sector_id);
 
   // Raise invalid format error.
   if (!pdus.has_value()) {
@@ -337,8 +356,8 @@ void fapi_to_phy_fastpath_translator::send_dl_tti_request(const fapi::dl_tti_req
   for (const auto& prs : pdus.value().prs) {
     controller->process_prs(prs);
   }
-  for (const auto& pdsch : pdus.value().pdsch) {
-    pdsch_repository.pdus.push_back(pdsch);
+  for (auto& pdsch : pdus.value().pdsch) {
+    pdsch_repository.pdus.push_back(std::move(pdsch));
   }
 
   l1_dl_tracer << trace_event("dl_tti_request", tp);
@@ -726,9 +745,8 @@ void fapi_to_phy_fastpath_translator::send_tx_data_request(const fapi::tx_data_r
 
   for (unsigned i = 0, e = msg.pdus.size(); i != e; ++i) {
     // Process PDSCH.
-    controller->process_pdsch(
-        static_vector<shared_transport_block, pdsch_processor::MAX_NOF_TRANSPORT_BLOCKS>{msg.pdus[i].pdu},
-        pdsch_repository.pdus[i]);
+    controller->process_pdsch(static_vector<shared_transport_block, MAX_NOF_TRANSPORT_BLOCKS>{msg.pdus[i].pdu},
+                              std::move(pdsch_repository.pdus[i]));
   }
 
   // All the PDSCH PDUs have been processed. Clear the repository.

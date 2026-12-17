@@ -8,6 +8,7 @@
 #include "ocudu/adt/format.h"
 #include "ocudu/fapi_adaptor/precoding_codebook_repository.h"
 #include "ocudu/ocudulog/logger.h"
+#include "ocudu/phy/upper/channel_processors/pdsch/pdsch_tx_parameters.h"
 #include "ocudu/ran/resource_allocation/vrb_to_prb.h"
 #include "ocudu/ran/sch/sch_dmrs_power.h"
 
@@ -15,7 +16,7 @@ using namespace ocudu;
 using namespace fapi_adaptor;
 
 /// Fills the reserved RE pattern list field in a PDSCH PDU.
-static void fill_reserved_re_pattern(pdsch_processor::pdu_t&     proc_pdu,
+static void fill_reserved_re_pattern(pdsch_tx_parameters&        proc_pdu,
                                      const fapi::dl_pdsch_pdu&   fapi_pdu,
                                      span<const re_pattern_list> csi_re_pattern_list)
 {
@@ -30,10 +31,10 @@ static void fill_reserved_re_pattern(pdsch_processor::pdu_t&     proc_pdu,
 }
 
 /// Fills the codewords.
-static void fill_codewords(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_pdsch_pdu& fapi_pdu)
+static void fill_codewords(pdsch_tx_parameters& proc_pdu, const fapi::dl_pdsch_pdu& fapi_pdu)
 {
   for (const auto& cw : fapi_pdu.cws) {
-    pdsch_processor::codeword_description codeword_descr;
+    pdsch_tx_codeword_parameters codeword_descr;
     codeword_descr.modulation      = static_cast<modulation_scheme>(cw.qam_mod_order);
     codeword_descr.rv              = cw.rv_index;
     codeword_descr.ldpc_base_graph = fapi_pdu.ldpc_base_graph;
@@ -58,7 +59,7 @@ static float get_power_control_offset_ss_dB(fapi::power_control_offset_ss power_
 }
 
 /// Fills the power related parameters in the PDSCH PDU.
-static void fill_power_values(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_pdsch_pdu& fapi_pdu)
+static void fill_power_values(pdsch_tx_parameters& proc_pdu, const fapi::dl_pdsch_pdu& fapi_pdu)
 {
   if (const auto* profile_nr = std::get_if<fapi::dl_pdsch_pdu::power_profile_nr>(&fapi_pdu.power_config)) {
     proc_pdu.ratio_pdsch_data_to_sss_dB = get_power_control_offset_ss_dB(profile_nr->pwr_control_offset_ss) +
@@ -74,7 +75,7 @@ static void fill_power_values(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_p
 }
 
 /// Fills the rb_allocation parameter of the PDSCH PDU.
-static void fill_rb_allocation(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_pdsch_pdu& fapi_pdu)
+static void fill_rb_allocation(pdsch_tx_parameters& proc_pdu, const fapi::dl_pdsch_pdu& fapi_pdu)
 {
   vrb_to_prb::configuration vrb_to_prb_config;
 
@@ -111,7 +112,7 @@ static void fill_rb_allocation(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_
   }
 }
 
-void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&              proc_pdu,
+void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_tx_parameters&                 proc_pdu,
                                                     const fapi::dl_pdsch_pdu&            fapi_pdu,
                                                     slot_point                           slot,
                                                     span<const re_pattern_list>          csi_re_pattern_list,
@@ -123,14 +124,15 @@ void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&     
   proc_pdu.bwp_start_rb = fapi_pdu.bwp.start();
   proc_pdu.cp           = fapi_pdu.cp;
 
+  proc_pdu.codewords.clear();
   fill_codewords(proc_pdu, fapi_pdu);
 
   proc_pdu.n_id = fapi_pdu.nid_pdsch;
 
   proc_pdu.dmrs_symbol_mask = fapi_pdu.dl_dmrs_symb_pos;
 
-  proc_pdu.ref_point = (fapi_pdu.ref_point == fapi::pdsch_ref_point_type::point_a) ? pdsch_processor::pdu_t::CRB0
-                                                                                   : pdsch_processor::pdu_t::PRB0;
+  proc_pdu.ref_point = (fapi_pdu.ref_point == fapi::pdsch_ref_point_type::point_a) ? pdsch_tx_parameters::CRB0
+                                                                                   : pdsch_tx_parameters::PRB0;
 
   proc_pdu.dmrs                        = fapi_pdu.dmrs_type;
   proc_pdu.scrambling_id               = fapi_pdu.pdsch_dmrs_scrambling_id;
@@ -146,6 +148,7 @@ void ocudu::fapi_adaptor::convert_pdsch_fapi_to_phy(pdsch_processor::pdu_t&     
 
   proc_pdu.tbs_lbrm = fapi_pdu.tb_size_lbrm;
 
+  proc_pdu.reserved.clear();
   fill_reserved_re_pattern(proc_pdu, fapi_pdu, csi_re_pattern_list);
 
   const fapi::tx_precoding_and_beamforming_pdu::prgs_info& prg = fapi_pdu.precoding_and_beamforming.prg;
