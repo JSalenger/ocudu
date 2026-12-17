@@ -16,6 +16,7 @@
 #include "ocudu/du/du_update_config_helpers.h"
 #include "ocudu/ran/tdd/tdd_ul_dl_config_formatters.h"
 #include "ocudu/scheduler/config/pucch_default_resource.h"
+#include "ocudu/scheduler/config/ran_cell_config_helper.h"
 #include "ocudu/scheduler/config/time_domain_resource_helper.h"
 #include "ocudu/scheduler/rrm/pucch_resource_manager.h"
 #include "ocudu/scheduler/rrm/srs_resource_manager_factory.h"
@@ -98,8 +99,8 @@ protected:
     // Shorten the PUCCH resources so that they do not overlap in symbols with the SRS at the tail of the slot, as the
     // DU does. Without this, the full-slot PUCCH F1 resources at the BWP edges overlap the SRS RBs.
     if (srs_enabled) {
-      pucch_helper::cap_pucch_symbols(
-          pucch_params, config_helpers::compute_max_nof_pucch_symbols(cell_req.ran.init_bwp.srs_cfg).value());
+      pucch_helper::cap_pucch_symbols(pucch_params,
+                                      config_helpers::compute_last_non_srs_symbol(cell_req.ran.init_bwp.srs_cfg));
     }
     cell_req.ran.init_bwp.pucch.resources = pucch_params;
     // A duration-2 CORESET#0 doubles the PDCCH candidate cost per aggregation level, so reduce the common SS#1

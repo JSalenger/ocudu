@@ -190,7 +190,7 @@ TEST_F(du_pxsch_repetition_resource_manager_test, when_cell_has_srs_then_pusch_r
   ran_cell_config& ran                  = cell_cfg_list.front().ran;
   ran.init_bwp.srs_cfg.srs_type_enabled = srs_type::aperiodic;
   ran.init_bwp.srs_cfg.max_nof_symbols  = 4U;
-  const unsigned last_non_srs_symbol    = config_helpers::compute_last_non_srs_symbol(ran);
+  const unsigned last_non_srs_symbol    = config_helpers::compute_last_non_srs_symbol(ran.init_bwp.srs_cfg);
   ASSERT_EQ(last_non_srs_symbol, NOF_OFDM_SYM_PER_SLOT_NORMAL_CP - 4U);
 
   const auto& common_list = ran.ul_cfg_common.init_ul_bwp.pusch_cfg_common.value().pusch_td_alloc_list;

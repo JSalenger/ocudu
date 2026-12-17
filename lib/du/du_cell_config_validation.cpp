@@ -860,7 +860,7 @@ static check_outcome check_srs_config(const du_cell_config& cell_cfg)
   // The dedicated PUCCH resources are placed starting from the first symbol of the slot, so their symbol budget must
   // leave the last symbols of the slot free for the SRS. Otherwise, the PUCCH resources at the BWP edges overlap the
   // SRS RBs, and the two are transmitted on top of each other.
-  const unsigned max_nof_pucch_symbols = config_helpers::compute_max_nof_pucch_symbols(srs_cfg).value();
+  const unsigned max_nof_pucch_symbols = config_helpers::compute_last_non_srs_symbol(srs_cfg);
   CHECK_TRUE(cell_cfg.ran.init_bwp.pucch.resources.max_nof_symbols.value() <= max_nof_pucch_symbols,
              "The cell PUCCH resources span up to {} symbols, which overlaps the last {} symbols of the slot reserved "
              "for the SRS. The PUCCH resources must be capped to {} symbols",

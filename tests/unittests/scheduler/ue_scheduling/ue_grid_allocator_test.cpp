@@ -2854,7 +2854,7 @@ TEST_P(ue_grid_allocator_pusch_repetition_aperiodic_srs_test, aperiodic_srs_in_a
   ASSERT_NE(ue_srs, srs_slot_srss.end()) << "The SRS slot does not hold the aperiodic SRS of the UE";
 
   // Each occasion ends before the SRS region, hence before the SRS of the UE.
-  const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params);
+  const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params.init_bwp.srs_cfg);
   ASSERT_LE(last_non_srs_symbol, ue_srs->symbols.start());
   for (unsigned k = rep_k2; k != static_cast<unsigned>(rep_k2 + nof_reps); ++k) {
     const ul_sched_info* occ = find_ue_pusch(u.crnti, res_grid[k].result_reader().ul().puschs());

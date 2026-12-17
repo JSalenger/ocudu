@@ -171,7 +171,7 @@ std::vector<pusch_time_domain_resource_allocation> ocudu::make_pusch_rep_td_allo
   // the SRS of a UE only after its PUSCH in the same slot.
   return make_rep_td_alloc_list<pusch_time_domain_resource_allocation>(
       cell_cfg.ul_cfg_common.init_ul_bwp.pusch_cfg_common->pusch_td_alloc_list,
-      config_helpers::compute_last_non_srs_symbol(cell_cfg),
+      config_helpers::compute_last_non_srs_symbol(cell_cfg.init_bwp.srs_cfg),
       max_nof_ul_allocs);
 }
 

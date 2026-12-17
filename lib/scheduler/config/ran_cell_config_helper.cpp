@@ -484,9 +484,8 @@ uint8_t config_helpers::compute_max_nof_candidates(aggregation_level aggr_lvl, c
   return max_nof_candidates > PDCCH_MAX_NOF_CANDIDATES_SS ? PDCCH_MAX_NOF_CANDIDATES_SS : max_nof_candidates;
 }
 
-unsigned config_helpers::compute_last_non_srs_symbol(const ran_cell_config& cell_cfg)
+unsigned config_helpers::compute_last_non_srs_symbol(const srs_builder_params& srs_cfg)
 {
-  const srs_builder_params& srs_cfg = cell_cfg.init_bwp.srs_cfg;
   if (srs_cfg.srs_type_enabled == srs_type::disabled) {
     return NOF_OFDM_SYM_PER_SLOT_NORMAL_CP;
   }
@@ -516,7 +515,7 @@ std::optional<unsigned> config_helpers::find_cg_pusch_td_res_idx(const ran_cell_
   // the one with both the lowest k2 and the most symbols among those that avoid the SRS.
 
   // Symbols left free by the SRS, which sits at the end of the slot.
-  const unsigned last_non_srs_symbol = compute_last_non_srs_symbol(cell_cfg);
+  const unsigned last_non_srs_symbol = compute_last_non_srs_symbol(cell_cfg.init_bwp.srs_cfg);
 
   // PUSCH time-domain resources are sorted by increasing k2 first, then by decreasing \c symbols.stop(), so the first
   // qualifying entry is the one with both the lowest k2 and the most symbols among those that avoid the SRS.

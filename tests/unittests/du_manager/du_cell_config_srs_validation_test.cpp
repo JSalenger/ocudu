@@ -7,6 +7,7 @@
 #include "ocudu/du/du_cell_config_validation.h"
 #include "ocudu/du/du_update_config_helpers.h"
 #include "ocudu/ran/band_helper.h"
+#include "ocudu/scheduler/config/ran_cell_config_helper.h"
 #include "ocudu/scheduler/config/scheduler_expert_config_factory.h"
 #include "fmt/format.h"
 #include <gtest/gtest.h>
@@ -38,7 +39,7 @@ make_tdd_srs_cell_config(const tdd_ul_dl_config_common& tdd_cfg, srs_type type, 
   srs_cfg.srs_period_prohib_time = srs_periodicity::sl20;
   // Keep the PUCCH resources off the SRS symbols, as the DU does.
   pucch_helper::cap_pucch_symbols(cell_cfg.ran.init_bwp.pucch.resources,
-                                  config_helpers::compute_max_nof_pucch_symbols(srs_cfg).value());
+                                  config_helpers::compute_last_non_srs_symbol(srs_cfg));
   return cell_cfg;
 }
 
@@ -140,8 +141,12 @@ TEST_P(du_cell_config_srs_symbols_validation_test, srs_symbols_of_a_slot_must_be
   const tdd_ul_dl_config_common tdd_cfg{.ref_scs = subcarrier_spacing::kHz30, .pattern1 = {10, 6, 8, 3, 0}};
   odu::du_cell_config cell_cfg = make_tdd_srs_cell_config(tdd_cfg, srs_type::periodic, GetParam().nof_srs_symbols);
   cell_cfg.ran.init_bwp.srs_cfg.max_nof_symbols = GetParam().max_nof_symbols;
-  pucch_helper::cap_pucch_symbols(cell_cfg.ran.init_bwp.pucch.resources,
-                                  config_helpers::compute_max_nof_pucch_symbols(cell_cfg.ran.init_bwp.srs_cfg).value());
+  // The validator rejects an invalid SRS configuration before it checks the PUCCH symbols, and the SRS region is only
+  // defined for a valid one.
+  if (GetParam().is_valid) {
+    pucch_helper::cap_pucch_symbols(cell_cfg.ran.init_bwp.pucch.resources,
+                                    config_helpers::compute_last_non_srs_symbol(cell_cfg.ran.init_bwp.srs_cfg));
+  }
 
   const auto result = is_du_cell_config_valid(cell_cfg, default_sched_cfg);
   if (GetParam().is_valid) {

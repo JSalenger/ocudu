@@ -18,6 +18,7 @@
 #include "ocudu/du/du_update_config_helpers.h"
 #include "ocudu/mac/mac_cell_timing_context.h"
 #include "ocudu/ran/prach/ra_helper.h"
+#include "ocudu/scheduler/config/ran_cell_config_helper.h"
 #include "ocudu/scheduler/config/scheduler_expert_config_factory.h"
 #include "ocudu/support/error_handling.h"
 #include "ocudu/support/io/io_broker_factory.h"
@@ -68,9 +69,8 @@ du_high_configuration odu::create_du_high_configuration(const du_high_env_sim_pa
       auto& cell_ran_cfg                                   = cfg.ran.cells.back().ran;
       cell_ran_cfg.init_bwp.srs_cfg.srs_type_enabled       = srs_type::periodic;
       cell_ran_cfg.init_bwp.srs_cfg.srs_period_prohib_time = params.srs_period.value();
-      pucch_helper::cap_pucch_symbols(
-          cell_ran_cfg.init_bwp.pucch.resources,
-          config_helpers::compute_max_nof_pucch_symbols(cell_ran_cfg.init_bwp.srs_cfg).value());
+      pucch_helper::cap_pucch_symbols(cell_ran_cfg.init_bwp.pucch.resources,
+                                      config_helpers::compute_last_non_srs_symbol(cell_ran_cfg.init_bwp.srs_cfg));
     }
   }
 

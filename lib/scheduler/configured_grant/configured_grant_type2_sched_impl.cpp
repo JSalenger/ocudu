@@ -405,7 +405,7 @@ configured_grant_type2_sched_impl::activate_ue(cell_resource_allocator& cell_all
   // not collide with SRS. In the following, we proceed under that assumption.
 
   // Compute PUSCH symbols to avoid overlapping with SRS.
-  const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params);
+  const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params.init_bwp.srs_cfg);
 
   // Find k2 for which there is a CG resource available.
   std::optional<uint8_t>           candidate_td_allocation;
@@ -524,9 +524,9 @@ configured_grant_type2_sched_impl::reactivate_ue(cell_resource_allocator& cell_a
   // slot per CG period to send it from.
   const slot_point                                        slot_pdcch    = pdcch_alloc.slot;
   const span<const pusch_time_domain_resource_allocation> pusch_td_list = get_cg_pusch_td_list(u.get_pcell().cfg());
-  const ofdm_symbol_range symbols             = pusch_td_list[cg_params->time_domain_allocation].symbols;
-  const unsigned          last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params);
-  std::optional<uint8_t>  td_alloc;
+  const ofdm_symbol_range symbols    = pusch_td_list[cg_params->time_domain_allocation].symbols;
+  const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params.init_bwp.srs_cfg);
+  std::optional<uint8_t> td_alloc;
   for (uint8_t td = 0, sz = pusch_td_list.size(); td != sz; ++td) {
     const pusch_time_domain_resource_allocation& td_res   = pusch_td_list[td];
     const slot_point                             first_tx = slot_pdcch + td_res.k2;

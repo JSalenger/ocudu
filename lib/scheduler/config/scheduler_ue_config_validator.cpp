@@ -97,7 +97,7 @@ validate_cg_cfg(const serving_cell_config& serv_cell_cfg, const ue_rrm_config& r
                         : span<const pusch_time_domain_resource_allocation>(
                               cell_cfg.init_bwp.ul.pusch_common()->pusch_td_alloc_list);
 
-    const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params);
+    const unsigned last_non_srs_symbol = config_helpers::compute_last_non_srs_symbol(cell_cfg.params.init_bwp.srs_cfg);
     VERIFY(std::any_of(activation_td_list.begin(),
                        activation_td_list.end(),
                        [last_non_srs_symbol](const pusch_time_domain_resource_allocation& td) {
