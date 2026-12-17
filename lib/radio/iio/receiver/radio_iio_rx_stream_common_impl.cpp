@@ -10,6 +10,7 @@
 #include "ocudu/radio/radio_event_notifier.h"
 #include "ocudu/support/compiler.h"
 #include "ocudu/support/ocudu_assert.h"
+#include "fmt/base.h"
 
 using namespace ocudu;
 
@@ -179,6 +180,10 @@ void radio_iio_rx_stream::start(baseband_gateway_timestamp init_time)
 
   // The stream stays out of the streaming state, so the receive method delivers no samples.
   if (first_block.empty()) {
+    // A stop request cancels the stream while waiting for the first block, which is not a failure.
+    if (state.load() != rx_states::stop) {
+      fmt::print("[IIO] Failed to start the RX stream.\n");
+    }
     return;
   }
 
