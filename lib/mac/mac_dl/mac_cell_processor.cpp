@@ -89,6 +89,8 @@ async_task<void> mac_cell_processor::start()
     CORO_AWAIT(defer_on_blocking(cell_exec, timers));
 
     if (state == cell_state::inactive) {
+      // Reset the previous mapping after a cell restart.
+      sfn_time_mapper.discard_mapping();
       state = cell_state::active;
       logger.info("cell={}: Cell was activated", cell_cfg.cell_index);
     }

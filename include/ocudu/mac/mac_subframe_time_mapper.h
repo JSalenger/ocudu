@@ -31,6 +31,9 @@ public:
   /// \brief Processing of a new Slot Indication.
   /// \param[in] context Indication context.
   virtual void handle_slot_indication(const mac_cell_timing_context& context) = 0;
+
+  /// Discards the stored mapping.
+  virtual void discard_mapping() = 0;
 };
 
 /// Interface used to retrieve slot point-to-time point mapping at subframe level.

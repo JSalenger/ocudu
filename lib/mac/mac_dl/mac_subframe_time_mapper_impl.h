@@ -45,6 +45,9 @@ public:
   /// \return A structure containing the last stored SFN/subframe and timestamp.
   mac_slot_time_info load(unsigned numerology, time_point now = std::chrono::system_clock::now()) const;
 
+  /// Discards the stored mapping, so that the next store() sets it whatever slot it carries.
+  void reset() { mapping.store(0, std::memory_order_relaxed); }
+
 private:
   /// Number of bits used to store the timestamp.
   static constexpr uint64_t timestamp_bits = 50;
@@ -104,6 +107,9 @@ public:
   /// subframe yet.
   /// \param context The MAC cell timing context containing slot and time information.
   void handle_slot_indication(const mac_cell_timing_context& context) override;
+
+  // See interface for documentation.
+  void discard_mapping() override { cur_slot_time_mapping.reset(); }
 
   /// \brief Retrieves the last known slot point-time point mapping for the given subcarrier spacing.
   /// Note that only SFN-Timestamp are stored, hence it is updated every 1 ms.

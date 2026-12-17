@@ -149,6 +149,7 @@ class dummy_mac_sfn_time_adapter : public mac_slot_time_handler
 {
 public:
   void handle_slot_indication(const mac_cell_timing_context& context) override {}
+  void discard_mapping() override {}
 };
 
 class dummy_mac_cell_rach_handler : public mac_cell_rach_handler

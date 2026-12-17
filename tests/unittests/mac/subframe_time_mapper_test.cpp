@@ -111,6 +111,30 @@ TEST_P(subframe_time_mapper_test, get_last_mapping)
   }
 }
 
+TEST_P(subframe_time_mapper_test, when_cell_restarts_then_discarding_the_mapping_lets_the_new_slots_in)
+{
+  const auto            scs       = to_subcarrier_spacing(numerology);
+  const slot_time_point stop_time = std::chrono::system_clock::now() - std::chrono::seconds{30};
+
+  // Last mapping before the cell stops, at SFN 409.
+  manager.handle_slot_indication({slot_point_extended{scs, 0, 409, 0}, stop_time});
+
+  // The cell restarts 30 s later at SFN 981: 572 frames ahead, beyond half an SFN cycle, so the new slot looks older
+  // and the mapping of the stop is kept.
+  const slot_point_extended restart_slot{scs, 2, 981, 0};
+  const slot_time_point     restart_time = stop_time + std::chrono::seconds{30};
+  manager.handle_slot_indication({restart_slot, restart_time});
+  ASSERT_EQ(manager.get_last_mapping(scs).value().time_point, stop_time);
+
+  // Discarding the mapping when the cell starts lets the new slots in.
+  manager.discard_mapping();
+  manager.handle_slot_indication({restart_slot, restart_time});
+  const auto mapping = manager.get_last_mapping(scs);
+  ASSERT_TRUE(mapping.has_value());
+  ASSERT_EQ(mapping->sl_tx, restart_slot.without_hyper_sfn());
+  ASSERT_EQ(mapping->time_point, restart_time);
+}
+
 TEST_P(subframe_time_mapper_test, get_last_mapping_only_sub_frame_stored)
 {
   const auto          scs                      = to_subcarrier_spacing(numerology);
