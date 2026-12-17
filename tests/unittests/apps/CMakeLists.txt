@@ -106,8 +106,11 @@ target_link_libraries(yaml_roundtrip_cu_up_test PRIVATE
         ${YAML_ROUNDTRIP_LINKS})
 gtest_discover_tests(yaml_roundtrip_cu_up_test)
 
+# The dry run prints the resolved configuration: this file only sets all_level, not f1ap_level.
+set(DRYRUN_GNB "'$<TARGET_FILE:gnb>' --dryrun -c '${CMAKE_SOURCE_DIR}/configs/gnb_rf_b200_tdd_n78_20mhz.yml'")
+add_test(NAME gnb_dryrun_valid_config
+         COMMAND sh -c "out=$(${DRYRUN_GNB}) && echo \"$out\" | grep '^  f1ap_level: warning'")
 # The dry run validates the configuration: 100 MHz do not fit the 23.04 MHz sampling rate of this file.
-set(DRYRUN_GNB_CONFIG ${CMAKE_SOURCE_DIR}/configs/gnb_rf_b200_tdd_n78_20mhz.yml)
-add_test(NAME gnb_dryrun_valid_config COMMAND gnb --dryrun -c ${DRYRUN_GNB_CONFIG})
-add_test(NAME gnb_dryrun_invalid_config COMMAND gnb --dryrun -c ${DRYRUN_GNB_CONFIG} cell_cfg --channel_bandwidth_MHz 100)
-set_tests_properties(gnb_dryrun_invalid_config PROPERTIES PASS_REGULAR_EXPRESSION "Invalid configuration detected")
+add_test(NAME gnb_dryrun_invalid_config
+         COMMAND sh -c "out=$(${DRYRUN_GNB} cell_cfg --channel_bandwidth_MHz 100 2>&1)
+                        test $? -eq 1 && echo \"$out\" | grep 'Invalid configuration detected'")
