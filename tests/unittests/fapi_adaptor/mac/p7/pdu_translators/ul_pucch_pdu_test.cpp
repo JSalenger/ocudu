@@ -142,8 +142,8 @@ TEST(mac_fapi_ul_pucch_format4_pdu_conversor_test, pdu_fields_are_converted)
   const auto& res_f4 = std::get<pucch_resource::f4_config>(mac_pdu.res->format_params);
   EXPECT_EQ(res_f4.additional_dmrs, format4->add_dmrs_flag);
   EXPECT_EQ(res_f4.pi_2_bpsk, format4->pi2_bpsk);
-  EXPECT_EQ(static_cast<unsigned>(res_f4.occ_length), format4->pre_dft_occ_len);
-  EXPECT_EQ(static_cast<unsigned>(res_f4.occ_index), format4->pre_dft_occ_idx);
+  EXPECT_EQ(res_f4.occ_length, format4->pre_dft_occ_len);
+  EXPECT_EQ(res_f4.occ_index, format4->pre_dft_occ_idx);
   validate_f3_f4_identifiers(std::get<pucch_info::f4_config>(mac_pdu.format_params), *format4);
   validate_f2_f3_f4_uci_bits(mac_pdu, *format4);
 }
@@ -287,8 +287,8 @@ TEST_P(mac_fapi_ul_pucch_format4_occ_fixture, occ_configuration_selects_the_dmrs
 
   const auto* format4 = std::get_if<fapi::ul_pucch_pdu_format_4>(&fapi_pdu.format);
   ASSERT_NE(format4, nullptr);
-  EXPECT_EQ(static_cast<unsigned>(GetParam().occ_length), format4->pre_dft_occ_len);
-  EXPECT_EQ(static_cast<unsigned>(GetParam().occ_index), format4->pre_dft_occ_idx);
+  EXPECT_EQ(GetParam().occ_length, format4->pre_dft_occ_len);
+  EXPECT_EQ(GetParam().occ_index, format4->pre_dft_occ_idx);
   EXPECT_EQ(GetParam().expected_m0, format4->m0_pucch_dmrs_cyclic_shift);
 }
 

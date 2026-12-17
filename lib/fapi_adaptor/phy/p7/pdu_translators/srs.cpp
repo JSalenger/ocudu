@@ -33,13 +33,13 @@ void ocudu::fapi_adaptor::convert_srs_fapi_to_phy(uplink_pdu_slot_repository::sr
   pdu.config.resource.configuration_index = fapi_pdu.config_index;
   pdu.config.resource.sequence_id         = fapi_pdu.sequence_id;
   pdu.config.resource.bandwidth_index     = fapi_pdu.bandwidth_index;
-  pdu.config.resource.comb_size           = static_cast<tx_comb_size>(fapi_pdu.comb_size);
+  pdu.config.resource.comb_size           = fapi_pdu.comb_size;
   pdu.config.resource.comb_offset         = fapi_pdu.comb_offset;
   pdu.config.resource.cyclic_shift        = fapi_pdu.cyclic_shift;
   pdu.config.resource.freq_position       = fapi_pdu.frequency_position;
   pdu.config.resource.freq_shift          = fapi_pdu.frequency_shift;
   pdu.config.resource.freq_hopping        = fapi_pdu.frequency_hopping;
-  pdu.config.resource.hopping = static_cast<srs_group_or_sequence_hopping>(fapi_pdu.group_or_sequence_hopping);
+  pdu.config.resource.hopping             = fapi_pdu.group_or_sequence_hopping;
   // SRS frequency hopping not currently supported.
 
   // GCC gives a false positive of type Werror=stringop-overflow.

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ocudu/support/ocudu_assert.h"
+#include <cstdint>
 
 namespace ocudu {
 namespace fapi {
@@ -14,7 +15,7 @@ namespace fapi {
 enum class power_control_offset_ss : uint8_t { dB_minus_3, dB0, dB3, dB6 };
 
 /// Converts the given value to a power control offset SS value.
-inline power_control_offset_ss to_power_control_offset_ss(int value)
+inline power_control_offset_ss to_power_control_offset_ss(int8_t value)
 {
   switch (value) {
     case -3:
@@ -33,7 +34,7 @@ inline power_control_offset_ss to_power_control_offset_ss(int value)
 }
 
 /// Converts power control offset SS value to an integer.
-inline int to_int(power_control_offset_ss value)
+inline int8_t to_int(power_control_offset_ss value)
 {
   switch (value) {
     case power_control_offset_ss::dB_minus_3:

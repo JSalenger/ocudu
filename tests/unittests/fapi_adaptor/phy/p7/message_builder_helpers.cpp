@@ -477,8 +477,8 @@ ul_pucch_pdu unittest::build_valid_ul_pucch_f4_pdu()
   format.pi2_bpsk                   = true;
   format.nid_pucch_hopping          = generate_nid_pucch_hopping();
   format.nid0_pucch_dmrs_scrambling = 10200;
-  format.pre_dft_occ_len            = 2;
-  format.pre_dft_occ_idx            = 2;
+  format.pre_dft_occ_len            = pucch_f4_occ_len::n2;
+  format.pre_dft_occ_idx            = pucch_f4_occ_idx::n2;
   format.add_dmrs_flag              = true;
   format.nid0_pucch_dmrs_scrambling = 10200;
   format.m0_pucch_dmrs_cyclic_shift = 8;

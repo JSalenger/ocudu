@@ -6,6 +6,7 @@
 
 #include "ocudu/adt/format.h"
 #include "ocudu/ran/cyclic_prefix.h"
+#include "ocudu/ran/pucch/pucch_configuration.h"
 #include "ocudu/ran/pucch/pucch_mapping.h"
 #include "ocudu/ran/pucch/pucch_uci_bits.h"
 #include "ocudu/ran/resource_allocation/ofdm_symbol_range.h"
@@ -60,17 +61,17 @@ struct ul_pucch_pdu_format_3 {
 
 /// Holds the definition of the structure for the PUCCH PDU format 4.
 struct ul_pucch_pdu_format_4 {
-  bool        pi2_bpsk;
-  uint16_t    nid_pucch_hopping;
-  uint16_t    nid_pucch_scrambling;
-  uint8_t     pre_dft_occ_idx;
-  uint8_t     pre_dft_occ_len;
-  bool        add_dmrs_flag;
-  uint16_t    nid0_pucch_dmrs_scrambling;
-  uint8_t     m0_pucch_dmrs_cyclic_shift;
-  sr_nof_bits sr_bit_len;
-  units::bits csi_part1_bit_length;
-  units::bits bit_len_harq;
+  bool             pi2_bpsk;
+  uint16_t         nid_pucch_hopping;
+  uint16_t         nid_pucch_scrambling;
+  pucch_f4_occ_idx pre_dft_occ_idx;
+  pucch_f4_occ_len pre_dft_occ_len;
+  bool             add_dmrs_flag;
+  uint16_t         nid0_pucch_dmrs_scrambling;
+  uint8_t          m0_pucch_dmrs_cyclic_shift;
+  sr_nof_bits      sr_bit_len;
+  units::bits      csi_part1_bit_length;
+  units::bits      bit_len_harq;
 };
 
 /// Uplink PUCCH PDU information.
@@ -208,8 +209,8 @@ struct formatter<ocudu::fapi::ul_pucch_pdu_format_4> {
                      "csi_part1_bit_length={} pi2_bpsk={} harq_bit_len={}",
                      pdu.nid_pucch_hopping,
                      pdu.nid_pucch_scrambling,
-                     pdu.pre_dft_occ_idx,
-                     pdu.pre_dft_occ_len,
+                     underlying(pdu.pre_dft_occ_idx),
+                     underlying(pdu.pre_dft_occ_len),
                      pdu.add_dmrs_flag,
                      pdu.nid0_pucch_dmrs_scrambling,
                      pdu.m0_pucch_dmrs_cyclic_shift,

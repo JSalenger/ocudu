@@ -40,11 +40,8 @@ void ocudu::fapi_adaptor::convert_ssb_mac_to_fapi(fapi::dl_ssb_pdu_builder& buil
   builder.set_numerology_parameters(mac_pdu.scs)
       .set_cell_parameters(mac_pdu.pci)
       .set_profile_nr_tx_power_info_parameters(mac_pdu.pss_to_sss_epre)
-      .set_ssb_parameters(mac_pdu.ssb_index,
-                          mac_pdu.subcarrier_offset.value(),
-                          mac_pdu.offset_to_pointA,
-                          mac_pdu.ssb_case,
-                          mac_pdu.L_max);
+      .set_ssb_parameters(
+          mac_pdu.ssb_index, mac_pdu.subcarrier_offset, mac_pdu.offset_to_pointA, mac_pdu.ssb_case, mac_pdu.L_max);
 
   fapi::tx_precoding_and_beamforming_pdu_builder pm_bf_builder = builder.get_tx_precoding_and_beamforming_pdu_builder();
   // FAPI carries a single PRG per transmission, spanning the complete allocation, which this interface expresses

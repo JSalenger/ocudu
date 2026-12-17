@@ -85,8 +85,8 @@ TEST(dl_csi_rs_pdu_builder_test, bwp_parameters_are_stored)
 
 TEST(dl_csi_rs_pdu_builder_test, nr_power_parameters_select_the_nr_power_profile)
 {
-  static constexpr auto power_control_offset_ss_dB = power_control_offset_ss::dB3;
-  static constexpr int  power_control_offset_dB    = -8;
+  static constexpr auto   power_control_offset_ss_dB = power_control_offset_ss::dB3;
+  static constexpr int8_t power_control_offset_dB    = -8;
 
   dl_csi_rs_pdu         pdu;
   dl_csi_rs_pdu_builder builder(pdu);
@@ -118,7 +118,7 @@ namespace {
 
 /// Power control offset SS value in dB with its FAPI enumeration.
 struct power_control_offset_ss_param {
-  int                     value_dB;
+  int8_t                  value_dB;
   power_control_offset_ss value;
 };
 

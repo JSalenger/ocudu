@@ -34,7 +34,7 @@ static void fill_codewords(pdsch_processor::pdu_t& proc_pdu, const fapi::dl_pdsc
 {
   for (const auto& cw : fapi_pdu.cws) {
     pdsch_processor::codeword_description codeword_descr;
-    codeword_descr.modulation      = static_cast<modulation_scheme>(cw.qam_mod_order);
+    codeword_descr.modulation      = cw.qam_mod_order;
     codeword_descr.rv              = cw.rv_index;
     codeword_descr.ldpc_base_graph = fapi_pdu.ldpc_base_graph;
     proc_pdu.codewords.push_back(codeword_descr);

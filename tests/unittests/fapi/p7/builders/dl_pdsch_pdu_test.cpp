@@ -161,8 +161,8 @@ TEST(dl_pdsch_pdu_builder_test, time_allocation_parameters_are_stored)
 
 TEST(dl_pdsch_pdu_builder_test, nr_power_parameters_select_the_nr_power_profile)
 {
-  static constexpr auto power_control_offset_ss_dB = power_control_offset_ss::dB_minus_3;
-  static constexpr int  power_control_offset_dB    = -8;
+  static constexpr auto   power_control_offset_ss_dB = power_control_offset_ss::dB_minus_3;
+  static constexpr int8_t power_control_offset_dB    = -8;
 
   dl_pdsch_pdu         pdu;
   dl_pdsch_pdu_builder builder(pdu);

@@ -108,7 +108,7 @@ static void fill_format4_parameters(fapi::ul_pucch_format_4_pdu_builder& builder
 
   builder.set_modulation_parameters(res_f4.pi_2_bpsk)
       .set_hopping_parameters(f4.n_id_hopping)
-      .set_occ_parameters(static_cast<uint8_t>(res_f4.occ_index), static_cast<uint8_t>(res_f4.occ_length))
+      .set_occ_parameters(res_f4.occ_index, res_f4.occ_length)
       .set_scrambling_parameters(f4.n_id_scrambling)
       .set_dmrs_parameters(res_f4.additional_dmrs, f4.n_id_0_scrambling, m0_format4)
       .set_payload_parameters(mac_pdu.uci_bits.sr_bits,

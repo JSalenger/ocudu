@@ -79,7 +79,7 @@ public:
   /// \brief Sets the CSI-RS PDU NR tx power info parameters and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.3, in table CSI-RS PDU.
-  dl_csi_rs_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
+  dl_csi_rs_pdu_builder& set_profile_nr_tx_power_info_parameters(int8_t                  pwr_control_offset_db,
                                                                  power_control_offset_ss pwr_control_offset_ss)
   {
     pdu.power_config = dl_csi_rs_pdu::power_profile_nr{.pwr_control_offset_db = pwr_control_offset_db,

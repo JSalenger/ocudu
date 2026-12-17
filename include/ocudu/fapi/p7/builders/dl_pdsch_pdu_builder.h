@@ -150,7 +150,7 @@ public:
   /// \brief Sets the profile NR Tx power info parameters of the PDSCH PDU and returns a reference to the builder.
   ///
   /// These parameters are specified in SCF-222 v4.0 section 3.4.2.2, in table PDSCH PDU.
-  dl_pdsch_pdu_builder& set_profile_nr_tx_power_info_parameters(int                     pwr_control_offset_db,
+  dl_pdsch_pdu_builder& set_profile_nr_tx_power_info_parameters(int8_t                  pwr_control_offset_db,
                                                                 power_control_offset_ss pwr_control_offset_ss)
   {
     pdu.power_config = dl_pdsch_pdu::power_profile_nr{.pwr_control_offset_db = pwr_control_offset_db,

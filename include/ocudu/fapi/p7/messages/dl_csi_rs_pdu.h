@@ -20,7 +20,7 @@ namespace fapi {
 struct dl_csi_rs_pdu {
   /// Profile NR power parameters.
   struct power_profile_nr {
-    int                     pwr_control_offset_db;
+    int8_t                  pwr_control_offset_db;
     power_control_offset_ss pwr_control_offset_ss;
   };
 

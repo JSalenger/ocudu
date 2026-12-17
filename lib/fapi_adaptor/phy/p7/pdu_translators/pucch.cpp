@@ -223,8 +223,8 @@ static void fill_format4_parameters(uplink_pdu_slot_repository::pucch_pdu& phy_p
 
   format4.additional_dmrs = fapi_pdu_format_4->add_dmrs_flag;
   format4.pi2_bpsk        = fapi_pdu_format_4->pi2_bpsk;
-  format4.occ_index       = fapi_pdu_format_4->pre_dft_occ_idx;
-  format4.occ_length      = fapi_pdu_format_4->pre_dft_occ_len;
+  format4.occ_index       = static_cast<unsigned>(fapi_pdu_format_4->pre_dft_occ_idx);
+  format4.occ_length      = static_cast<unsigned>(fapi_pdu_format_4->pre_dft_occ_len);
 
   // Fill PUCCH context for logging.
   format4.context = pucch_context(fapi_pdu.rnti);
