@@ -429,9 +429,7 @@ TEST_P(srs_aperiodic_rrm_policy_param_tester, when_ue_is_added_srs_resources_par
   // > Created UEs.
   for (unsigned i = 0; i != MAX_NOF_DU_UES_TO_TEST; ++i) {
     std::optional<ue_cell_config> ue = add_ue(to_du_ue_index(i));
-    if (not ue.has_value()) {
-      break;
-    }
+    ASSERT_TRUE(ue.has_value()) << fmt::format("No SRS resource for UE {}", i);
 
     // Verify all parameters of the SRS resource are as expected.
     ASSERT_TRUE(ue.value().serv_cell_cfg.ul_config->init_ul_bwp.srs_cfg.has_value());
