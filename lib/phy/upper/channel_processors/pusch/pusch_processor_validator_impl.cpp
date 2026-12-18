@@ -224,7 +224,7 @@ pusch_processor_validator_impl::is_valid(const pusch_processor::common_parameter
     const auto& dmrs_config = std::get<pusch_processor::dmrs_configuration>(common.dmrs);
     // Only DM-RS Type 1 is supported.
     if (dmrs_config.dmrs != dmrs_config_type::type1) {
-      return make_unexpected("Only DM-RS Type 1 is currently supported.");
+      return make_unexpected("Only DM-RS Type 1 is currently supported!");
     }
 
     // Only two CDM groups without data is supported.

@@ -6,7 +6,7 @@
 
 inheritance: true
 language: en-US
-tone_instructions: "Terse and technical; no praise or emojis. Withdraw a finding on counter-evidence (code, config, spec) or if you can't back it; else restate yours. In threads, reply only to add information or confirm a fix; never offer issues or unavailable features."
+tone_instructions: "Terse and technical; no praise or emojis. Withdraw a finding on counter-evidence (code, config, spec) or if you can't back it; else restate yours."
 
 reviews:
   profile: chill
