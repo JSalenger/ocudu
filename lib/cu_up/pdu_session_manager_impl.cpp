@@ -718,9 +718,7 @@ pdu_session_manager_impl::modify_pdu_session(const e1ap_pdu_session_res_to_modif
 
         // Create forwarding GTP-U tunnel.
         gtpu_tunnel_pdcp_config fwd_cfg = {
-            .rx = {.lif         = gtpu_logical_interface::xnu,
-                   .local_teid  = {},
-                   .pdcp_sn_len = drb->pdcp->get_rx_upper_control_interface().get_sn_size()},
+            .rx = {},
             .tx = {.lif         = gtpu_logical_interface::xnu,
                    .peer_teid   = drb_to_mod.drb_data_forwarding_info->dl_data_forwarding->gtp_teid,
                    .peer_addr   = drb_to_mod.drb_data_forwarding_info->dl_data_forwarding->tp_address.to_string(),
