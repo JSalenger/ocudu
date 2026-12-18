@@ -19,6 +19,7 @@
 #include "ocudu/support/test_utils.h"
 #include <algorithm>
 #include <gtest/gtest.h>
+#include <set>
 
 using namespace ocudu;
 
@@ -867,6 +868,60 @@ TEST_F(srs_positioning_scheduler_test, when_neighbor_cell_ue_positioning_is_requ
     }
   }
   ASSERT_LT(count, max_pdu_count);
+}
+
+TEST_F(srs_positioning_scheduler_test, when_neighbor_cell_ue_srs_collides_with_a_grant_then_it_uses_a_later_opportunity)
+{
+  constexpr rnti_t pos_rnti = rnti_t::MIN_RESERVED_RNTI;
+
+  sched_ue_creation_request_message dummy_ue_req = create_sched_ue_creation_request_for_srs_cfg(
+      cfg_mng.get_default_ue_config_request(),
+      srs_period,
+      cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params.crbs.length(),
+      cell_cfg.params.tdd_cfg);
+  const auto& ue_srs_cfg =
+      dummy_ue_req.cfg.cells.value().front().ded->serv_cell_cfg.ul_config.value().init_ul_bwp.srs_cfg.value();
+  srs_sched.handle_positioning_measurement_request(
+      make_positioning_cell_request(pos_rnti, std::nullopt, to_du_cell_index(0), ue_srs_cfg));
+
+  // A grant that covers the whole UL BWP, as another grant of the cell that the SRS of the neighbor cell UE falls on.
+  const grant_info     blocking_grant{cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params.scs,
+                                  ofdm_symbol_range{0, NOF_OFDM_SYM_PER_SLOT_NORMAL_CP},
+                                  cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params.crbs};
+  std::set<slot_point> blocked_slots;
+  auto                 block_slot = [&](cell_slot_resource_allocator& slot_alloc) {
+    slot_alloc.ul_res_grid.fill(blocking_grant);
+    blocked_slots.insert(slot_alloc.slot);
+  };
+
+  // Block the slots of the grid at the request, and the slots that enter the grid during the next SRS period, so that
+  // the SRS opportunities of that time all collide.
+  for (unsigned n = 0; n <= res_grid.max_ul_slot_alloc_delay; ++n) {
+    block_slot(res_grid[n]);
+  }
+  const unsigned nof_blocked_slot_inds = static_cast<unsigned>(srs_period);
+  const unsigned nof_slot_inds         = res_grid.max_ul_slot_alloc_delay + static_cast<unsigned>(srs_period) * 4;
+  unsigned       nof_pos_pdus          = 0;
+  for (unsigned i = 0; i != nof_slot_inds; ++i) {
+    if (i != 0 and i <= nof_blocked_slot_inds) {
+      block_slot(res_grid[res_grid.max_ul_slot_alloc_delay]);
+    }
+    srs_sched.run_slot(res_grid);
+
+    for (const srs_info& pdu : res_grid[0].result_reader().ul().srss()) {
+      if (pdu.crnti != pos_rnti) {
+        continue;
+      }
+      ASSERT_EQ(blocked_slots.count(res_grid[0].slot), 0U) << fmt::format(
+          "the SRS of the neighbor cell UE was allocated on top of another grant in slot={}", res_grid[0].slot);
+      ASSERT_TRUE(pdu.positioning_report_requested);
+      ++nof_pos_pdus;
+    }
+    slot_indication(++current_sl_tx);
+  }
+
+  // The measurement uses the SRS opportunities after the blocked slots.
+  ASSERT_GT(nof_pos_pdus, 0U) << "the SRS of the neighbor cell UE was never allocated";
 }
 
 TEST_F(srs_positioning_scheduler_test,

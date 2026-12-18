@@ -31,16 +31,18 @@ void srs_collision_manager::stop()
 }
 
 bool srs_collision_manager::can_allocate(const cell_slot_resource_allocator& slot_alloc,
-                                         unsigned                            cell_res_id,
+                                         std::optional<unsigned>             cell_res_id,
                                          const grant_info&                   grant) const
 {
   const slot_context& ctx = slots[slot_alloc.slot.count()];
-  ocudu_assert(cell_res_id < ctx.used_cell_res.size(),
-               "Cell resource ID {} exceeds the bitset size {}",
-               cell_res_id,
-               ctx.used_cell_res.size());
-  if (ctx.used_cell_res.test(cell_res_id)) {
-    return false;
+  if (cell_res_id.has_value()) {
+    ocudu_assert(*cell_res_id < ctx.used_cell_res.size(),
+                 "Cell resource ID {} exceeds the bitset size {}",
+                 *cell_res_id,
+                 ctx.used_cell_res.size());
+    if (ctx.used_cell_res.test(*cell_res_id)) {
+      return false;
+    }
   }
   // The RBs of the other SRS of the slot are ignored, so that only the other grants count as a collision.
   return not slot_alloc.ul_res_grid.collides(grant, &ctx.srs_grid);

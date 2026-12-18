@@ -21,6 +21,8 @@ class cell_configuration;
 /// The SRS of several UEs can share RBs and symbols, as they differ by comb offset, cyclic shift or sequence ID, while
 /// the UL resource grid only says whether an RB is used. The manager keeps the RBs and symbols of the SRS of each slot
 /// apart from the other grants, so that an SRS check can ignore the other SRS and still detect the other grants.
+/// This holds only if no SRS of the grid overlaps another grant, thus each SRS passes \c can_allocate before it is
+/// allocated.
 class srs_collision_manager
 {
 public:
@@ -34,12 +36,14 @@ public:
 
   /// \brief Checks whether an SRS can use a cell SRS resource and a set of RBs and symbols in a slot.
   /// \param[in] slot_alloc slot of the SRS.
-  /// \param[in] cell_res_id cell SRS resource of the SRS.
+  /// \param[in] cell_res_id cell SRS resource of the SRS. It has no value for the SRS of UEs of other cells, whose
+  /// resources belong to the other cells.
   /// \param[in] grant RBs and symbols of the SRS.
   /// \return false if another SRS of the slot uses the cell SRS resource, or if a grant other than an SRS uses some of
   /// the RBs and symbols.
-  [[nodiscard]] bool
-  can_allocate(const cell_slot_resource_allocator& slot_alloc, unsigned cell_res_id, const grant_info& grant) const;
+  [[nodiscard]] bool can_allocate(const cell_slot_resource_allocator& slot_alloc,
+                                  std::optional<unsigned>             cell_res_id,
+                                  const grant_info&                   grant) const;
 
   /// \brief Adds an SRS PDU to the results of a slot, and reserves its RBs and symbols in the UL resource grid.
   /// \param[in,out] slot_alloc slot of the SRS.

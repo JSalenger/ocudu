@@ -483,14 +483,27 @@ bool srs_scheduler_impl::allocate_srs_opportunity(cell_slot_resource_allocator& 
   }
 
   const bwp_configuration& ul_bwp_cfg = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params;
-  // Note: We do not check for collisions because SRSs of multiple UEs can use the same RBs and symbols.
+  const grant_info         srs_grant  = get_srs_grant(ul_bwp_cfg, *srs_res);
   // The SRS of UEs of other cells use the SRS resources of their cells, thus they take no SRS resource of this cell.
   const std::optional<unsigned> cell_res_id =
       is_crnti(srs_opportunity.rnti) ? std::optional<unsigned>(srs_res->id.cell_res_id) : std::nullopt;
+  // The SRS of the UEs of this cell keep off the other grants by configuration. The SRS of a UE of another cell follows
+  // the configuration of that cell and can fall on a grant of this cell, so it is skipped then, and the measurement
+  // uses a later SRS opportunity. Otherwise, the SRS would hide the grant from the aperiodic SRS allocator, which
+  // ignores the RBs and symbols of the SRS of the slot.
+  if (not cell_res_id.has_value() and not srs_col_mng.can_allocate(slot_alloc, std::nullopt, srs_grant)) {
+    logger.debug("cell={} rnti={}: SRS resource id={} of a UE of another cell skipped for slot={}. Cause: the SRS "
+                 "collides with another grant",
+                 cell_cfg.cell_index,
+                 srs_opportunity.rnti,
+                 fmt::underlying(srs_opportunity.srs_res_id),
+                 sl_srs);
+    return false;
+  }
   [[maybe_unused]] const srs_info* pdu =
       srs_col_mng.allocate(slot_alloc,
                            create_periodic_srs_pdu(srs_opportunity.rnti, ul_bwp_cfg, *srs_res, pos_req != nullptr),
-                           get_srs_grant(ul_bwp_cfg, *srs_res),
+                           srs_grant,
                            cell_res_id);
   ocudu_assert(pdu != nullptr, "c-rnti={}: Failed to allocate SRS PDU", srs_opportunity.rnti);
 
