@@ -171,8 +171,17 @@ static std::optional<mcs_prbs_selection> compute_newtx_required_mcs_and_prbs(con
     ++nof_prbs;
   }
   if (nof_prbs > nof_rb_lims.stop()) {
-    // No valid MCS-PRB allocation.
-    return std::nullopt;
+    // The UCI multiplexed on the PUSCH does not fit at this MCS even with the largest grant, which happens when the
+    // grant already takes the whole RB range, e.g. a UE with a full buffer at a high MCS. Lower the MCS on the
+    // largest grant instead of skipping the PUSCH, as otherwise the UCI goes on PUCCH and the UL slot stays empty.
+    nof_prbs = nof_rb_lims.stop();
+    while (mcs > 0 and not is_pusch_effective_rate_valid(pusch_cfg, ue_cc.cfg(), mcs, nof_prbs, contains_dc)) {
+      --mcs;
+    }
+    if (not is_pusch_effective_rate_valid(pusch_cfg, ue_cc.cfg(), mcs, nof_prbs, contains_dc)) {
+      // No valid MCS-PRB allocation.
+      return std::nullopt;
+    }
   }
 
   if (mcs == 5U and nof_prbs == 1U and nof_prbs < nof_rb_lims.stop()) {
