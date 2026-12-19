@@ -1,0 +1,171 @@
+// SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
+// SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+// Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
+
+#include "lib/cu_cp/pdu_session_notify_builder.h"
+#include <gtest/gtest.h>
+
+using namespace ocudu;
+using namespace ocucp;
+
+namespace {
+
+const ngap_cause_t test_cause = ngap_cause_radio_network_t::release_due_to_ngran_generated_reason;
+
+/// Adds a DRB that carries the given QoS flows to the PDU session of the UP context.
+void add_drb(up_context& ctx, pdu_session_id_t psi, drb_id_t drb_id, std::initializer_list<unsigned> qfis)
+{
+  if (ctx.pdu_sessions.count(psi) == 0) {
+    ctx.pdu_sessions.emplace(psi, up_pdu_session_context{psi, pdu_session_type_t::ipv4, up_transport_layer_info{}});
+  }
+  up_drb_context drb;
+  drb.drb_id         = drb_id;
+  drb.pdu_session_id = psi;
+  for (unsigned qfi : qfis) {
+    up_qos_flow_context flow;
+    flow.qfi = uint_to_qos_flow_id(qfi);
+    drb.qos_flows.emplace(flow.qfi, flow);
+    ctx.qos_flow_map.emplace(flow.qfi, drb_id);
+  }
+  ctx.pdu_sessions.at(psi).drbs.emplace(drb_id, drb);
+  ctx.drb_map.emplace(drb_id, psi);
+}
+
+/// UP context with PDU session 1 (DRB 1 with QFI 1, DRB 2 with QFI 2 and 3) and PDU session 2 (DRB 3 with QFI 1).
+up_context make_up_context()
+{
+  up_context ctx;
+  add_drb(ctx, uint_to_pdu_session_id(1), uint_to_drb_id(1), {1});
+  add_drb(ctx, uint_to_pdu_session_id(1), uint_to_drb_id(2), {2, 3});
+  add_drb(ctx, uint_to_pdu_session_id(2), uint_to_drb_id(3), {1});
+  return ctx;
+}
+
+e1ap_bearer_context_modification_required make_required()
+{
+  e1ap_bearer_context_modification_required required;
+  required.ue_index = uint_to_ue_index(3);
+  return required;
+}
+
+} // namespace
+
+TEST(pdu_session_notify_builder_test, removed_drb_is_reported_as_its_released_qos_flows)
+{
+  auto required = make_required();
+  required.drbs_to_remove.push_back({uint_to_pdu_session_id(1), uint_to_drb_id(2), cause_misc_t::unspecified});
+
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
+
+  EXPECT_EQ(notify.ue_index, uint_to_ue_index(3));
+  EXPECT_TRUE(notify.released_items.empty());
+  ASSERT_EQ(notify.notify_items.size(), 1);
+  EXPECT_EQ(notify.notify_items[0].pdu_session_id, uint_to_pdu_session_id(1));
+  ASSERT_EQ(notify.notify_items[0].released_qos_flows.size(), 2);
+  EXPECT_EQ(notify.notify_items[0].released_qos_flows[0].qos_flow_id, uint_to_qos_flow_id(2));
+  EXPECT_EQ(notify.notify_items[0].released_qos_flows[1].qos_flow_id, uint_to_qos_flow_id(3));
+  EXPECT_EQ(notify.notify_items[0].released_qos_flows[0].cause, test_cause);
+}
+
+TEST(pdu_session_notify_builder_test, pdu_session_that_loses_all_drbs_is_reported_as_released)
+{
+  auto required = make_required();
+  required.drbs_to_remove.push_back({uint_to_pdu_session_id(1), uint_to_drb_id(1), cause_misc_t::unspecified});
+  required.drbs_to_remove.push_back({uint_to_pdu_session_id(1), uint_to_drb_id(2), cause_misc_t::unspecified});
+
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
+
+  EXPECT_TRUE(notify.notify_items.empty());
+  ASSERT_EQ(notify.released_items.size(), 1);
+  EXPECT_EQ(notify.released_items[0].pdu_session_id, uint_to_pdu_session_id(1));
+  EXPECT_EQ(notify.released_items[0].cause, test_cause);
+}
+
+TEST(pdu_session_notify_builder_test, requested_pdu_session_removal_is_reported_as_released)
+{
+  auto required = make_required();
+  required.pdu_sessions_to_remove.push_back(uint_to_pdu_session_id(2));
+
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
+
+  EXPECT_TRUE(notify.notify_items.empty());
+  ASSERT_EQ(notify.released_items.size(), 1);
+  EXPECT_EQ(notify.released_items[0].pdu_session_id, uint_to_pdu_session_id(2));
+}
+
+TEST(pdu_session_notify_builder_test, qos_flows_removed_from_a_drb_are_reported_if_the_drb_carries_them)
+{
+  auto required = make_required();
+  required.drbs_to_modify.push_back({uint_to_pdu_session_id(1),
+                                     uint_to_drb_id(2),
+                                     {uint_to_qos_flow_id(3), uint_to_qos_flow_id(9)},
+                                     cause_misc_t::unspecified});
+
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
+
+  ASSERT_EQ(notify.notify_items.size(), 1);
+  ASSERT_EQ(notify.notify_items[0].released_qos_flows.size(), 1);
+  EXPECT_EQ(notify.notify_items[0].released_qos_flows[0].qos_flow_id, uint_to_qos_flow_id(3));
+}
+
+TEST(pdu_session_notify_builder_test, unknown_drbs_and_pdu_sessions_are_ignored)
+{
+  auto required = make_required();
+  required.drbs_to_remove.push_back({uint_to_pdu_session_id(1), uint_to_drb_id(7), cause_misc_t::unspecified});
+  required.drbs_to_remove.push_back({uint_to_pdu_session_id(9), uint_to_drb_id(1), cause_misc_t::unspecified});
+  required.pdu_sessions_to_remove.push_back(uint_to_pdu_session_id(8));
+
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
+
+  EXPECT_TRUE(notify.notify_items.empty());
+  EXPECT_TRUE(notify.released_items.empty());
+}
+
+TEST(pdu_session_notify_builder_test, qos_flows_of_different_pdu_sessions_are_reported_separately)
+{
+  auto required = make_required();
+  // DRB 2 keeps QoS flow 3, so PDU session 1 only reports QoS flow 2.
+  required.drbs_to_modify.push_back(
+      {uint_to_pdu_session_id(1), uint_to_drb_id(2), {uint_to_qos_flow_id(2)}, cause_misc_t::unspecified});
+  // DRB 3 loses its only QoS flow, so PDU session 2 is released.
+  required.drbs_to_modify.push_back(
+      {uint_to_pdu_session_id(2), uint_to_drb_id(3), {uint_to_qos_flow_id(1)}, cause_misc_t::unspecified});
+
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
+
+  ASSERT_EQ(notify.notify_items.size(), 1);
+  EXPECT_EQ(notify.notify_items[0].pdu_session_id, uint_to_pdu_session_id(1));
+  ASSERT_EQ(notify.notify_items[0].released_qos_flows.size(), 1);
+  EXPECT_EQ(notify.notify_items[0].released_qos_flows[0].qos_flow_id, uint_to_qos_flow_id(2));
+  ASSERT_EQ(notify.released_items.size(), 1);
+  EXPECT_EQ(notify.released_items[0].pdu_session_id, uint_to_pdu_session_id(2));
+}
+
+TEST(pdu_session_notify_builder_test, plan_releases_drbs_that_lose_all_qos_flows_and_keeps_the_others)
+{
+  auto required = make_required();
+  required.drbs_to_modify.push_back({uint_to_pdu_session_id(1),
+                                     uint_to_drb_id(2),
+                                     {uint_to_qos_flow_id(2), uint_to_qos_flow_id(3)},
+                                     cause_misc_t::unspecified});
+  required.drbs_to_modify.push_back({uint_to_pdu_session_id(2), uint_to_drb_id(3), {}, cause_misc_t::unspecified});
+
+  cu_up_removal_plan plan = plan_cu_up_removal(make_up_context(), required);
+
+  ASSERT_EQ(plan.drbs_to_release.size(), 1);
+  EXPECT_EQ(plan.drbs_to_release.at(uint_to_pdu_session_id(1)), std::set<drb_id_t>{uint_to_drb_id(2)});
+  EXPECT_TRUE(plan.released_sessions.empty());
+}
+
+TEST(pdu_session_notify_builder_test, plan_releases_all_drbs_of_a_removed_pdu_session)
+{
+  auto required = make_required();
+  required.pdu_sessions_to_remove.push_back(uint_to_pdu_session_id(1));
+
+  cu_up_removal_plan plan = plan_cu_up_removal(make_up_context(), required);
+
+  EXPECT_EQ(plan.released_sessions, std::set<pdu_session_id_t>{uint_to_pdu_session_id(1)});
+  EXPECT_EQ(plan.drbs_to_release.at(uint_to_pdu_session_id(1)),
+            (std::set<drb_id_t>{uint_to_drb_id(1), uint_to_drb_id(2)}));
+}

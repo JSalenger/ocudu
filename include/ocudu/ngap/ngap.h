@@ -11,6 +11,7 @@
 #include "ocudu/ngap/ngap_metrics.h"
 #include "ocudu/ngap/ngap_nas.h"
 #include "ocudu/ngap/ngap_pdu_session.h"
+#include "ocudu/ngap/ngap_pdu_session_notify.h"
 #include "ocudu/ngap/ngap_rrc_inactive_transition.h"
 #include "ocudu/ngap/ngap_setup.h"
 #include "ocudu/ngap/ngap_types.h"
@@ -358,6 +359,11 @@ public:
   /// \returns The response of the Path Switch Request procedure.
   virtual async_task<cu_cp_path_switch_response>
   handle_path_switch_request_required(const cu_cp_path_switch_request& request, const guami_t& serving_guami) = 0;
+
+  /// \brief Initiates the PDU Session Resource Notify procedure as per TS 38.413 section 8.2.5.
+  /// \param[in] msg The QoS flows and PDU sessions that the NG-RAN released on its own initiative.
+  /// \returns True if the message was sent to the AMF, false if it was dropped e.g. because the UE has no NGAP context.
+  virtual bool handle_pdu_session_resource_notify(const ngap_pdu_session_resource_notify& msg) = 0;
 };
 
 /// Interface to control the NGAP.

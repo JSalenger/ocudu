@@ -277,6 +277,87 @@ static YAML::Node build_du_high_sib5_section(const du_high_unit_sib_config::sib5
   return node;
 }
 
+static YAML::Node build_du_high_sib10_section(const du_high_unit_sib_config::sib10_config& config)
+{
+  YAML::Node node;
+  for (const auto& name : config.hrnn_list) {
+    node["hrnn_list"].push_back(name);
+  }
+  return node;
+}
+
+static YAML::Node build_du_high_sib11_section(const du_high_unit_sib_config::sib11_config& config)
+{
+  YAML::Node node;
+  for (const auto& carrier : config.nr_carriers) {
+    YAML::Node carrier_node;
+    carrier_node["arfcn"]   = carrier.arfcn;
+    carrier_node["ssb_scs"] = scs_to_khz(carrier.ssb_scs);
+    if (!carrier.meas_cells.empty()) {
+      carrier_node["meas_cells"] = build_du_high_pci_range_list(carrier.meas_cells);
+    }
+    carrier_node["report_quantities"] = carrier.report_quantities;
+    if (carrier.idle_rsrp_thres.has_value()) {
+      carrier_node["idle_rsrp_thres"] = carrier.idle_rsrp_thres.value();
+    }
+    if (carrier.idle_rsrq_thres.has_value()) {
+      carrier_node["idle_rsrq_thres"] = carrier.idle_rsrq_thres.value();
+    }
+    node["nr_carriers"].push_back(carrier_node);
+  }
+  return node;
+}
+
+static YAML::Node build_du_high_sib12_section(const du_high_unit_sib_config::sib12_config& config)
+{
+  YAML::Node node;
+  node["container"] = config.container;
+  return node;
+}
+
+static YAML::Node build_du_high_sib17_section(const du_high_unit_sib_config::sib17_config& config)
+{
+  YAML::Node node;
+  node["container"] = config.container;
+  return node;
+}
+
+static YAML::Node build_du_high_sib15_section(const du_high_unit_sib_config::sib15_config& config)
+{
+  YAML::Node node;
+  for (const auto& plmn : config.common_plmns_with_disaster_condition) {
+    node["common_plmns_with_disaster_condition"].push_back(plmn);
+  }
+  for (const auto& info : config.applicable_disaster_info_list) {
+    YAML::Node info_node;
+    info_node["kind"] = info.kind;
+    for (const auto& plmn : info.ded_plmns) {
+      info_node["ded_plmns"].push_back(plmn);
+    }
+    node["applicable_disaster_info_list"].push_back(info_node);
+  }
+  return node;
+}
+
+static YAML::Node build_du_high_sib18_section(const du_high_unit_sib_config::sib18_config& config)
+{
+  YAML::Node node;
+  for (const auto& elem : config.gin_elem_list) {
+    YAML::Node elem_node;
+    elem_node["plmn"] = elem.plmn;
+    for (uint64_t nid : elem.nids) {
+      elem_node["nids"].push_back(nid);
+    }
+    node["gin_elem_list"].push_back(elem_node);
+  }
+  for (const auto& gins : config.gins_per_snpn_list) {
+    YAML::Node gins_node;
+    gins_node["supported_gins"] = gins.supported_gins;
+    node["gins_per_snpn_list"].push_back(gins_node);
+  }
+  return node;
+}
+
 static YAML::Node build_du_high_sib16_section(const du_high_unit_sib_config::sib16_config& config)
 {
   YAML::Node node;
@@ -313,6 +394,14 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   node["t304"]             = config.ue_timers_and_constants.t304;
   node["n310"]             = config.ue_timers_and_constants.n310;
   node["n311"]             = config.ue_timers_and_constants.n311;
+  if (!config.uac_barring.access_categories.empty()) {
+    node["uac_access_categories"] = config.uac_barring.access_categories;
+    node["uac_barring_factor"]    = config.uac_barring.barring_factor_percent;
+    node["uac_barring_time"]      = config.uac_barring.barring_time_s;
+    if (!config.uac_barring.access_identities.empty()) {
+      node["uac_access_identities"] = config.uac_barring.access_identities;
+    }
+  }
 
   for (const auto& cell : config.si_sched_info) {
     YAML::Node si_node;
@@ -344,8 +433,26 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   if (config.sib5_cfg.has_value()) {
     node["sib5"] = build_du_high_sib5_section(config.sib5_cfg.value());
   }
+  if (config.sib10_cfg.has_value()) {
+    node["sib10"] = build_du_high_sib10_section(config.sib10_cfg.value());
+  }
+  if (config.sib11_cfg.has_value()) {
+    node["sib11"] = build_du_high_sib11_section(config.sib11_cfg.value());
+  }
+  if (config.sib12_cfg.has_value()) {
+    node["sib12"] = build_du_high_sib12_section(config.sib12_cfg.value());
+  }
+  if (config.sib15_cfg.has_value()) {
+    node["sib15"] = build_du_high_sib15_section(config.sib15_cfg.value());
+  }
   if (config.sib16_cfg.has_value()) {
     node["sib16"] = build_du_high_sib16_section(config.sib16_cfg.value());
+  }
+  if (config.sib17_cfg.has_value()) {
+    node["sib17"] = build_du_high_sib17_section(config.sib17_cfg.value());
+  }
+  if (config.sib18_cfg.has_value()) {
+    node["sib18"] = build_du_high_sib18_section(config.sib18_cfg.value());
   }
 
   if (config.etws_cfg.has_value()) {

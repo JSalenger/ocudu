@@ -8,6 +8,10 @@
 #include "sidekiq/radio_factory_sidekiq_impl.h"
 #endif // ENABLE_SIDEKIQ
 
+#ifdef ENABLE_SOAPY
+#include "soapy/radio_soapy_impl.h"
+#endif // ENABLE_SOAPY
+
 #ifdef ENABLE_UHD
 #include "uhd/radio_uhd_impl.h"
 #endif // ENABLE_UHD
@@ -38,6 +42,9 @@ static const std::vector<radio_factory_entry> radio_factory_available_factories 
 #ifdef ENABLE_SIDEKIQ
     {"sidekiq", []() { return std::make_unique<radio_factory_sidekiq_impl>(); }},
 #endif // ENABLE_SIDEKIQ
+#ifdef ENABLE_SOAPY
+    {"soapy", []() { return std::make_unique<radio_factory_soapy_impl>(); }},
+#endif // ENABLE_SOAPY
 #ifdef ENABLE_UHD
     {"uhd", []() { return std::make_unique<radio_factory_uhd_impl>(); }},
 #endif // ENABLE_UHD

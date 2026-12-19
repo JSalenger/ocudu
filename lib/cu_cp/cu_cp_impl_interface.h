@@ -9,6 +9,7 @@
 #include "ocudu/adt/expected.h"
 #include "ocudu/cu_cp/cell_meas_manager_config.h"
 #include "ocudu/cu_cp/cu_cp_intra_cu_ho_types.h"
+#include "ocudu/e1ap/cu_cp/bearer_context_modification_required.h"
 #include "ocudu/e1ap/cu_cp/e1ap_cu_cp_bearer_context_update.h"
 #include "ocudu/e1ap/cu_cp/inactivity_notification.h"
 #include "ocudu/ngap/ngap.h"
@@ -216,6 +217,10 @@ public:
   /// \brief Handle the reception of an Bearer Context Inactivity Notification message.
   /// \param[in] msg The received Bearer Context Inactivity Notification message.
   virtual void handle_bearer_context_inactivity_notification(const e1ap_inactivity_notification& msg) = 0;
+
+  /// \brief Handle the reception of a Bearer Context Modification Required message.
+  /// \param[in] msg The received Bearer Context Modification Required message.
+  virtual void handle_bearer_context_modification_required(const e1ap_bearer_context_modification_required& msg) = 0;
 
   /// \brief Handles the reception of a DL Data Notification message.
   /// \param[in] ue_index The index of the UE.

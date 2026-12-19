@@ -972,6 +972,79 @@ struct du_high_unit_sib_config {
     std::vector<carrier_freq_eutra_config> carrier_freq_list_eutra;
   };
 
+  /// SIB10 configuration parameters, the human-readable network names of the hosting networks.
+  struct sib10_config {
+    /// List of human-readable network names, with 1 to 48 characters each. Max list size is 12.
+    std::vector<std::string> hrnn_list;
+  };
+
+  /// SIB11 configuration parameters, the idle and inactive mode measurements.
+  struct sib11_config {
+    struct nr_carrier_config {
+      /// Carrier frequency as an NR-ARFCN.
+      unsigned arfcn = 0;
+      /// Subcarrier spacing of the SSBs of the carrier. Values: {15, 30, 60, 120, 240}.
+      subcarrier_spacing ssb_scs = subcarrier_spacing::kHz15;
+      /// Cells of the carrier to measure. Empty means all cells. Max list size is 8.
+      std::vector<pci_range_config> meas_cells;
+      /// Quantities to report. Values: {rsrp, rsrq, both}.
+      std::string report_quantities = "both";
+      /// RSRP threshold of the quality filter. Values: {0, ..., 127}.
+      std::optional<unsigned> idle_rsrp_thres;
+      /// RSRQ threshold of the quality filter. Values: {0, ..., 127}.
+      std::optional<unsigned> idle_rsrq_thres;
+    };
+
+    /// NR carriers to measure in idle and inactive mode. Max list size is 8.
+    std::vector<nr_carrier_config> nr_carriers;
+  };
+
+  /// SIB12 configuration parameters, the NR sidelink configuration.
+  struct sib12_config {
+    /// Hexadecimal string with the UPER-encoded \c SL-ConfigCommonNR-r16. The cell broadcasts it in segments.
+    std::string container;
+  };
+
+  /// SIB17 configuration parameters, the tracking reference signal configuration.
+  struct sib17_config {
+    /// Hexadecimal string with the UPER-encoded TRS resource set configuration. The cell broadcasts it in segments.
+    std::string container;
+  };
+
+  /// SIB15 configuration parameters, the disaster roaming information.
+  struct sib15_config {
+    struct disaster_info_config {
+      /// Kind of information. Values: {no_disaster_roaming, disaster_related_indication, common_plmns, ded_plmns}.
+      std::string kind = "no_disaster_roaming";
+      /// PLMNs, only used by the \c ded_plmns kind. Max list size is 12.
+      std::vector<std::string> ded_plmns;
+    };
+
+    /// PLMNs with a disaster condition, common to all the PLMNs of the cell. Max list size is 12.
+    std::vector<std::string> common_plmns_with_disaster_condition;
+    /// Disaster information applicable to each PLMN of the cell. Max list size is 12.
+    std::vector<disaster_info_config> applicable_disaster_info_list;
+  };
+
+  /// SIB18 configuration parameters, the SNPN identification.
+  struct sib18_config {
+    struct gin_elem_config {
+      /// PLMN of the GIN element.
+      std::string plmn;
+      /// NIDs of the PLMN, each in the range [0, 2^44 - 1]. Max list size is 24.
+      std::vector<uint64_t> nids;
+    };
+    struct gins_per_snpn_config {
+      /// Bitmap of supported GINs, written as a string of 0 and 1 characters of 1 to 24 characters. Empty if absent.
+      std::string supported_gins;
+    };
+
+    /// List of GIN elements.
+    std::vector<gin_elem_config> gin_elem_list;
+    /// List of supported GINs per SNPN.
+    std::vector<gins_per_snpn_config> gins_per_snpn_list;
+  };
+
   struct sib16_config {
     struct slice_info_config {
       /// NSAG ID. Values: {0, ..., 255}.
@@ -1110,6 +1183,17 @@ struct du_high_unit_sib_config {
     unsigned t304 = 2000;
   };
 
+  struct sib_uac_barring {
+    /// Access categories (1..63) barred with the factor below. Empty disables UAC barring.
+    std::vector<unsigned> access_categories;
+    /// Barring probability in percent. Values: {0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95}.
+    unsigned barring_factor_percent = 0;
+    /// Mean barring time in seconds. Values: {4, 8, 16, 32, 64, 128, 256, 512}.
+    unsigned barring_time_s = 4;
+    /// Access identities (1..7) the barring factor applies to.
+    std::vector<unsigned> access_identities;
+  };
+
   /// The length of the SI scheduling window, in slots. It is always shorter or equal to the period of the SI message.
   /// Values: {5, 10, 20, 40, 80, 160, 320, 640, 1280}.
   unsigned si_window_len_slots = 160;
@@ -1117,6 +1201,8 @@ struct du_high_unit_sib_config {
   std::vector<si_sched_info_config> si_sched_info;
   /// UE timers and constants parameters
   sib_ue_timers_and_constants ue_timers_and_constants;
+  /// UAC barring parameters sent in SIB1.
+  sib_uac_barring uac_barring;
   /// SIB2 configuration parameters.
   std::optional<sib2_config> sib2_cfg;
   /// SIB3 configuration parameters.
@@ -1125,8 +1211,20 @@ struct du_high_unit_sib_config {
   std::optional<sib4_config> sib4_cfg;
   /// SIB5 configuration parameters.
   std::optional<sib5_config> sib5_cfg;
+  /// SIB10 configuration parameters.
+  std::optional<sib10_config> sib10_cfg;
+  /// SIB11 configuration parameters.
+  std::optional<sib11_config> sib11_cfg;
+  /// SIB12 configuration parameters.
+  std::optional<sib12_config> sib12_cfg;
+  /// SIB15 configuration parameters.
+  std::optional<sib15_config> sib15_cfg;
   /// SIB16 configuration parameters.
   std::optional<sib16_config> sib16_cfg;
+  /// SIB17 configuration parameters.
+  std::optional<sib17_config> sib17_cfg;
+  /// SIB18 configuration parameters.
+  std::optional<sib18_config> sib18_cfg;
   /// Parameters of the SIB19.
   sib19_info sib19;
   /// ETWS configuration parameters.

@@ -134,6 +134,17 @@ TEST(du_pws_config_test, roundtrip)
   assert_roundtrip(YAML::Dump(cfg), &load_and_emit, "du pws");
 }
 
+/// The release 16 and 17 SIB blocks must survive a dump of the configuration.
+TEST(du_sib_r16_r17_config_test, roundtrip)
+{
+  YAML::Node cfg     = YAML::Load(read_file(CONFIGS + "/du_rf_b200_tdd_n78_20mhz.yml"));
+  YAML::Node example = YAML::Load(read_file(CONFIGS + "/sib_r16_r17.yml"));
+
+  cfg["cell_cfg"]["sib"] = example["cell_cfg"]["sib"];
+
+  assert_roundtrip(YAML::Dump(cfg), &load_and_emit, "du sib r16 r17");
+}
+
 TEST(du_multiple_ssb_beams_config_test, roundtrip)
 {
   // Band n78 with 30kHz SSB SCS gives L_max 8, so SSB indexes 0 to 7 are valid.

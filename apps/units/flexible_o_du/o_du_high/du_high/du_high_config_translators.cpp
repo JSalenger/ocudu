@@ -315,6 +315,114 @@ static sib8_info create_sib8_info(const du_high_unit_sib_config::cmas_config::te
   return sib8;
 }
 
+static plmn_identity parse_sib_plmn(const std::string& plmn_str, unsigned sib_id)
+{
+  auto plmn = plmn_identity::parse(plmn_str);
+  if (not plmn.has_value()) {
+    report_error("Invalid PLMN \"{}\" in the SIB{} config", plmn_str, sib_id);
+  }
+  return plmn.value();
+}
+
+static sib10_info create_sib10_info(const du_high_unit_sib_config::sib10_config& sib10_cfg)
+{
+  sib10_info sib10;
+  sib10.hrnn_list = sib10_cfg.hrnn_list;
+  return sib10;
+}
+
+static sib11_info create_sib11_info(const du_high_unit_sib_config::sib11_config& sib11_cfg)
+{
+  sib11_info sib11;
+  for (const auto& carrier_cfg : sib11_cfg.nr_carriers) {
+    sib11_info::nr_carrier carrier;
+    carrier.carrier_freq = carrier_cfg.arfcn;
+    carrier.ssb_scs      = carrier_cfg.ssb_scs;
+    for (const auto& cell_cfg : carrier_cfg.meas_cells) {
+      pci_range_t range;
+      range.start = cell_cfg.start;
+      range.size  = static_cast<pci_range_t::range_t>(cell_cfg.size);
+      carrier.meas_cells.push_back(range);
+    }
+    if (carrier_cfg.report_quantities == "rsrp") {
+      carrier.report_quantities = sib11_info::report_quantities_t::rsrp;
+    } else if (carrier_cfg.report_quantities == "rsrq") {
+      carrier.report_quantities = sib11_info::report_quantities_t::rsrq;
+    } else {
+      carrier.report_quantities = sib11_info::report_quantities_t::both;
+    }
+    carrier.idle_rsrp_thres = carrier_cfg.idle_rsrp_thres;
+    carrier.idle_rsrq_thres = carrier_cfg.idle_rsrq_thres;
+    sib11.nr_carriers.push_back(std::move(carrier));
+  }
+  return sib11;
+}
+
+static std::vector<uint8_t> parse_sib_container(const std::string& hex)
+{
+  std::vector<uint8_t> bytes;
+  for (size_t i = 0; i + 1 < hex.size(); i += 2) {
+    bytes.push_back(static_cast<uint8_t>(std::stoul(hex.substr(i, 2), nullptr, 16)));
+  }
+  return bytes;
+}
+
+static sib12_info create_sib12_info(const du_high_unit_sib_config::sib12_config& sib12_cfg)
+{
+  sib12_info sib12;
+  sib12.container = parse_sib_container(sib12_cfg.container);
+  return sib12;
+}
+
+static sib17_info create_sib17_info(const du_high_unit_sib_config::sib17_config& sib17_cfg)
+{
+  sib17_info sib17;
+  sib17.container = parse_sib_container(sib17_cfg.container);
+  return sib17;
+}
+
+static sib15_info create_sib15_info(const du_high_unit_sib_config::sib15_config& sib15_cfg)
+{
+  sib15_info sib15;
+  for (const auto& plmn : sib15_cfg.common_plmns_with_disaster_condition) {
+    sib15.common_plmns_with_disaster_condition.push_back(parse_sib_plmn(plmn, 15));
+  }
+  for (const auto& info_cfg : sib15_cfg.applicable_disaster_info_list) {
+    sib15_disaster_info info;
+    if (info_cfg.kind == "no_disaster_roaming") {
+      info.kind = sib15_disaster_info::kind_t::no_disaster_roaming;
+    } else if (info_cfg.kind == "disaster_related_indication") {
+      info.kind = sib15_disaster_info::kind_t::disaster_related_indication;
+    } else if (info_cfg.kind == "common_plmns") {
+      info.kind = sib15_disaster_info::kind_t::common_plmns;
+    } else {
+      info.kind = sib15_disaster_info::kind_t::dedicated_plmns;
+      for (const auto& plmn : info_cfg.ded_plmns) {
+        info.dedicated_plmns.push_back(parse_sib_plmn(plmn, 15));
+      }
+    }
+    sib15.applicable_disaster_info_list.push_back(std::move(info));
+  }
+  return sib15;
+}
+
+static sib18_info create_sib18_info(const du_high_unit_sib_config::sib18_config& sib18_cfg)
+{
+  sib18_info sib18;
+  for (const auto& elem_cfg : sib18_cfg.gin_elem_list) {
+    sib18_info::gin_elem elem{parse_sib_plmn(elem_cfg.plmn, 18), elem_cfg.nids};
+    sib18.gin_elem_list.push_back(std::move(elem));
+  }
+  for (const auto& gins_cfg : sib18_cfg.gins_per_snpn_list) {
+    sib18_info::gins_per_snpn gins;
+    for (char c : gins_cfg.supported_gins) {
+      gins.supported_gins.push_back(c == '1');
+    }
+    sib18.gins_per_snpn_list.push_back(std::move(gins));
+  }
+  return sib18;
+}
+
 static sib16_info create_sib16_info(const du_high_unit_sib_config::sib16_config& sib16_cfg)
 {
   sib16_info sib16;
@@ -618,12 +726,54 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
         }
         item = create_sib5_info(sib_cfg.sib5_cfg.value());
       } break;
+      case 10: {
+        if (!sib_cfg.sib10_cfg.has_value()) {
+          report_error("SIB-10 cannot be scheduled without SIB10 config. Set the SIB10 config or remove SIB-10 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib10_info(sib_cfg.sib10_cfg.value());
+      } break;
+      case 11: {
+        if (!sib_cfg.sib11_cfg.has_value()) {
+          report_error("SIB-11 cannot be scheduled without SIB11 config. Set the SIB11 config or remove SIB-11 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib11_info(sib_cfg.sib11_cfg.value());
+      } break;
+      case 12: {
+        if (!sib_cfg.sib12_cfg.has_value()) {
+          report_error("SIB-12 cannot be scheduled without SIB12 config. Set the SIB12 config or remove SIB-12 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib12_info(sib_cfg.sib12_cfg.value());
+      } break;
+      case 15: {
+        if (!sib_cfg.sib15_cfg.has_value()) {
+          report_error("SIB-15 cannot be scheduled without SIB15 config. Set the SIB15 config or remove SIB-15 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib15_info(sib_cfg.sib15_cfg.value());
+      } break;
       case 16: {
         if (!sib_cfg.sib16_cfg.has_value()) {
           report_error("SIB-16 cannot be scheduled without SIB16 config. Set the SIB16 config or remove SIB-16 from "
                        "the si_sched_info list");
         }
         item = create_sib16_info(sib_cfg.sib16_cfg.value());
+      } break;
+      case 17: {
+        if (!sib_cfg.sib17_cfg.has_value()) {
+          report_error("SIB-17 cannot be scheduled without SIB17 config. Set the SIB17 config or remove SIB-17 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib17_info(sib_cfg.sib17_cfg.value());
+      } break;
+      case 18: {
+        if (!sib_cfg.sib18_cfg.has_value()) {
+          report_error("SIB-18 cannot be scheduled without SIB18 config. Set the SIB18 config or remove SIB-18 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib18_info(sib_cfg.sib18_cfg.value());
       } break;
       case 19: {
         if (!cell_cfg.ntn_cfg.has_value()) {
@@ -687,6 +837,11 @@ static void fill_si_acquisition_info(si_acquisition_info& si, const du_high_unit
   si.ue_timers_and_constants.n311 = cli_cfg.sib_cfg.ue_timers_and_constants.n311;
   si.ue_timers_and_constants.t319 = std::chrono::milliseconds(cli_cfg.sib_cfg.ue_timers_and_constants.t319);
   si.ue_timers_and_constants.t304 = std::chrono::milliseconds(cli_cfg.sib_cfg.ue_timers_and_constants.t304);
+  // UAC barring.
+  si.uac_barring.access_categories      = cli_cfg.sib_cfg.uac_barring.access_categories;
+  si.uac_barring.barring_factor_percent = cli_cfg.sib_cfg.uac_barring.barring_factor_percent;
+  si.uac_barring.barring_time           = std::chrono::seconds(cli_cfg.sib_cfg.uac_barring.barring_time_s);
+  si.uac_barring.access_identities      = cli_cfg.sib_cfg.uac_barring.access_identities;
 }
 
 static scheduler_expert_config generate_scheduler_expert_config(const du_high_unit_config& config)

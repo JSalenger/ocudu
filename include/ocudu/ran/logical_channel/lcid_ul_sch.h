@@ -41,7 +41,14 @@ public:
 
     BIT_RATE_QUERY = 0b110101,
 
+    /// Multiple Entry PHR with a four-octet Ci bitmap, see TS 38.321, 6.1.3.9.
+    ME_PHR_4_OCTET = 0b110110,
+
     CG_CONFIRMATION = 0b110111,
+
+    /// Multiple Entry PHR with a one-octet Ci bitmap, see TS 38.321, 6.1.3.9.
+    ME_PHR_1_OCTET = 0b111000,
+
     SE_PHR          = 0b111001, // Single Entry PHR
     CRNTI           = 0b111010,
     SHORT_TRUNC_BSR = 0b111011,
@@ -113,6 +120,8 @@ public:
     switch (lcid_val) {
       case LONG_TRUNC_BSR:
       case LONG_BSR:
+      case ME_PHR_1_OCTET:
+      case ME_PHR_4_OCTET:
         return true;
       default:
         return false;
