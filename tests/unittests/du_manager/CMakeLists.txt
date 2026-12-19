@@ -148,3 +148,8 @@ gtest_discover_tests(sib9_time_info_test)
 add_executable(allowed_harq_mode_converter_test allowed_harq_mode_converter_test.cpp)
 target_link_libraries(allowed_harq_mode_converter_test ocudu_du_manager ocudu_support asn1_utils rrc_nr_asn1 ocudulog gtest ocudu_gtest_main)
 gtest_discover_tests(allowed_harq_mode_converter_test)
+
+add_executable(sib_r16_r17_pack_test sib_r16_r17_pack_test.cpp)
+target_include_directories(sib_r16_r17_pack_test PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(sib_r16_r17_pack_test du_manager_converters ocudu_du_manager ocudu_support ocudulog gtest gtest_main)
+gtest_discover_tests(sib_r16_r17_pack_test)
