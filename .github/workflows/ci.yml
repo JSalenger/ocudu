@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
+name: Build and unit tests
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 2G
+  CCACHE_COMPRESS: "1"
+
+jobs:
+  build-test:
+    name: ${{ matrix.compiler }} build and ctest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo docker/scripts/install_dependencies.sh
+          sudo apt-get install -y --no-install-recommends ccache ninja-build lld
+          if [ "${{ matrix.compiler }}" = "clang" ]; then sudo apt-get install -y --no-install-recommends clang; fi
+
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.compiler }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ matrix.compiler }}-
+
+      - name: Configure
+        run: |
+          if [ "${{ matrix.compiler }}" = "clang" ]; then CC=clang; CXX=clang++; else CC=gcc; CXX=g++; fi
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=$CC -DCMAKE_CXX_COMPILER=$CXX \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DBUILD_TESTING=On -DENABLE_UHD=Off -DENABLE_DPDK=Off
+          ccache -z
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: ccache stats
+        run: ccache -s
+
+      - name: Save ccache
+        if: always() && github.ref == 'refs/heads/dev'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.compiler }}-${{ github.sha }}
+
+      - name: Unit tests
+        run: cd build && ctest -j"$(nproc)" --schedule-random --output-on-failure --timeout 600
