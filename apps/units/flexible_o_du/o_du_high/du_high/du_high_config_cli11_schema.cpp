@@ -2402,6 +2402,27 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
              "message including the reconfigurationWithSync (e.g. handover).")
       ->capture_default_str()
       ->enum_values({50, 100, 150, 200, 500, 1000, 2000, 10000});
+  add_option(app,
+             "--uac_access_categories",
+             sib_params.uac_barring.access_categories,
+             "Access categories (1-63) subject to UAC barring in SIB1. Empty disables UAC barring")
+      ->capture_default_str()
+      ->range(1U, 63U);
+  add_option(app,
+             "--uac_barring_factor",
+             sib_params.uac_barring.barring_factor_percent,
+             "UAC barring probability in percent")
+      ->capture_default_str()
+      ->enum_values({0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95});
+  add_option(app, "--uac_barring_time", sib_params.uac_barring.barring_time_s, "UAC mean barring time in seconds")
+      ->capture_default_str()
+      ->enum_values({4, 8, 16, 32, 64, 128, 256, 512});
+  add_option(app,
+             "--uac_access_identities",
+             sib_params.uac_barring.access_identities,
+             "Access identities (1-7) the UAC barring factor applies to")
+      ->capture_default_str()
+      ->range(1U, 7U);
 }
 
 static void configure_cli11_slicing_scheduling_args(CLI::App&                             app,

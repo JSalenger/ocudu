@@ -532,6 +532,31 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
     sib1.ecall_over_ims_support_present = true;
   }
 
+  const uac_barring_config& uac = du_cfg.si.uac_barring;
+  if (!uac.access_categories.empty()) {
+    sib1.uac_barr_info_present = true;
+
+    uac_barr_info_set_s set;
+    bool                ok = asn1::number_to_enum(set.uac_barr_factor, uac.barring_factor_percent);
+    ocudu_assert(ok, "Invalid UAC barring factor {}", uac.barring_factor_percent);
+    ok = asn1::number_to_enum(set.uac_barr_time, uac.barring_time.count());
+    ocudu_assert(ok, "Invalid UAC barring time {}", uac.barring_time.count());
+    // Bit 0 (leftmost) of the bitstring is access identity 1, as per TS 38.331, Section 6.3.2.
+    set.uac_barr_for_access_id.from_number(0);
+    for (unsigned ai : uac.access_identities) {
+      ocudu_assert(ai >= 1 && ai <= 7, "Invalid UAC access identity {}", ai);
+      set.uac_barr_for_access_id.set(7 - ai, true);
+    }
+    sib1.uac_barr_info.uac_barr_info_set_list.push_back(set);
+
+    for (unsigned cat : uac.access_categories) {
+      uac_barr_per_cat_s per_cat;
+      per_cat.access_category       = cat;
+      per_cat.uac_barr_info_set_idx = 1;
+      sib1.uac_barr_info.uac_barr_for_common.push_back(per_cat);
+    }
+  }
+
   sib1.ue_timers_and_consts_present = true;
 
   bool ret = asn1::number_to_enum(sib1.ue_timers_and_consts.t300, du_cfg.si.ue_timers_and_constants.t300.count());
