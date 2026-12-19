@@ -209,6 +209,52 @@ TEST(sib18_pack_test, gin_lists_round_trip_and_are_listed_in_sib1_list2)
             asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type18);
 }
 
+TEST(sib13_pack_test, containers_round_trip_and_sib_is_listed_in_sib1)
+{
+  sib13_info sib13;
+  sib13.sl_v2x_cfg_common = {0x01, 0x02, 0x03, 0x04, 0x05};
+  sib13.sib26             = {0xaa, 0xbb};
+  sib13.tdd_cfg           = {0xcc};
+
+  du_cell_config cfg = make_cell_with_sib(sib13);
+  auto           msg = unpack_sib_si_message(cfg);
+  const auto&    sib = get_first_sib(msg);
+  ASSERT_EQ(sib.type().value, asn1::rrc_nr::sys_info_ies_s::sib_type_and_info_l_item_c_::types_opts::sib13_v1610);
+  const auto& out = sib.sib13_v1610();
+  EXPECT_EQ(std::vector<uint8_t>(out.sl_v2x_cfg_common_r16.begin(), out.sl_v2x_cfg_common_r16.end()),
+            sib13.sl_v2x_cfg_common);
+  EXPECT_EQ(std::vector<uint8_t>(out.dummy.begin(), out.dummy.end()), sib13.sib26);
+  EXPECT_EQ(std::vector<uint8_t>(out.tdd_cfg_r16.begin(), out.tdd_cfg_r16.end()), sib13.tdd_cfg);
+
+  // SIB13 is signalled in the schedulingInfoList of SIB1, with the SIB type of release 16.
+  auto sib1 = unpack_sib1(cfg);
+  ASSERT_EQ(sib1.si_sched_info.sched_info_list.size(), 2U);
+  const auto& map = sib1.si_sched_info.sched_info_list[1].sib_map_info;
+  ASSERT_EQ(map.size(), 1U);
+  EXPECT_EQ(map[0].type.value, asn1::rrc_nr::sib_type_info_s::type_opts::sib_type13_v1610);
+  EXPECT_TRUE(map[0].value_tag_present);
+  EXPECT_EQ(map[0].value_tag, 3);
+}
+
+TEST(sib14_pack_test, container_round_trips_and_sib_is_listed_in_sib1)
+{
+  sib14_info sib14;
+  sib14.sl_v2x_cfg_common_ext = {0x10, 0x20, 0x30};
+
+  du_cell_config cfg = make_cell_with_sib(sib14);
+  auto           msg = unpack_sib_si_message(cfg);
+  const auto&    sib = get_first_sib(msg);
+  ASSERT_EQ(sib.type().value, asn1::rrc_nr::sys_info_ies_s::sib_type_and_info_l_item_c_::types_opts::sib14_v1610);
+  const auto& out = sib.sib14_v1610();
+  EXPECT_EQ(std::vector<uint8_t>(out.sl_v2x_cfg_common_ext_r16.begin(), out.sl_v2x_cfg_common_ext_r16.end()),
+            sib14.sl_v2x_cfg_common_ext);
+
+  auto sib1 = unpack_sib1(cfg);
+  ASSERT_EQ(sib1.si_sched_info.sched_info_list.size(), 2U);
+  EXPECT_EQ(sib1.si_sched_info.sched_info_list[1].sib_map_info[0].type.value,
+            asn1::rrc_nr::sib_type_info_s::type_opts::sib_type14_v1610);
+}
+
 TEST(sib12_pack_test, container_is_split_in_segments)
 {
   sib12_info sib12;

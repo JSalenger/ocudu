@@ -85,26 +85,28 @@ TEST(du_high_sib_r16_r17_e2e_test, example_config_broadcasts_every_sib)
 
   // SIB1 plus one SI message per SIB of the example.
   auto msgs = odu::asn1_packer::pack_all_bcch_dl_sch_msgs(cells[0]);
-  ASSERT_EQ(msgs.size(), 8U);
+  ASSERT_EQ(msgs.size(), 10U);
 
-  // SIB1 lists four SI messages in schedulingInfoList and three in schedulingInfoList2.
+  // SIB1 lists six SI messages in schedulingInfoList and three in schedulingInfoList2.
   asn1::rrc_nr::bcch_dl_sch_msg_s sib1_msg;
   asn1::cbit_ref                  bref{msgs[0].front()};
   ASSERT_EQ(asn1::unpack(sib1_msg, bref), asn1::OCUDUASN_SUCCESS);
   const auto& sib1 = sib1_msg.msg.c1().sib_type1();
   ASSERT_TRUE(sib1.si_sched_info_present);
-  EXPECT_EQ(sib1.si_sched_info.sched_info_list.size(), 4U);
+  EXPECT_EQ(sib1.si_sched_info.sched_info_list.size(), 6U);
   ASSERT_TRUE(sib1.non_crit_ext_present);
   const auto& list2 = sib1.non_crit_ext.non_crit_ext.non_crit_ext.si_sched_info_v1700.sched_info_list2_r17;
   ASSERT_EQ(list2.size(), 3U);
-  EXPECT_EQ(list2[0].si_win_position_r17, 5);
-  EXPECT_EQ(list2[2].si_win_position_r17, 7);
+  EXPECT_EQ(list2[0].si_win_position_r17, 7);
+  EXPECT_EQ(list2[2].si_win_position_r17, 9);
 
   using types                                = asn1::rrc_nr::sys_info_ies_s::sib_type_and_info_l_item_c_::types_opts;
   const std::vector<types::options> expected = {types::sib2,
                                                 types::sib10_v1610,
                                                 types::sib11_v1610,
                                                 types::sib12_v1610,
+                                                types::sib13_v1610,
+                                                types::sib14_v1610,
                                                 types::sib15_v1700,
                                                 types::sib17_v1700,
                                                 types::sib18_v1700};
@@ -123,8 +125,22 @@ TEST(du_high_sib_r16_r17_e2e_test, example_config_broadcasts_every_sib)
   ASSERT_EQ(sib10.hrnn_list_r16.size(), 1U);
   EXPECT_EQ(sib10.hrnn_list_r16[0].hrnn_r16.size(), std::string("Homelab 5G").size());
 
+  asn1::rrc_nr::bcch_dl_sch_msg_s sib13_msg;
+  asn1::cbit_ref                  sib13_bref{msgs[5].front()};
+  ASSERT_EQ(asn1::unpack(sib13_msg, sib13_bref), asn1::OCUDUASN_SUCCESS);
+  const auto& sib13 = sib13_msg.msg.c1().sys_info().crit_exts.sys_info().sib_type_and_info[0].sib13_v1610();
+  EXPECT_EQ(sib13.sl_v2x_cfg_common_r16.size(), 4U);
+  EXPECT_EQ(sib13.dummy.size(), 2U);
+  EXPECT_EQ(sib13.tdd_cfg_r16.size(), 1U);
+
+  asn1::rrc_nr::bcch_dl_sch_msg_s sib14_msg;
+  asn1::cbit_ref                  sib14_bref{msgs[6].front()};
+  ASSERT_EQ(asn1::unpack(sib14_msg, sib14_bref), asn1::OCUDUASN_SUCCESS);
+  const auto& sib14 = sib14_msg.msg.c1().sys_info().crit_exts.sys_info().sib_type_and_info[0].sib14_v1610();
+  EXPECT_EQ(sib14.sl_v2x_cfg_common_ext_r16.size(), 3U);
+
   asn1::rrc_nr::bcch_dl_sch_msg_s sib18_msg;
-  asn1::cbit_ref                  sib18_bref{msgs[7].front()};
+  asn1::cbit_ref                  sib18_bref{msgs[9].front()};
   ASSERT_EQ(asn1::unpack(sib18_msg, sib18_bref), asn1::OCUDUASN_SUCCESS);
   const auto& sib18 = sib18_msg.msg.c1().sys_info().crit_exts.sys_info().sib_type_and_info[0].sib18_v1700();
   ASSERT_EQ(sib18.gin_elem_list_r17.size(), 1U);
@@ -195,4 +211,14 @@ cell_cfg:
       container: "abc"
 )");
   EXPECT_FALSE(validate_du_high_config(bad_container.parsed_cfg.config));
+
+  parsed_config bad_sib13(R"(
+cell_cfg:
+  sib:
+    sib13:
+      sl_v2x_cfg_common: "0a0"
+      sib26: "1a"
+      tdd_cfg: "2a"
+)");
+  EXPECT_FALSE(validate_du_high_config(bad_sib13.parsed_cfg.config));
 }
