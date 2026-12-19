@@ -331,6 +331,33 @@ static sib10_info create_sib10_info(const du_high_unit_sib_config::sib10_config&
   return sib10;
 }
 
+static sib11_info create_sib11_info(const du_high_unit_sib_config::sib11_config& sib11_cfg)
+{
+  sib11_info sib11;
+  for (const auto& carrier_cfg : sib11_cfg.nr_carriers) {
+    sib11_info::nr_carrier carrier;
+    carrier.carrier_freq = carrier_cfg.arfcn;
+    carrier.ssb_scs      = carrier_cfg.ssb_scs;
+    for (const auto& cell_cfg : carrier_cfg.meas_cells) {
+      pci_range_t range;
+      range.start = cell_cfg.start;
+      range.size  = static_cast<pci_range_t::range_t>(cell_cfg.size);
+      carrier.meas_cells.push_back(range);
+    }
+    if (carrier_cfg.report_quantities == "rsrp") {
+      carrier.report_quantities = sib11_info::report_quantities_t::rsrp;
+    } else if (carrier_cfg.report_quantities == "rsrq") {
+      carrier.report_quantities = sib11_info::report_quantities_t::rsrq;
+    } else {
+      carrier.report_quantities = sib11_info::report_quantities_t::both;
+    }
+    carrier.idle_rsrp_thres = carrier_cfg.idle_rsrp_thres;
+    carrier.idle_rsrq_thres = carrier_cfg.idle_rsrq_thres;
+    sib11.nr_carriers.push_back(std::move(carrier));
+  }
+  return sib11;
+}
+
 static std::vector<uint8_t> parse_sib_container(const std::string& hex)
 {
   std::vector<uint8_t> bytes;
@@ -705,6 +732,13 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
                        "the si_sched_info list");
         }
         item = create_sib10_info(sib_cfg.sib10_cfg.value());
+      } break;
+      case 11: {
+        if (!sib_cfg.sib11_cfg.has_value()) {
+          report_error("SIB-11 cannot be scheduled without SIB11 config. Set the SIB11 config or remove SIB-11 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib11_info(sib_cfg.sib11_cfg.value());
       } break;
       case 12: {
         if (!sib_cfg.sib12_cfg.has_value()) {

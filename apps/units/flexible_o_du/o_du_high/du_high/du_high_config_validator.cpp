@@ -1770,7 +1770,7 @@ static bool validate_dl_ul_arfcn_and_band(const du_high_unit_base_cell_config& c
   return true;
 }
 
-/// Validates the SIB10, SIB12, SIB15, SIB17 and SIB18 configurations.
+/// Validates the SIB10 to SIB12, SIB15, SIB17 and SIB18 configurations.
 static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_cfg)
 {
   static constexpr unsigned max_nof_plmns = 12;
@@ -1792,6 +1792,20 @@ static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_
     for (const auto& name : hrnn_list) {
       if (name.empty() or name.size() > sib10_info::max_hrnn_len) {
         fmt::print("Each SIB10 HRNN must have between 1 and {} characters.\n", sib10_info::max_hrnn_len);
+        return false;
+      }
+    }
+  }
+
+  if (sib_cfg.sib11_cfg.has_value()) {
+    const auto& carriers = sib_cfg.sib11_cfg->nr_carriers;
+    if (carriers.empty() or carriers.size() > sib11_info::max_nof_carriers) {
+      fmt::print("The SIB11 nr_carriers list must have between 1 and {} entries.\n", sib11_info::max_nof_carriers);
+      return false;
+    }
+    for (const auto& carrier : carriers) {
+      if (carrier.meas_cells.size() > sib11_info::max_nof_meas_cells) {
+        fmt::print("A SIB11 carrier cannot have more than {} meas_cells.\n", sib11_info::max_nof_meas_cells);
         return false;
       }
     }
@@ -1880,6 +1894,7 @@ static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_
   for (const auto& si_msg : sib_cfg.si_sched_info) {
     for (uint8_t sib_it : si_msg.sib_mapping_info) {
       if ((sib_it == 10 and not sib_cfg.sib10_cfg.has_value()) or
+          (sib_it == 11 and not sib_cfg.sib11_cfg.has_value()) or
           (sib_it == 12 and not sib_cfg.sib12_cfg.has_value()) or
           (sib_it == 17 and not sib_cfg.sib17_cfg.has_value()) or
           (sib_it == 15 and not sib_cfg.sib15_cfg.has_value()) or

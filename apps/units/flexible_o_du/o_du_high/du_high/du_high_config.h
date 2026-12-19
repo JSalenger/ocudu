@@ -978,6 +978,27 @@ struct du_high_unit_sib_config {
     std::vector<std::string> hrnn_list;
   };
 
+  /// SIB11 configuration parameters, the idle and inactive mode measurements.
+  struct sib11_config {
+    struct nr_carrier_config {
+      /// Carrier frequency as an NR-ARFCN.
+      unsigned arfcn = 0;
+      /// Subcarrier spacing of the SSBs of the carrier. Values: {15, 30, 60, 120, 240}.
+      subcarrier_spacing ssb_scs = subcarrier_spacing::kHz15;
+      /// Cells of the carrier to measure. Empty means all cells. Max list size is 8.
+      std::vector<pci_range_config> meas_cells;
+      /// Quantities to report. Values: {rsrp, rsrq, both}.
+      std::string report_quantities = "both";
+      /// RSRP threshold of the quality filter. Values: {0, ..., 127}.
+      std::optional<unsigned> idle_rsrp_thres;
+      /// RSRQ threshold of the quality filter. Values: {0, ..., 127}.
+      std::optional<unsigned> idle_rsrq_thres;
+    };
+
+    /// NR carriers to measure in idle and inactive mode. Max list size is 8.
+    std::vector<nr_carrier_config> nr_carriers;
+  };
+
   /// SIB12 configuration parameters, the NR sidelink configuration.
   struct sib12_config {
     /// Hexadecimal string with the UPER-encoded \c SL-ConfigCommonNR-r16. The cell broadcasts it in segments.
@@ -1179,6 +1200,8 @@ struct du_high_unit_sib_config {
   std::optional<sib5_config> sib5_cfg;
   /// SIB10 configuration parameters.
   std::optional<sib10_config> sib10_cfg;
+  /// SIB11 configuration parameters.
+  std::optional<sib11_config> sib11_cfg;
   /// SIB12 configuration parameters.
   std::optional<sib12_config> sib12_cfg;
   /// SIB15 configuration parameters.

@@ -467,11 +467,21 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
               }
             } break;
             case sib_type::sib10:
+            case sib_type::sib11:
             case sib_type::sib12: {
-              // SIB10 and SIB12 are signalled in the SIB-TypeInfo of release 16.
+              // SIB10, SIB11 and SIB12 are signalled in the SIB-TypeInfo of release 16.
               sib_type_info_s type_info;
-              type_info.type.value = mapping_info == sib_type::sib10 ? sib_type_info_s::type_opts::sib_type10_v1610
-                                                                     : sib_type_info_s::type_opts::sib_type12_v1610;
+              switch (mapping_info) {
+                case sib_type::sib10:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type10_v1610;
+                  break;
+                case sib_type::sib11:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type11_v1610;
+                  break;
+                default:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type12_v1610;
+                  break;
+              }
               if (matching_sib->value_tag.valid()) {
                 type_info.value_tag_present = true;
                 type_info.value_tag         = matching_sib->value_tag.value();
@@ -742,6 +752,49 @@ static asn1::rrc_nr::sib10_r16_s make_asn1_rrc_cell_sib10(const sib10_info& sib1
     std::copy(name.begin(), name.end(), hrnn.data());
   }
   return sib10;
+}
+
+static asn1::rrc_nr::sib11_r16_s make_asn1_rrc_cell_sib11(const sib11_info& sib11_params)
+{
+  using namespace asn1::rrc_nr;
+  sib11_r16_s sib11;
+  sib11.meas_idle_cfg_sib_r16_present = true;
+  auto& carriers                      = sib11.meas_idle_cfg_sib_r16.meas_idle_carrier_list_nr_r16;
+  carriers.resize(sib11_params.nr_carriers.size());
+  for (unsigned i = 0, e = sib11_params.nr_carriers.size(); i != e; ++i) {
+    const auto& in  = sib11_params.nr_carriers[i];
+    auto&       out = carriers[i];
+
+    out.carrier_freq_r16           = in.carrier_freq;
+    out.ssb_subcarrier_spacing_r16 = get_asn1_scs(in.ssb_scs);
+    out.meas_cell_list_nr_r16.resize(in.meas_cells.size());
+    for (unsigned j = 0, je = in.meas_cells.size(); j != je; ++j) {
+      out.meas_cell_list_nr_r16[j] = asn1_utils::make_asn1_rrc_pci_range(in.meas_cells[j]);
+    }
+    switch (in.report_quantities) {
+      case sib11_info::report_quantities_t::rsrp:
+        out.report_quantities_r16.value = meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::rsrp;
+        break;
+      case sib11_info::report_quantities_t::rsrq:
+        out.report_quantities_r16.value = meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::rsrq;
+        break;
+      case sib11_info::report_quantities_t::both:
+        out.report_quantities_r16.value = meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::both;
+        break;
+    }
+    if (in.idle_rsrp_thres.has_value() or in.idle_rsrq_thres.has_value()) {
+      out.quality_thres_r16_present = true;
+      if (in.idle_rsrp_thres.has_value()) {
+        out.quality_thres_r16.idle_rsrp_thres_nr_r16_present = true;
+        out.quality_thres_r16.idle_rsrp_thres_nr_r16         = in.idle_rsrp_thres.value();
+      }
+      if (in.idle_rsrq_thres.has_value()) {
+        out.quality_thres_r16.idle_rsrq_thres_nr_r16_present = true;
+        out.quality_thres_r16.idle_rsrq_thres_nr_r16         = in.idle_rsrq_thres.value();
+      }
+    }
+  }
+  return sib11;
 }
 
 /// Splits a SIB12 or SIB17 container into segments of at most \c segment_size bytes.
@@ -1164,6 +1217,12 @@ make_asn1_rrc_sib_item(const sib_info& sib)
       const auto&  cfg     = std::get<sib10_info>(sib);
       sib10_r16_s& out_sib = ret.front().set_sib10_v1610();
       out_sib              = make_asn1_rrc_cell_sib10(cfg);
+      break;
+    }
+    case sib_type::sib11: {
+      const auto&  cfg     = std::get<sib11_info>(sib);
+      sib11_r16_s& out_sib = ret.front().set_sib11_v1610();
+      out_sib              = make_asn1_rrc_cell_sib11(cfg);
       break;
     }
     case sib_type::sib12: {

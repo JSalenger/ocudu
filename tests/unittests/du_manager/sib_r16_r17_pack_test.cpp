@@ -265,3 +265,45 @@ TEST(sib17_pack_test, small_container_uses_one_segment_and_is_listed_in_sib1_lis
   EXPECT_EQ(list2[0].sib_map_info_r17[0].sib_type_r17.type1_r17().value,
             asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type17);
 }
+
+TEST(sib11_pack_test, nr_carriers_round_trip_and_are_listed_in_sib1)
+{
+  sib11_info::nr_carrier first;
+  first.carrier_freq      = 632628;
+  first.ssb_scs           = subcarrier_spacing::kHz30;
+  first.meas_cells        = {pci_range_t{10, pci_range_t::range_t::n4}};
+  first.report_quantities = sib11_info::report_quantities_t::rsrp;
+  first.idle_rsrp_thres   = 40;
+  sib11_info::nr_carrier second;
+  second.carrier_freq = 520000;
+
+  sib11_info sib11;
+  sib11.nr_carriers = {first, second};
+
+  du_cell_config cfg = make_cell_with_sib(sib11);
+
+  auto msg = unpack_sib_si_message(cfg);
+  ASSERT_EQ(get_first_sib(msg).type().value,
+            asn1::rrc_nr::sys_info_ies_s::sib_type_and_info_l_item_c_::types_opts::sib11_v1610);
+  const auto& out = get_first_sib(msg).sib11_v1610();
+  ASSERT_TRUE(out.meas_idle_cfg_sib_r16_present);
+  const auto& carriers = out.meas_idle_cfg_sib_r16.meas_idle_carrier_list_nr_r16;
+  ASSERT_EQ(carriers.size(), 2U);
+  EXPECT_EQ(carriers[0].carrier_freq_r16, 632628U);
+  EXPECT_EQ(carriers[0].ssb_subcarrier_spacing_r16.value, asn1::rrc_nr::subcarrier_spacing_opts::khz30);
+  ASSERT_EQ(carriers[0].meas_cell_list_nr_r16.size(), 1U);
+  EXPECT_EQ(carriers[0].meas_cell_list_nr_r16[0].start, 10);
+  EXPECT_EQ(carriers[0].report_quantities_r16.value,
+            asn1::rrc_nr::meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::rsrp);
+  ASSERT_TRUE(carriers[0].quality_thres_r16_present);
+  ASSERT_TRUE(carriers[0].quality_thres_r16.idle_rsrp_thres_nr_r16_present);
+  EXPECT_EQ(carriers[0].quality_thres_r16.idle_rsrp_thres_nr_r16, 40);
+  EXPECT_FALSE(carriers[0].quality_thres_r16.idle_rsrq_thres_nr_r16_present);
+  EXPECT_FALSE(carriers[1].quality_thres_r16_present);
+  EXPECT_EQ(carriers[1].carrier_freq_r16, 520000U);
+
+  auto        sib1 = unpack_sib1(cfg);
+  const auto& map  = sib1.si_sched_info.sched_info_list[1].sib_map_info;
+  ASSERT_EQ(map.size(), 1U);
+  EXPECT_EQ(map[0].type.value, asn1::rrc_nr::sib_type_info_s::type_opts::sib_type11_v1610);
+}

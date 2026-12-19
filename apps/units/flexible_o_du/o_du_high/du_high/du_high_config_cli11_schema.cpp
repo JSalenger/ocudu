@@ -2097,6 +2097,33 @@ static void configure_cli11_sib10_config_args(CLI::App& app, du_high_unit_sib_co
   add_option(app, "--hrnn_list", sib10_cfg.hrnn_list, "Human-readable network names, 1 to 48 characters each");
 }
 
+static void configure_cli11_sib11_nr_carrier_args(CLI::App&                                                 app,
+                                                  du_high_unit_sib_config::sib11_config::nr_carrier_config& carrier)
+{
+  add_option(app, "--arfcn", carrier.arfcn, "Carrier frequency as an NR-ARFCN")->required();
+  add_option_enum<subcarrier_spacing>(
+      app,
+      "--ssb_scs",
+      carrier.ssb_scs,
+      {15, 30, 60, 120, 240},
+      [](int value) { return to_subcarrier_spacing(std::to_string(value)); },
+      "SSB subcarrier spacing")
+      ->capture_default_str();
+  add_option_object_list<pci_range_config>(
+      app, "--meas_cells", carrier.meas_cells, configure_cli11_pci_range_args, "Cells to measure");
+  add_option(app, "--report_quantities", carrier.report_quantities, "Quantities to report")
+      ->capture_default_str()
+      ->check(CLI::IsMember({"rsrp", "rsrq", "both"}));
+  add_option(app, "--idle_rsrp_thres", carrier.idle_rsrp_thres, "RSRP threshold of the quality filter")->range(0, 127);
+  add_option(app, "--idle_rsrq_thres", carrier.idle_rsrq_thres, "RSRQ threshold of the quality filter")->range(0, 127);
+}
+
+static void configure_cli11_sib11_config_args(CLI::App& app, du_high_unit_sib_config::sib11_config& sib11_cfg)
+{
+  add_option_object_list<du_high_unit_sib_config::sib11_config::nr_carrier_config>(
+      app, "--nr_carriers", sib11_cfg.nr_carriers, configure_cli11_sib11_nr_carrier_args, "NR carriers to measure");
+}
+
 static void configure_cli11_sib12_config_args(CLI::App& app, du_high_unit_sib_config::sib12_config& sib12_cfg)
 {
   add_option(app, "--container", sib12_cfg.container, "Hexadecimal string with the encoded SL-ConfigCommonNR");
@@ -2380,6 +2407,18 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     CLI::App* sub_cmd = app.get_subcommand("sib10");
     if (sub_cmd->count() != 0) {
       sib_params.sib10_cfg.emplace(*sib10_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib11_subcmd = add_subcommand(app, "sib11", "SIB11 parameters");
+  auto      sib11_cfg    = std::make_shared<du_high_unit_sib_config::sib11_config>();
+  configure_cli11_sib11_config_args(*sib11_subcmd, *sib11_cfg);
+  sib11_subcmd->parse_complete_callback([&app, &sib_params, sib11_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib11");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib11_cfg.emplace(*sib11_cfg);
     } else {
       sub_cmd->disabled();
     }
