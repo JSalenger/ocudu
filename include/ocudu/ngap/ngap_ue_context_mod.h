@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "ocudu/ngap/ngap_types.h"
 #include "ocudu/ran/aggregate_maximum_bit_rate.h"
 #include "ocudu/ran/cu_cp_inactive.h"
 #include "ocudu/ran/cu_cp_types.h"
@@ -17,6 +18,8 @@ struct ngap_ue_context_modification_request {
   std::optional<aggregate_maximum_bit_rate_t>                ue_aggr_max_bit_rate;
   std::optional<cu_cp_core_network_assist_info_for_inactive> core_network_assist_info_for_inactive;
   std::optional<guami_t>                                     new_guami;
+  /// AMF UE NGAP ID that replaces the current one (TS 38.413 section 8.3.4.2, New AMF UE NGAP ID).
+  std::optional<amf_ue_id_t> new_amf_ue_id;
 };
 
 struct ngap_ue_context_modification_failure {

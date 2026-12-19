@@ -178,6 +178,9 @@ void rrc_setup_procedure::send_initial_ue_msg()
   init_ue_msg.user_location_info.nr_cgi   = {selected_plmn, context.cell.cgi.nci};
   init_ue_msg.user_location_info.tai      = {selected_plmn, context.cell.tac};
   init_ue_msg.user_location_info.tac_list = context.cell.tac_list;
+  if (context.cell.plmn_identity_list.size() > 1) {
+    init_ue_msg.selected_plmn = selected_plmn;
+  }
 
   if (context.five_g_s_tmsi.has_value()) {
     init_ue_msg.five_g_s_tmsi = context.five_g_s_tmsi.value();

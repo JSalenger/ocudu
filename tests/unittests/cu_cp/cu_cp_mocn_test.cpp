@@ -388,6 +388,10 @@ TEST_F(cu_cp_mocn_test, when_ngs_f1_e1_are_setup_and_ue_selects_second_plmn_then
   ASSERT_EQ(user_loc_info.tai.plmn_id.to_number(), second_plmn.to_bcd())
       << "TAI PLMN should be the UE-selected PLMN, not the cell's primary PLMN";
 
+  // The cell is shared, so the AMF is told explicitly which PLMN the UE selected (TS 38.413 section 9.2.5.1).
+  ASSERT_TRUE(init_ue_msg->sel_plmn_id_present) << "Selected PLMN Identity should be set for a shared cell";
+  ASSERT_EQ(init_ue_msg->sel_plmn_id.to_number(), user_loc_info.tai.plmn_id.to_number());
+
   // Check UE is created.
   report = this->get_cu_cp().get_metrics_handler().request_metrics_report();
   ASSERT_EQ(report.ues.size(), 1);
