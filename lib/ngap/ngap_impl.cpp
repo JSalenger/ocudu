@@ -1200,6 +1200,22 @@ void ngap_impl::handle_ue_context_modification_request(const asn1::ngap::ue_cont
     return;
   }
 
+  // The AMF re-allocated the UE (TS 38.413 section 8.3.4.2): from now on the New AMF UE NGAP ID identifies the UE, also
+  // in the response to this request.
+  if (ue_context_mod_request.new_amf_ue_id.has_value() and
+      ue_context_mod_request.new_amf_ue_id.value() != ue_ctxt.ue_ids.amf_ue_id) {
+    if (!ue_ctxt_list.update_amf_ue_id(ue_ctxt.ue_ids.ran_ue_id, ue_context_mod_request.new_amf_ue_id.value())) {
+      ue_ctxt.logger.log_warning("Dropping UEContextModificationRequest. New AMF UE NGAP ID {} is already in use",
+                                 ue_context_mod_request.new_amf_ue_id.value());
+      send_error_indication(tx_pdu_notifier,
+                            logger,
+                            ue_ctxt.ue_ids.ran_ue_id,
+                            ue_ctxt.ue_ids.amf_ue_id,
+                            ngap_cause_radio_network_t::unspecified);
+      return;
+    }
+  }
+
   // Store Core Network Assist Info for Inactive if present.
   if (ue_context_mod_request.core_network_assist_info_for_inactive.has_value()) {
     ue_ctxt.core_network_assist_info_for_inactive =

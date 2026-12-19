@@ -444,7 +444,8 @@ ngap_message ocudu::ocucp::generate_valid_ue_context_modification_request_messag
     ran_ue_id_t                                                ran_ue_id,
     std::optional<aggregate_maximum_bit_rate_t>                ue_ambr,
     std::optional<cu_cp_core_network_assist_info_for_inactive> cn_assist_info_for_inactive,
-    std::optional<guami_t>                                     new_guami)
+    std::optional<guami_t>                                     new_guami,
+    std::optional<amf_ue_id_t>                                 new_amf_ue_id)
 {
   ngap_message ngap_msg = generate_ue_context_modification_request_base(amf_ue_id, ran_ue_id);
 
@@ -482,6 +483,12 @@ ngap_message ocudu::ocucp::generate_valid_ue_context_modification_request_messag
     ue_ctxt_mod->new_guami.amf_region_id.from_number(4);
     ue_ctxt_mod->new_guami.amf_set_id.from_number(1);
     ue_ctxt_mod->new_guami.amf_pointer.from_number(0);
+  }
+
+  if (new_amf_ue_id.has_value()) {
+    auto& ue_ctxt_mod                       = ngap_msg.pdu.init_msg().value.ue_context_mod_request();
+    ue_ctxt_mod->new_amf_ue_ngap_id_present = true;
+    ue_ctxt_mod->new_amf_ue_ngap_id         = to_underlying(new_amf_ue_id.value());
   }
 
   return ngap_msg;

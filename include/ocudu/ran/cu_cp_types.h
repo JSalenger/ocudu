@@ -152,6 +152,9 @@ struct cu_cp_initial_ue_message {
   establishment_cause_t          establishment_cause;
   cu_cp_user_location_info_nr    user_location_info;
   std::optional<five_g_s_tmsi_t> five_g_s_tmsi;
+  /// PLMN the UE selected in RRC Setup Complete. Only set when the cell broadcasts more than one PLMN (shared RAN),
+  /// so that the AMF can tell which PLMN the UE chose (TS 38.413 section 9.2.5.1, Selected PLMN Identity).
+  std::optional<plmn_identity> selected_plmn;
 };
 
 struct cu_cp_ul_nas_transport {
