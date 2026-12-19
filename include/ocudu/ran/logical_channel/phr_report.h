@@ -56,6 +56,17 @@ struct phr_report {
     ocudu_assert(cell_phr.p_cmax.has_value(), "P_CMAX must be set for SE-PHR.");
     ph_reports.clear();
     ph_reports.push_back(cell_phr);
+    multiple_entry = false;
+  }
+
+  /// \brief Sets Multiple Entry PHR report.
+  /// \remark See TS 38.321, 6.1.3.9. At least one cell must be reported (the PCell always is).
+  void set_me_phr(span<const cell_ph_report> cell_phrs)
+  {
+    ocudu_assert(not cell_phrs.empty(), "Multiple Entry PHR must report at least one cell.");
+    ocudu_assert(cell_phrs.size() <= ph_reports.capacity(), "Too many cells in Multiple Entry PHR.");
+    ph_reports.assign(cell_phrs.begin(), cell_phrs.end());
+    multiple_entry = true;
   }
 
   /// \brief Returns whether the PHR is of type Single Entry PHR or not.
@@ -63,10 +74,12 @@ struct phr_report {
   bool is_se_phr() const
   {
     ocudu_assert(ph_reports.size() > 0, "PHR report not set.");
-    return ph_reports.size() == 1 and ph_reports.back().ph_type == ph_field_type_t::type1;
+    return not multiple_entry and ph_reports.size() == 1 and ph_reports.back().ph_type == ph_field_type_t::type1;
   }
 
-  // TODO: Handle Multiple Entry PHR.
+  /// \brief Returns whether the PHR was received in the Multiple Entry PHR MAC CE format.
+  /// \remark See TS 38.321, 6.1.3.9. A Multiple Entry PHR may report a single cell.
+  bool is_me_phr() const { return multiple_entry; }
 
   /// \brief Returns PHR as list of PH report per cell.
   /// \remark Applies for both Single Entry PHR and multiple Entry PHR.
@@ -76,6 +89,8 @@ private:
   /// List containing PH reports. Only 1 report present in case of Single Entry PHR and can be more than 1 in case of
   /// Multiple Entry PHR.
   static_vector<cell_ph_report, MAX_NOF_DU_CELLS> ph_reports;
+  /// Whether the report was received in the Multiple Entry PHR format.
+  bool multiple_entry = false;
 };
 
 } // namespace ocudu
