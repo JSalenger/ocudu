@@ -19,3 +19,7 @@ endif (Sidekiq_FOUND AND ENABLE_SIDEKIQ)
 if (ENABLE_DIFI)
     add_subdirectory(difi)
 endif (ENABLE_DIFI)
+
+if (SOAPYSDR_FOUND AND ENABLE_SOAPY)
+    add_subdirectory(soapy)
+endif (SOAPYSDR_FOUND AND ENABLE_SOAPY)
