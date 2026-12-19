@@ -82,6 +82,7 @@ public:
   handle_rrc_inactive_transition_report_required(const ngap_rrc_inactive_transition_report& report) override;
   async_task<cu_cp_path_switch_response> handle_path_switch_request_required(const cu_cp_path_switch_request& request,
                                                                              const guami_t& serving_guami) override;
+  bool handle_pdu_session_resource_notify(const ngap_pdu_session_resource_notify& msg) override;
 
   // ngap_metrics_handler.
   ngap_info handle_ngap_metrics_report_request() const override;

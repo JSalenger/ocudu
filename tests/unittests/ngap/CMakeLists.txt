@@ -22,6 +22,7 @@ set(SOURCES
         ngap_path_switch_procedure_test.cpp
         ngap_pdu_session_resource_setup_procedure_test.cpp
         ngap_pdu_session_resource_modify_procedure_test.cpp
+        ngap_pdu_session_resource_notify_test.cpp
         ngap_pdu_session_resource_release_procedure_test.cpp
         ngap_ue_context_management_procedure_test.cpp
         ngap_ue_context_test.cpp
