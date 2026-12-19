@@ -972,6 +972,46 @@ struct du_high_unit_sib_config {
     std::vector<carrier_freq_eutra_config> carrier_freq_list_eutra;
   };
 
+  /// SIB10 configuration parameters, the human-readable network names of the hosting networks.
+  struct sib10_config {
+    /// List of human-readable network names, with 1 to 48 characters each. Max list size is 12.
+    std::vector<std::string> hrnn_list;
+  };
+
+  /// SIB15 configuration parameters, the disaster roaming information.
+  struct sib15_config {
+    struct disaster_info_config {
+      /// Kind of information. Values: {no_disaster_roaming, disaster_related_indication, common_plmns, ded_plmns}.
+      std::string kind = "no_disaster_roaming";
+      /// PLMNs, only used by the \c ded_plmns kind. Max list size is 12.
+      std::vector<std::string> ded_plmns;
+    };
+
+    /// PLMNs with a disaster condition, common to all the PLMNs of the cell. Max list size is 12.
+    std::vector<std::string> common_plmns_with_disaster_condition;
+    /// Disaster information applicable to each PLMN of the cell. Max list size is 12.
+    std::vector<disaster_info_config> applicable_disaster_info_list;
+  };
+
+  /// SIB18 configuration parameters, the SNPN identification.
+  struct sib18_config {
+    struct gin_elem_config {
+      /// PLMN of the GIN element.
+      std::string plmn;
+      /// NIDs of the PLMN, each in the range [0, 2^44 - 1]. Max list size is 24.
+      std::vector<uint64_t> nids;
+    };
+    struct gins_per_snpn_config {
+      /// Bitmap of supported GINs, written as a string of 0 and 1 characters of 1 to 24 characters. Empty if absent.
+      std::string supported_gins;
+    };
+
+    /// List of GIN elements.
+    std::vector<gin_elem_config> gin_elem_list;
+    /// List of supported GINs per SNPN.
+    std::vector<gins_per_snpn_config> gins_per_snpn_list;
+  };
+
   struct sib16_config {
     struct slice_info_config {
       /// NSAG ID. Values: {0, ..., 255}.
@@ -1125,8 +1165,14 @@ struct du_high_unit_sib_config {
   std::optional<sib4_config> sib4_cfg;
   /// SIB5 configuration parameters.
   std::optional<sib5_config> sib5_cfg;
+  /// SIB10 configuration parameters.
+  std::optional<sib10_config> sib10_cfg;
+  /// SIB15 configuration parameters.
+  std::optional<sib15_config> sib15_cfg;
   /// SIB16 configuration parameters.
   std::optional<sib16_config> sib16_cfg;
+  /// SIB18 configuration parameters.
+  std::optional<sib18_config> sib18_cfg;
   /// Parameters of the SIB19.
   sib19_info sib19;
   /// ETWS configuration parameters.

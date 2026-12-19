@@ -277,6 +277,51 @@ static YAML::Node build_du_high_sib5_section(const du_high_unit_sib_config::sib5
   return node;
 }
 
+static YAML::Node build_du_high_sib10_section(const du_high_unit_sib_config::sib10_config& config)
+{
+  YAML::Node node;
+  for (const auto& name : config.hrnn_list) {
+    node["hrnn_list"].push_back(name);
+  }
+  return node;
+}
+
+static YAML::Node build_du_high_sib15_section(const du_high_unit_sib_config::sib15_config& config)
+{
+  YAML::Node node;
+  for (const auto& plmn : config.common_plmns_with_disaster_condition) {
+    node["common_plmns_with_disaster_condition"].push_back(plmn);
+  }
+  for (const auto& info : config.applicable_disaster_info_list) {
+    YAML::Node info_node;
+    info_node["kind"] = info.kind;
+    for (const auto& plmn : info.ded_plmns) {
+      info_node["ded_plmns"].push_back(plmn);
+    }
+    node["applicable_disaster_info_list"].push_back(info_node);
+  }
+  return node;
+}
+
+static YAML::Node build_du_high_sib18_section(const du_high_unit_sib_config::sib18_config& config)
+{
+  YAML::Node node;
+  for (const auto& elem : config.gin_elem_list) {
+    YAML::Node elem_node;
+    elem_node["plmn"] = elem.plmn;
+    for (uint64_t nid : elem.nids) {
+      elem_node["nids"].push_back(nid);
+    }
+    node["gin_elem_list"].push_back(elem_node);
+  }
+  for (const auto& gins : config.gins_per_snpn_list) {
+    YAML::Node gins_node;
+    gins_node["supported_gins"] = gins.supported_gins;
+    node["gins_per_snpn_list"].push_back(gins_node);
+  }
+  return node;
+}
+
 static YAML::Node build_du_high_sib16_section(const du_high_unit_sib_config::sib16_config& config)
 {
   YAML::Node node;
@@ -344,8 +389,17 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   if (config.sib5_cfg.has_value()) {
     node["sib5"] = build_du_high_sib5_section(config.sib5_cfg.value());
   }
+  if (config.sib10_cfg.has_value()) {
+    node["sib10"] = build_du_high_sib10_section(config.sib10_cfg.value());
+  }
+  if (config.sib15_cfg.has_value()) {
+    node["sib15"] = build_du_high_sib15_section(config.sib15_cfg.value());
+  }
   if (config.sib16_cfg.has_value()) {
     node["sib16"] = build_du_high_sib16_section(config.sib16_cfg.value());
+  }
+  if (config.sib18_cfg.has_value()) {
+    node["sib18"] = build_du_high_sib18_section(config.sib18_cfg.value());
   }
 
   if (config.etws_cfg.has_value()) {

@@ -2092,6 +2092,59 @@ static void configure_cli11_sib5_config_args(CLI::App& app, du_high_unit_sib_con
       "EUTRA carrier frequency list");
 }
 
+static void configure_cli11_sib10_config_args(CLI::App& app, du_high_unit_sib_config::sib10_config& sib10_cfg)
+{
+  add_option(app, "--hrnn_list", sib10_cfg.hrnn_list, "Human-readable network names, 1 to 48 characters each");
+}
+
+static void configure_cli11_sib15_disaster_info_args(CLI::App&                                                    app,
+                                                     du_high_unit_sib_config::sib15_config::disaster_info_config& info)
+{
+  add_option(app, "--kind", info.kind, "Kind of disaster information")
+      ->capture_default_str()
+      ->check(CLI::IsMember({"no_disaster_roaming", "disaster_related_indication", "common_plmns", "ded_plmns"}));
+  add_option(app, "--ded_plmns", info.ded_plmns, "PLMNs of the ded_plmns kind");
+}
+
+static void configure_cli11_sib15_config_args(CLI::App& app, du_high_unit_sib_config::sib15_config& sib15_cfg)
+{
+  add_option(app,
+             "--common_plmns_with_disaster_condition",
+             sib15_cfg.common_plmns_with_disaster_condition,
+             "PLMNs with a disaster condition, common to all the PLMNs of the cell");
+  add_option_object_list<du_high_unit_sib_config::sib15_config::disaster_info_config>(
+      app,
+      "--applicable_disaster_info_list",
+      sib15_cfg.applicable_disaster_info_list,
+      configure_cli11_sib15_disaster_info_args,
+      "Disaster information applicable to each PLMN of the cell");
+}
+
+static void configure_cli11_sib18_gin_elem_args(CLI::App&                                               app,
+                                                du_high_unit_sib_config::sib18_config::gin_elem_config& elem)
+{
+  add_option(app, "--plmn", elem.plmn, "PLMN of the GIN element")->required();
+  add_option(app, "--nids", elem.nids, "NIDs of the PLMN, in the range [0, 2^44 - 1]");
+}
+
+static void configure_cli11_sib18_gins_per_snpn_args(CLI::App&                                                    app,
+                                                     du_high_unit_sib_config::sib18_config::gins_per_snpn_config& gins)
+{
+  add_option(app, "--supported_gins", gins.supported_gins, "Bitmap of supported GINs as a string of 0 and 1");
+}
+
+static void configure_cli11_sib18_config_args(CLI::App& app, du_high_unit_sib_config::sib18_config& sib18_cfg)
+{
+  add_option_object_list<du_high_unit_sib_config::sib18_config::gin_elem_config>(
+      app, "--gin_elem_list", sib18_cfg.gin_elem_list, configure_cli11_sib18_gin_elem_args, "GIN element list");
+  add_option_object_list<du_high_unit_sib_config::sib18_config::gins_per_snpn_config>(
+      app,
+      "--gins_per_snpn_list",
+      sib18_cfg.gins_per_snpn_list,
+      configure_cli11_sib18_gins_per_snpn_args,
+      "Supported GINs per SNPN list");
+}
+
 static void configure_cli11_sib16_slice_info_args(CLI::App&                                                 app,
                                                   du_high_unit_sib_config::sib16_config::slice_info_config& slice)
 {
@@ -2309,6 +2362,30 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     }
   });
 
+  CLI::App* sib10_subcmd = add_subcommand(app, "sib10", "SIB10 parameters");
+  auto      sib10_cfg    = std::make_shared<du_high_unit_sib_config::sib10_config>();
+  configure_cli11_sib10_config_args(*sib10_subcmd, *sib10_cfg);
+  sib10_subcmd->parse_complete_callback([&app, &sib_params, sib10_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib10");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib10_cfg.emplace(*sib10_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib15_subcmd = add_subcommand(app, "sib15", "SIB15 parameters");
+  auto      sib15_cfg    = std::make_shared<du_high_unit_sib_config::sib15_config>();
+  configure_cli11_sib15_config_args(*sib15_subcmd, *sib15_cfg);
+  sib15_subcmd->parse_complete_callback([&app, &sib_params, sib15_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib15");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib15_cfg.emplace(*sib15_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
   CLI::App* sib16_subcmd = add_subcommand(app, "sib16", "SIB16 parameters");
   auto      sib16_cfg    = std::make_shared<du_high_unit_sib_config::sib16_config>();
   configure_cli11_sib16_config_args(*sib16_subcmd, *sib16_cfg);
@@ -2316,6 +2393,18 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     CLI::App* sub_cmd = app.get_subcommand("sib16");
     if (sub_cmd->count() != 0) {
       sib_params.sib16_cfg.emplace(*sib16_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib18_subcmd = add_subcommand(app, "sib18", "SIB18 parameters");
+  auto      sib18_cfg    = std::make_shared<du_high_unit_sib_config::sib18_config>();
+  configure_cli11_sib18_config_args(*sib18_subcmd, *sib18_cfg);
+  sib18_subcmd->parse_complete_callback([&app, &sib_params, sib18_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib18");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib18_cfg.emplace(*sib18_cfg);
     } else {
       sub_cmd->disabled();
     }
