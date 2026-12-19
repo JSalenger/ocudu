@@ -2146,6 +2146,73 @@ ngap_impl::handle_rrc_inactive_transition_report_required(const ngap_rrc_inactiv
   });
 }
 
+bool ngap_impl::handle_pdu_session_resource_notify(const ngap_pdu_session_resource_notify& msg)
+{
+  if (!ue_ctxt_list.contains(msg.ue_index)) {
+    logger.warning("ue={}: Dropping PDU Session Resource Notify. UE context does not exist", msg.ue_index);
+    return false;
+  }
+  ngap_ue_context& ue_ctxt = ue_ctxt_list[msg.ue_index];
+
+  if (ue_ctxt.ue_ids.amf_ue_id == amf_ue_id_t::invalid) {
+    ue_ctxt.logger.log_warning("Dropping PDU Session Resource Notify. UE does not have an AMF UE ID");
+    return false;
+  }
+  if (ue_ctxt.release_requested or ue_ctxt.release_scheduled) {
+    ue_ctxt.logger.log_debug("Dropping PDU Session Resource Notify. Cause: Release {} already pending",
+                             ue_ctxt.release_scheduled ? "command" : "request");
+    return false;
+  }
+  if (msg.notify_items.empty() and msg.released_items.empty()) {
+    ue_ctxt.logger.log_debug("Dropping PDU Session Resource Notify. Cause: Nothing to report");
+    return false;
+  }
+
+  ngap_message ngap_msg = {};
+  ngap_msg.pdu.set_init_msg();
+  ngap_msg.pdu.init_msg().load_info_obj(ASN1_NGAP_ID_PDU_SESSION_RES_NOTIFY);
+  auto& notify           = ngap_msg.pdu.init_msg().value.pdu_session_res_notify();
+  notify->ran_ue_ngap_id = to_underlying(ue_ctxt.ue_ids.ran_ue_id);
+  notify->amf_ue_ngap_id = to_underlying(ue_ctxt.ue_ids.amf_ue_id);
+
+  // PDU sessions that stay established but lost QoS flows.
+  for (const auto& item : msg.notify_items) {
+    if (item.released_qos_flows.empty()) {
+      continue;
+    }
+    asn1::ngap::pdu_session_res_notify_transfer_s transfer;
+    for (const auto& flow : item.released_qos_flows) {
+      asn1::ngap::qos_flow_with_cause_item_s asn1_flow;
+      asn1_flow.qos_flow_id = to_underlying(flow.qos_flow_id);
+      asn1_flow.cause       = cause_to_asn1(flow.cause);
+      transfer.qos_flow_released_list.push_back(asn1_flow);
+    }
+    asn1::ngap::pdu_session_res_notify_item_s asn1_item;
+    asn1_item.pdu_session_id                  = to_underlying(item.pdu_session_id);
+    asn1_item.pdu_session_res_notify_transfer = pack_into_pdu(transfer);
+    notify->pdu_session_res_notify_list.push_back(asn1_item);
+  }
+  notify->pdu_session_res_notify_list_present = notify->pdu_session_res_notify_list.size() != 0;
+
+  // PDU sessions released entirely.
+  for (const auto& item : msg.released_items) {
+    asn1::ngap::pdu_session_res_notify_released_transfer_s transfer;
+    transfer.cause = cause_to_asn1(item.cause);
+    asn1::ngap::pdu_session_res_released_item_not_s asn1_item;
+    asn1_item.pdu_session_id                           = to_underlying(item.pdu_session_id);
+    asn1_item.pdu_session_res_notify_released_transfer = pack_into_pdu(transfer);
+    notify->pdu_session_res_released_list_not.push_back(asn1_item);
+  }
+  notify->pdu_session_res_released_list_not_present = notify->pdu_session_res_released_list_not.size() != 0;
+
+  if (not notify->pdu_session_res_notify_list_present and not notify->pdu_session_res_released_list_not_present) {
+    return false;
+  }
+
+  ue_ctxt.logger.log_info("Sending PDUSessionResourceNotify");
+  return tx_pdu_notifier.on_new_message(ngap_msg);
+}
+
 async_task<cu_cp_path_switch_response>
 ngap_impl::handle_path_switch_request_required(const cu_cp_path_switch_request& request, const guami_t& serving_guami)
 {
