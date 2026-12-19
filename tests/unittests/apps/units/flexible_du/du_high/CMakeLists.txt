@@ -96,3 +96,17 @@ target_link_libraries(du_high_pdsch_res_alloc_config_test
         gtest
         gtest_main)
 add_test(du_high_pdsch_res_alloc_config_test du_high_pdsch_res_alloc_config_test)
+
+add_executable(du_high_sib_r16_r17_e2e_test du_high_sib_r16_r17_e2e_test.cpp)
+target_include_directories(du_high_sib_r16_r17_e2e_test PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/external)
+target_compile_definitions(du_high_sib_r16_r17_e2e_test PRIVATE CONFIGS_DIR="${CMAKE_SOURCE_DIR}/configs")
+target_link_libraries(du_high_sib_r16_r17_e2e_test
+        ocudu_du_high_unit_helpers
+        ocudu_app_services
+        du_manager_converters
+        ocudu_du_manager
+        ocudu_yaml_util
+        ocudu::yaml-cpp
+        gtest
+        gtest_main)
+gtest_discover_tests(du_high_sib_r16_r17_e2e_test)
