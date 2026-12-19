@@ -15,6 +15,7 @@
 #include "routines/cell_barring_routine.h"
 #include "routines/cell_deactivation_routine.h"
 #include "routines/cell_lifecycle_target.h"
+#include "routines/cu_up_bearer_removal_routine.h"
 #include "routines/initial_context_setup_routine.h"
 #include "routines/mobility/conditional_handover_cancellation_routine.h"
 #include "routines/mobility/conditional_handover_coordinator_routine.h"
@@ -512,16 +513,36 @@ void cu_cp_impl::handle_bearer_context_modification_required(const e1ap_bearer_c
     return;
   }
 
-  // Tell the AMF about the QoS flows and PDU sessions that the CU-UP can no longer serve.
+  // Work out what the removals change, before the UP context is updated.
+  const up_context                 up_ctx = ue->get_up_resource_manager().get_up_context();
+  const cu_up_removal_plan         plan   = plan_cu_up_removal(up_ctx, msg);
   ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(
-      ue->get_up_resource_manager().get_up_context(),
-      msg,
-      ngap_cause_t{ngap_cause_radio_network_t::release_due_to_ngran_generated_reason});
+      up_ctx, msg, ngap_cause_t{ngap_cause_radio_network_t::release_due_to_ngran_generated_reason});
   if (notify.notify_items.empty() and notify.released_items.empty()) {
     logger.debug("ue={}: Bearer Context Modification Required does not change any known QoS flow", msg.ue_index);
     return;
   }
-  ngap->handle_pdu_session_resource_notify(notify);
+
+  // Bring the DU and the UE in line with the CU-UP, then tell the AMF.
+  ue->get_task_sched().schedule_async_task(
+      launch_async([this, ue_index = msg.ue_index, plan, notify = std::move(notify), ngap, ue, ok = false](
+                       coro_context<async_task<void>>& ctx) mutable {
+        CORO_BEGIN(ctx);
+        CORO_AWAIT_VALUE(
+            ok,
+            launch_async<cu_up_bearer_removal_routine>(ue_index,
+                                                       plan,
+                                                       du_db.get_du_processor(ue->get_du_index()).get_f1ap_handler(),
+                                                       ue->get_rrc_ue(),
+                                                       get_cu_cp_rrc_ue_interface(),
+                                                       ue->get_task_sched(),
+                                                       ue->get_up_resource_manager(),
+                                                       logger));
+        if (ok) {
+          ngap->handle_pdu_session_resource_notify(notify);
+        }
+        CORO_RETURN();
+      }));
 }
 
 void cu_cp_impl::handle_dl_data_notification(cu_cp_ue_index_t ue_index)

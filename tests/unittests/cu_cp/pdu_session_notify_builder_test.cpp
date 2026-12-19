@@ -125,14 +125,47 @@ TEST(pdu_session_notify_builder_test, unknown_drbs_and_pdu_sessions_are_ignored)
 TEST(pdu_session_notify_builder_test, qos_flows_of_different_pdu_sessions_are_reported_separately)
 {
   auto required = make_required();
+  // DRB 2 keeps QoS flow 3, so PDU session 1 only reports QoS flow 2.
   required.drbs_to_modify.push_back(
-      {uint_to_pdu_session_id(1), uint_to_drb_id(1), {uint_to_qos_flow_id(1)}, cause_misc_t::unspecified});
+      {uint_to_pdu_session_id(1), uint_to_drb_id(2), {uint_to_qos_flow_id(2)}, cause_misc_t::unspecified});
+  // DRB 3 loses its only QoS flow, so PDU session 2 is released.
   required.drbs_to_modify.push_back(
       {uint_to_pdu_session_id(2), uint_to_drb_id(3), {uint_to_qos_flow_id(1)}, cause_misc_t::unspecified});
 
   ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(make_up_context(), required, test_cause);
 
-  ASSERT_EQ(notify.notify_items.size(), 2);
+  ASSERT_EQ(notify.notify_items.size(), 1);
   EXPECT_EQ(notify.notify_items[0].pdu_session_id, uint_to_pdu_session_id(1));
-  EXPECT_EQ(notify.notify_items[1].pdu_session_id, uint_to_pdu_session_id(2));
+  ASSERT_EQ(notify.notify_items[0].released_qos_flows.size(), 1);
+  EXPECT_EQ(notify.notify_items[0].released_qos_flows[0].qos_flow_id, uint_to_qos_flow_id(2));
+  ASSERT_EQ(notify.released_items.size(), 1);
+  EXPECT_EQ(notify.released_items[0].pdu_session_id, uint_to_pdu_session_id(2));
+}
+
+TEST(pdu_session_notify_builder_test, plan_releases_drbs_that_lose_all_qos_flows_and_keeps_the_others)
+{
+  auto required = make_required();
+  required.drbs_to_modify.push_back({uint_to_pdu_session_id(1),
+                                     uint_to_drb_id(2),
+                                     {uint_to_qos_flow_id(2), uint_to_qos_flow_id(3)},
+                                     cause_misc_t::unspecified});
+  required.drbs_to_modify.push_back({uint_to_pdu_session_id(2), uint_to_drb_id(3), {}, cause_misc_t::unspecified});
+
+  cu_up_removal_plan plan = plan_cu_up_removal(make_up_context(), required);
+
+  ASSERT_EQ(plan.drbs_to_release.size(), 1);
+  EXPECT_EQ(plan.drbs_to_release.at(uint_to_pdu_session_id(1)), std::set<drb_id_t>{uint_to_drb_id(2)});
+  EXPECT_TRUE(plan.released_sessions.empty());
+}
+
+TEST(pdu_session_notify_builder_test, plan_releases_all_drbs_of_a_removed_pdu_session)
+{
+  auto required = make_required();
+  required.pdu_sessions_to_remove.push_back(uint_to_pdu_session_id(1));
+
+  cu_up_removal_plan plan = plan_cu_up_removal(make_up_context(), required);
+
+  EXPECT_EQ(plan.released_sessions, std::set<pdu_session_id_t>{uint_to_pdu_session_id(1)});
+  EXPECT_EQ(plan.drbs_to_release.at(uint_to_pdu_session_id(1)),
+            (std::set<drb_id_t>{uint_to_drb_id(1), uint_to_drb_id(2)}));
 }

@@ -48,6 +48,7 @@ set(SOURCES
         routines/initial_context_setup_routine.cpp
         routines/pdu_session_routine_helpers.cpp
         routines/pdu_session_resource_setup_routine.cpp
+        routines/cu_up_bearer_removal_routine.cpp
         routines/pdu_session_resource_release_routine.cpp
         routines/pdu_session_resource_modification_routine.cpp
         routines/reestablishment_context_modification_routine.cpp
