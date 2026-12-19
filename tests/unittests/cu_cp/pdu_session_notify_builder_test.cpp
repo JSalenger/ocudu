@@ -169,3 +169,34 @@ TEST(pdu_session_notify_builder_test, plan_releases_all_drbs_of_a_removed_pdu_se
   EXPECT_EQ(plan.drbs_to_release.at(uint_to_pdu_session_id(1)),
             (std::set<drb_id_t>{uint_to_drb_id(1), uint_to_drb_id(2)}));
 }
+
+TEST(pdu_session_notify_builder_test, drb_notify_is_reported_for_all_qos_flows_of_the_drb)
+{
+  f1ap_drb_notify drb_notify;
+  drb_notify.ue_index = uint_to_ue_index(3);
+  drb_notify.drbs.push_back({uint_to_drb_id(2), false});
+  drb_notify.drbs.push_back({uint_to_drb_id(3), true});
+
+  ngap_pdu_session_resource_notify notify = build_qos_flow_notify(make_up_context(), drb_notify);
+
+  EXPECT_EQ(notify.ue_index, uint_to_ue_index(3));
+  EXPECT_TRUE(notify.released_items.empty());
+  ASSERT_EQ(notify.notify_items.size(), 2);
+  EXPECT_EQ(notify.notify_items[0].pdu_session_id, uint_to_pdu_session_id(1));
+  ASSERT_EQ(notify.notify_items[0].notified_qos_flows.size(), 2);
+  EXPECT_EQ(notify.notify_items[0].notified_qos_flows[0].qos_flow_id, uint_to_qos_flow_id(2));
+  EXPECT_FALSE(notify.notify_items[0].notified_qos_flows[0].fulfilled);
+  EXPECT_EQ(notify.notify_items[0].notified_qos_flows[1].qos_flow_id, uint_to_qos_flow_id(3));
+  EXPECT_EQ(notify.notify_items[1].pdu_session_id, uint_to_pdu_session_id(2));
+  ASSERT_EQ(notify.notify_items[1].notified_qos_flows.size(), 1);
+  EXPECT_TRUE(notify.notify_items[1].notified_qos_flows[0].fulfilled);
+}
+
+TEST(pdu_session_notify_builder_test, drb_notify_for_unknown_drb_is_ignored)
+{
+  f1ap_drb_notify drb_notify;
+  drb_notify.ue_index = uint_to_ue_index(3);
+  drb_notify.drbs.push_back({uint_to_drb_id(9), false});
+
+  EXPECT_TRUE(build_qos_flow_notify(make_up_context(), drb_notify).notify_items.empty());
+}

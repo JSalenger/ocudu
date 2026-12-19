@@ -184,6 +184,8 @@ public:
     return launch_no_op_task();
   }
 
+  void on_drb_notify(const f1ap_drb_notify& msg) override {}
+
   bool served_cells_updated = false;
 
 private:
