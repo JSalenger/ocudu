@@ -286,6 +286,20 @@ static YAML::Node build_du_high_sib10_section(const du_high_unit_sib_config::sib
   return node;
 }
 
+static YAML::Node build_du_high_sib12_section(const du_high_unit_sib_config::sib12_config& config)
+{
+  YAML::Node node;
+  node["container"] = config.container;
+  return node;
+}
+
+static YAML::Node build_du_high_sib17_section(const du_high_unit_sib_config::sib17_config& config)
+{
+  YAML::Node node;
+  node["container"] = config.container;
+  return node;
+}
+
 static YAML::Node build_du_high_sib15_section(const du_high_unit_sib_config::sib15_config& config)
 {
   YAML::Node node;
@@ -392,11 +406,17 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   if (config.sib10_cfg.has_value()) {
     node["sib10"] = build_du_high_sib10_section(config.sib10_cfg.value());
   }
+  if (config.sib12_cfg.has_value()) {
+    node["sib12"] = build_du_high_sib12_section(config.sib12_cfg.value());
+  }
   if (config.sib15_cfg.has_value()) {
     node["sib15"] = build_du_high_sib15_section(config.sib15_cfg.value());
   }
   if (config.sib16_cfg.has_value()) {
     node["sib16"] = build_du_high_sib16_section(config.sib16_cfg.value());
+  }
+  if (config.sib17_cfg.has_value()) {
+    node["sib17"] = build_du_high_sib17_section(config.sib17_cfg.value());
   }
   if (config.sib18_cfg.has_value()) {
     node["sib18"] = build_du_high_sib18_section(config.sib18_cfg.value());

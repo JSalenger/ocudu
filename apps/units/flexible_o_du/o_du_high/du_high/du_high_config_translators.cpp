@@ -331,6 +331,29 @@ static sib10_info create_sib10_info(const du_high_unit_sib_config::sib10_config&
   return sib10;
 }
 
+static std::vector<uint8_t> parse_sib_container(const std::string& hex)
+{
+  std::vector<uint8_t> bytes;
+  for (size_t i = 0; i + 1 < hex.size(); i += 2) {
+    bytes.push_back(static_cast<uint8_t>(std::stoul(hex.substr(i, 2), nullptr, 16)));
+  }
+  return bytes;
+}
+
+static sib12_info create_sib12_info(const du_high_unit_sib_config::sib12_config& sib12_cfg)
+{
+  sib12_info sib12;
+  sib12.container = parse_sib_container(sib12_cfg.container);
+  return sib12;
+}
+
+static sib17_info create_sib17_info(const du_high_unit_sib_config::sib17_config& sib17_cfg)
+{
+  sib17_info sib17;
+  sib17.container = parse_sib_container(sib17_cfg.container);
+  return sib17;
+}
+
 static sib15_info create_sib15_info(const du_high_unit_sib_config::sib15_config& sib15_cfg)
 {
   sib15_info sib15;
@@ -683,6 +706,13 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
         }
         item = create_sib10_info(sib_cfg.sib10_cfg.value());
       } break;
+      case 12: {
+        if (!sib_cfg.sib12_cfg.has_value()) {
+          report_error("SIB-12 cannot be scheduled without SIB12 config. Set the SIB12 config or remove SIB-12 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib12_info(sib_cfg.sib12_cfg.value());
+      } break;
       case 15: {
         if (!sib_cfg.sib15_cfg.has_value()) {
           report_error("SIB-15 cannot be scheduled without SIB15 config. Set the SIB15 config or remove SIB-15 from "
@@ -696,6 +726,13 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
                        "the si_sched_info list");
         }
         item = create_sib16_info(sib_cfg.sib16_cfg.value());
+      } break;
+      case 17: {
+        if (!sib_cfg.sib17_cfg.has_value()) {
+          report_error("SIB-17 cannot be scheduled without SIB17 config. Set the SIB17 config or remove SIB-17 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib17_info(sib_cfg.sib17_cfg.value());
       } break;
       case 18: {
         if (!sib_cfg.sib18_cfg.has_value()) {

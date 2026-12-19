@@ -466,10 +466,12 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
                 asn1_si.sib_map_info.push_back(type_info);
               }
             } break;
-            case sib_type::sib10: {
-              // SIB10 is signalled in the SIB-TypeInfo of release 16.
+            case sib_type::sib10:
+            case sib_type::sib12: {
+              // SIB10 and SIB12 are signalled in the SIB-TypeInfo of release 16.
               sib_type_info_s type_info;
-              type_info.type.value = sib_type_info_s::type_opts::sib_type10_v1610;
+              type_info.type.value = mapping_info == sib_type::sib10 ? sib_type_info_s::type_opts::sib_type10_v1610
+                                                                     : sib_type_info_s::type_opts::sib_type12_v1610;
               if (matching_sib->value_tag.valid()) {
                 type_info.value_tag_present = true;
                 type_info.value_tag         = matching_sib->value_tag.value();
@@ -477,11 +479,23 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
               asn1_si.sib_map_info.push_back(type_info);
             } break;
             case sib_type::sib15:
+            case sib_type::sib17:
             case sib_type::sib18: {
               sib_type_info_v1700_s type_info2;
-              type_info2.sib_type_r17.set_type1_r17().value =
-                  mapping_info == sib_type::sib15 ? sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type15
-                                                  : sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type18;
+              using type1_opts = sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts;
+              type1_opts::options sib_r17_type;
+              switch (mapping_info) {
+                case sib_type::sib15:
+                  sib_r17_type = type1_opts::sib_type15;
+                  break;
+                case sib_type::sib17:
+                  sib_r17_type = type1_opts::sib_type17;
+                  break;
+                default:
+                  sib_r17_type = type1_opts::sib_type18;
+                  break;
+              }
+              type_info2.sib_type_r17.set_type1_r17().value = sib_r17_type;
               if (matching_sib->value_tag.valid()) {
                 type_info2.value_tag_r17_present = true;
                 type_info2.value_tag_r17         = matching_sib->value_tag.value();
@@ -728,6 +742,51 @@ static asn1::rrc_nr::sib10_r16_s make_asn1_rrc_cell_sib10(const sib10_info& sib1
     std::copy(name.begin(), name.end(), hrnn.data());
   }
   return sib10;
+}
+
+/// Splits a SIB12 or SIB17 container into segments of at most \c segment_size bytes.
+static std::vector<span<const uint8_t>>
+segment_container(span<const uint8_t> container, unsigned segment_size, unsigned max_nof_segments)
+{
+  const unsigned nof_segments = std::max(1U, divide_ceil<unsigned>(container.size(), segment_size));
+  report_error_if_not(nof_segments <= max_nof_segments,
+                      "The container needs {} segments, which exceeds the maximum of {}.",
+                      nof_segments,
+                      max_nof_segments);
+  std::vector<span<const uint8_t>> segments;
+  for (unsigned i = 0; i != nof_segments; ++i) {
+    const unsigned offset = i * segment_size;
+    segments.push_back(container.subspan(offset, std::min<size_t>(segment_size, container.size() - offset)));
+  }
+  return segments;
+}
+
+static std::vector<asn1::rrc_nr::sib12_r16_s> make_asn1_rrc_cell_sib12(const sib12_info& sib12_params)
+{
+  using namespace asn1::rrc_nr;
+  auto segments = segment_container(sib12_params.container, sib12_info::segment_size, sib12_info::max_nof_segments);
+  std::vector<sib12_r16_s> sibs(segments.size());
+  for (unsigned i = 0, e = segments.size(); i != e; ++i) {
+    sibs[i].segment_num_r16        = i;
+    sibs[i].segment_type_r16.value = i + 1 == e ? sib12_r16_s::segment_type_r16_opts::last_segment
+                                                : sib12_r16_s::segment_type_r16_opts::not_last_segment;
+    sibs[i].segment_container_r16.from_bytes(segments[i]);
+  }
+  return sibs;
+}
+
+static std::vector<asn1::rrc_nr::sib17_r17_s> make_asn1_rrc_cell_sib17(const sib17_info& sib17_params)
+{
+  using namespace asn1::rrc_nr;
+  auto segments = segment_container(sib17_params.container, sib17_info::segment_size, sib17_info::max_nof_segments);
+  std::vector<sib17_r17_s> sibs(segments.size());
+  for (unsigned i = 0, e = segments.size(); i != e; ++i) {
+    sibs[i].segment_num_r17        = i;
+    sibs[i].segment_type_r17.value = i + 1 == e ? sib17_r17_s::segment_type_r17_opts::last_segment
+                                                : sib17_r17_s::segment_type_r17_opts::not_last_segment;
+    sibs[i].segment_container_r17.from_bytes(segments[i]);
+  }
+  return sibs;
 }
 
 static asn1::rrc_nr::sib15_r17_s make_asn1_rrc_cell_sib15(const sib15_info& sib15_params)
@@ -1107,6 +1166,22 @@ make_asn1_rrc_sib_item(const sib_info& sib)
       out_sib              = make_asn1_rrc_cell_sib10(cfg);
       break;
     }
+    case sib_type::sib12: {
+      auto sib_msgs = make_asn1_rrc_cell_sib12(std::get<sib12_info>(sib));
+      ret.resize(sib_msgs.size());
+      for (unsigned i = 0, e = sib_msgs.size(); i != e; ++i) {
+        ret[i].set_sib12_v1610() = sib_msgs[i];
+      }
+      break;
+    }
+    case sib_type::sib17: {
+      auto sib_msgs = make_asn1_rrc_cell_sib17(std::get<sib17_info>(sib));
+      ret.resize(sib_msgs.size());
+      for (unsigned i = 0, e = sib_msgs.size(); i != e; ++i) {
+        ret[i].set_sib17_v1700() = sib_msgs[i];
+      }
+      break;
+    }
     case sib_type::sib15: {
       const auto&  cfg     = std::get<sib15_info>(sib);
       sib15_r17_s& out_sib = ret.front().set_sib15_v1700();
@@ -1207,9 +1282,10 @@ asn1_packer::pack_all_bcch_dl_sch_msgs(const du_cell_config& du_cfg, std::vector
 
         // Search for SIBs contained in this SI message.
         for (sib_type sib_id : si_sched.sib_mapping_info) {
-          report_error_if_not((sib_id != sib_type::sib7) && (sib_id != sib_type::sib8),
-                              "SIB-7 and SIB-8 cannot be on an SI message containing other SIBs, as they can hold a "
-                              "segmented message.");
+          report_error_if_not((sib_id != sib_type::sib7) && (sib_id != sib_type::sib8) && (sib_id != sib_type::sib12) &&
+                                  (sib_id != sib_type::sib17),
+                              "SIB-7, SIB-8, SIB-12 and SIB-17 cannot be on an SI message containing other SIBs, as "
+                              "they can hold a segmented message.");
           auto it = std::find_if(sibs.begin(), sibs.end(), [sib_id](const sib_type_info& sib) {
             return get_sib_info_type(sib.content) == sib_id;
           });

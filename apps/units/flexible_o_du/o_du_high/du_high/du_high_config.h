@@ -978,6 +978,18 @@ struct du_high_unit_sib_config {
     std::vector<std::string> hrnn_list;
   };
 
+  /// SIB12 configuration parameters, the NR sidelink configuration.
+  struct sib12_config {
+    /// Hexadecimal string with the UPER-encoded \c SL-ConfigCommonNR-r16. The cell broadcasts it in segments.
+    std::string container;
+  };
+
+  /// SIB17 configuration parameters, the tracking reference signal configuration.
+  struct sib17_config {
+    /// Hexadecimal string with the UPER-encoded TRS resource set configuration. The cell broadcasts it in segments.
+    std::string container;
+  };
+
   /// SIB15 configuration parameters, the disaster roaming information.
   struct sib15_config {
     struct disaster_info_config {
@@ -1167,10 +1179,14 @@ struct du_high_unit_sib_config {
   std::optional<sib5_config> sib5_cfg;
   /// SIB10 configuration parameters.
   std::optional<sib10_config> sib10_cfg;
+  /// SIB12 configuration parameters.
+  std::optional<sib12_config> sib12_cfg;
   /// SIB15 configuration parameters.
   std::optional<sib15_config> sib15_cfg;
   /// SIB16 configuration parameters.
   std::optional<sib16_config> sib16_cfg;
+  /// SIB17 configuration parameters.
+  std::optional<sib17_config> sib17_cfg;
   /// SIB18 configuration parameters.
   std::optional<sib18_config> sib18_cfg;
   /// Parameters of the SIB19.
