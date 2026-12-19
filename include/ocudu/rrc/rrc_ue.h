@@ -87,7 +87,9 @@ public:
 
   /// \brief Handle the received Downlink NAS Transport message.
   /// \param[in] nas_pdu The received NAS PDU.
-  virtual void handle_dl_nas_transport_message(byte_buffer nas_pdu) = 0;
+  /// \return True if the NAS PDU was sent to the UE or stored to be sent once the UE resumes. False if it could not be
+  /// delivered, e.g. because the signalling radio bearer is not set up.
+  virtual bool handle_dl_nas_transport_message(byte_buffer nas_pdu) = 0;
 
   /// \brief Get the packed UE Radio Access Cap Info.
   /// \returns The packed UE Radio Access Cap Info.
