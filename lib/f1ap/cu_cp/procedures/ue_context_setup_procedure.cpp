@@ -355,6 +355,21 @@ static void fill_asn1_ue_context_setup_request(asn1::f1ap::ue_context_setup_requ
     asn1_request->gnb_du_ue_ambr_ul         = request.gnb_du_ue_ambr_ul.value();
   }
 
+  // gnb du ue slice max bit rate list
+  if (!request.gnb_du_ue_slice_max_bit_rate_list.empty()) {
+    asn1_request->gnb_du_ue_slice_max_bit_rate_list_present = true;
+    for (const auto& slice : request.gnb_du_ue_slice_max_bit_rate_list) {
+      asn1::f1ap::gnb_du_ue_slice_max_bit_rate_item_s item;
+      item.snssai.sst.from_number(slice.s_nssai.sst.value());
+      if (slice.s_nssai.sd.is_set()) {
+        item.snssai.sd_present = true;
+        item.snssai.sd.from_number(slice.s_nssai.sd.value());
+      }
+      item.ue_slice_max_bit_rate_ul = slice.ul;
+      asn1_request->gnb_du_ue_slice_max_bit_rate_list.push_back(item);
+    }
+  }
+
   // rrc delivery status request
   if (request.rrc_delivery_status_request.has_value()) {
     asn1_request->rrc_delivery_status_request_present = true;

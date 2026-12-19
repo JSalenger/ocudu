@@ -9,6 +9,7 @@
 #include "ocudu/f1ap/common/f1ap_cho_types.h"
 #include "ocudu/f1ap/f1ap_ue_id_types.h"
 #include "ocudu/f1ap/ue_context_management_configs.h"
+#include "ocudu/ran/aggregate_maximum_bit_rate.h"
 #include "ocudu/ran/cause/f1ap_cause.h"
 #include "ocudu/ran/crit_diagnostics.h"
 #include "ocudu/ran/cu_cp_types.h"
@@ -79,23 +80,25 @@ struct f1ap_conditional_inter_du_mobility_info {
 
 /// \brief Request from CU to F1AP-CU to start an F1AP "UE Context Setup" procedure, as per TS38.473 8.3.1.
 struct f1ap_ue_context_setup_request {
-  cu_cp_ue_index_t                                       ue_index = cu_cp_ue_index_t::invalid;
-  nr_cell_global_id_t                                    sp_cell_id;
-  uint8_t                                                serv_cell_idx;
-  std::optional<f1ap_cell_ul_cfg>                        sp_cell_ul_cfg;
-  f1ap_cu_to_du_rrc_info                                 cu_to_du_rrc_info;
-  std::vector<f1ap_candidate_sp_cell_item>               candidate_sp_cell_list; // max size = 64
-  std::optional<f1ap_drx_cycle>                          drx_cycle;
-  byte_buffer                                            res_coordination_transfer_container;
-  std::vector<f1ap_scell_to_be_setup_mod_item>           scell_to_be_setup_list; // max size = 32
-  std::vector<f1ap_srb_to_setup>                         srbs_to_be_setup_list;  // max size = 8
-  std::vector<f1ap_drb_to_setup>                         drbs_to_be_setup_list;  // max size = 64
-  std::optional<bool>                                    inactivity_monitoring_request;
-  std::optional<f1ap_rat_freq_prio_info>                 rat_freq_prio_info;
-  byte_buffer                                            rrc_container;
-  std::optional<uint64_t>                                masked_imeisv;
-  std::optional<std::string>                             serving_plmn;
-  std::optional<uint64_t>                                gnb_du_ue_ambr_ul;
+  cu_cp_ue_index_t                             ue_index = cu_cp_ue_index_t::invalid;
+  nr_cell_global_id_t                          sp_cell_id;
+  uint8_t                                      serv_cell_idx;
+  std::optional<f1ap_cell_ul_cfg>              sp_cell_ul_cfg;
+  f1ap_cu_to_du_rrc_info                       cu_to_du_rrc_info;
+  std::vector<f1ap_candidate_sp_cell_item>     candidate_sp_cell_list; // max size = 64
+  std::optional<f1ap_drx_cycle>                drx_cycle;
+  byte_buffer                                  res_coordination_transfer_container;
+  std::vector<f1ap_scell_to_be_setup_mod_item> scell_to_be_setup_list; // max size = 32
+  std::vector<f1ap_srb_to_setup>               srbs_to_be_setup_list;  // max size = 8
+  std::vector<f1ap_drb_to_setup>               drbs_to_be_setup_list;  // max size = 64
+  std::optional<bool>                          inactivity_monitoring_request;
+  std::optional<f1ap_rat_freq_prio_info>       rat_freq_prio_info;
+  byte_buffer                                  rrc_container;
+  std::optional<uint64_t>                      masked_imeisv;
+  std::optional<std::string>                   serving_plmn;
+  std::optional<uint64_t>                      gnb_du_ue_ambr_ul;
+  /// Per-slice UL maximum bit rates (the DL value of each entry is not sent over F1AP).
+  std::vector<ue_slice_max_bit_rate_t>                   gnb_du_ue_slice_max_bit_rate_list;
   std::optional<bool>                                    rrc_delivery_status_request;
   std::optional<f1ap_res_coordination_transfer_info>     res_coordination_transfer_info;
   std::optional<uint8_t>                                 serving_cell_mo;

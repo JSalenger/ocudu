@@ -18,6 +18,7 @@ set(SOURCES
         ngap_nas_message_test.cpp
         ngap_ntn_tai_info_test.cpp
         ngap_satellite_rat_test.cpp
+        ngap_ue_slice_max_bit_rate_test.cpp
         ngap_paging_test.cpp
         ngap_path_switch_procedure_test.cpp
         ngap_pdu_session_resource_setup_procedure_test.cpp
