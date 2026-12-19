@@ -59,9 +59,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: ccache-${{ matrix.name }}-${{ github.sha }}
+          key: ccache-v2-${{ matrix.name }}-${{ github.sha }}
           restore-keys: |
-            ccache-${{ matrix.name }}-
+            ccache-v2-${{ matrix.name }}-
 
       - name: Configure
         run: |
@@ -70,8 +70,9 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=$CC -DCMAKE_CXX_COMPILER=$CXX \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DBUILD_TESTING=On -DENABLE_UHD=Off -DENABLE_DPDK=Off \
+            -DMARCH=x86-64-v3 -DBUILD_TESTING=On -DENABLE_UHD=Off -DENABLE_DPDK=Off \
             ${{ matrix.sanitizers && '-DENABLE_ASAN=On -DENABLE_UBSAN=On' || '' }}
+          # Fixed -march: with the default "native", ccache objects built on one runner CPU can SIGILL on another.
           ccache -z
 
       - name: Build
@@ -85,7 +86,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .ccache
-          key: ccache-${{ matrix.name }}-${{ github.sha }}
+          key: ccache-v2-${{ matrix.name }}-${{ github.sha }}
 
       - name: Unit tests
         run: cd build && ctest -j"$(nproc)" --schedule-random --output-on-failure --timeout 600
