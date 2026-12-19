@@ -11,6 +11,7 @@
 #include "ocudu/ran/sib/cell_reselection.h"
 #include "ocudu/ran/sib/sib_constants.h"
 #include "ocudu/ran/sib/sib_type.h"
+#include "ocudu/ran/subcarrier_spacing.h"
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -204,6 +205,38 @@ struct sib17_info {
   std::vector<uint8_t> container;
 };
 
+/// Idle and inactive mode measurement configuration SIB contents (see TS 38.331 Section 6.3.2, Information Element
+/// \e SIB11).
+///
+/// Only the NR carriers of \c MeasIdleConfigSIB-r16 are supported.
+struct sib11_info {
+  /// Maximum number of NR carriers, as per TS 38.331, \c maxFreqIdle-r16.
+  static constexpr unsigned max_nof_carriers = 8;
+  /// Maximum number of cell ranges of a carrier, as per TS 38.331, "CellListNR-r16".
+  static constexpr unsigned max_nof_meas_cells = 8;
+
+  /// Measurement quantities to report, as per TS 38.331, "MeasIdleCarrierNR-r16".
+  enum class report_quantities_t { rsrp, rsrq, both };
+
+  /// Measurements of an NR carrier, as per TS 38.331, "MeasIdleCarrierNR-r16".
+  struct nr_carrier {
+    /// Carrier frequency as an NR-ARFCN.
+    unsigned carrier_freq = 0;
+    /// Subcarrier spacing of the SSBs of the carrier.
+    subcarrier_spacing ssb_scs = subcarrier_spacing::kHz15;
+    /// Cells of the carrier to measure. Empty means all cells. Max size \c max_nof_meas_cells.
+    std::vector<pci_range_t> meas_cells;
+    report_quantities_t      report_quantities = report_quantities_t::both;
+    /// RSRP threshold of the quality filter, an index of \c RSRP-Range. Values: {0, ..., 127}.
+    std::optional<unsigned> idle_rsrp_thres;
+    /// RSRQ threshold of the quality filter, an index of \c RSRQ-Range. Values: {0, ..., 127}.
+    std::optional<unsigned> idle_rsrq_thres;
+  };
+
+  /// NR carriers to measure in idle and inactive mode. Max size \c max_nof_carriers.
+  std::vector<nr_carrier> nr_carriers;
+};
+
 /// SIB with configuration for slice-based cell reselection, as per TS 38.331, "SIB16-r17".
 struct sib16_info {
   struct slice_info {
@@ -300,6 +333,7 @@ using sib_info = std::variant<sib2_info,
                               sib7_info,
                               sib8_info,
                               sib10_info,
+                              sib11_info,
                               sib12_info,
                               sib15_info,
                               sib16_info,
@@ -332,6 +366,9 @@ inline sib_type get_sib_info_type(const sib_info& sib)
   }
   if (std::holds_alternative<sib10_info>(sib)) {
     return sib_type::sib10;
+  }
+  if (std::holds_alternative<sib11_info>(sib)) {
+    return sib_type::sib11;
   }
   if (std::holds_alternative<sib12_info>(sib)) {
     return sib_type::sib12;

@@ -286,6 +286,28 @@ static YAML::Node build_du_high_sib10_section(const du_high_unit_sib_config::sib
   return node;
 }
 
+static YAML::Node build_du_high_sib11_section(const du_high_unit_sib_config::sib11_config& config)
+{
+  YAML::Node node;
+  for (const auto& carrier : config.nr_carriers) {
+    YAML::Node carrier_node;
+    carrier_node["arfcn"]   = carrier.arfcn;
+    carrier_node["ssb_scs"] = scs_to_khz(carrier.ssb_scs);
+    if (!carrier.meas_cells.empty()) {
+      carrier_node["meas_cells"] = build_du_high_pci_range_list(carrier.meas_cells);
+    }
+    carrier_node["report_quantities"] = carrier.report_quantities;
+    if (carrier.idle_rsrp_thres.has_value()) {
+      carrier_node["idle_rsrp_thres"] = carrier.idle_rsrp_thres.value();
+    }
+    if (carrier.idle_rsrq_thres.has_value()) {
+      carrier_node["idle_rsrq_thres"] = carrier.idle_rsrq_thres.value();
+    }
+    node["nr_carriers"].push_back(carrier_node);
+  }
+  return node;
+}
+
 static YAML::Node build_du_high_sib12_section(const du_high_unit_sib_config::sib12_config& config)
 {
   YAML::Node node;
@@ -413,6 +435,9 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   }
   if (config.sib10_cfg.has_value()) {
     node["sib10"] = build_du_high_sib10_section(config.sib10_cfg.value());
+  }
+  if (config.sib11_cfg.has_value()) {
+    node["sib11"] = build_du_high_sib11_section(config.sib11_cfg.value());
   }
   if (config.sib12_cfg.has_value()) {
     node["sib12"] = build_du_high_sib12_section(config.sib12_cfg.value());
