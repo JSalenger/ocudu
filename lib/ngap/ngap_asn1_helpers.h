@@ -399,6 +399,14 @@ inline bool fill_ngap_initial_context_setup_request(ngap_init_context_setup_requ
     request.ue_aggr_max_bit_rate.value().ul = asn1_request->ue_aggr_max_bit_rate.ue_aggr_max_bit_rate_ul;
   }
 
+  // Fill UE slice maximum bit rate list.
+  if (asn1_request->ue_slice_max_bit_rate_list_present) {
+    for (const auto& item : asn1_request->ue_slice_max_bit_rate_list) {
+      request.ue_slice_max_bit_rate_list.push_back(ue_slice_max_bit_rate_t{
+          ngap_asn1_to_s_nssai(item.s_nssai), item.ue_slice_max_bit_rate_dl, item.ue_slice_max_bit_rate_ul});
+    }
+  }
+
   // Fill core network assist info for inactive.
   if (asn1_request->core_network_assist_info_for_inactive_present) {
     expected<cu_cp_core_network_assist_info_for_inactive> cn_assist_info =

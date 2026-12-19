@@ -75,6 +75,34 @@ TEST_F(f1ap_cu_ue_context_setup_test, when_request_sent_then_procedure_waits_for
   ASSERT_FALSE(t.ready());
 }
 
+TEST_F(f1ap_cu_ue_context_setup_test, when_request_has_slice_max_bit_rates_then_they_are_sent_to_the_du)
+{
+  f1ap_ue_context_setup_request req = create_ue_context_setup_request({drb_id_t::drb1});
+  req.gnb_du_ue_slice_max_bit_rate_list.push_back(
+      ue_slice_max_bit_rate_t{s_nssai_t{slice_service_type{1}}, 1000, 2000});
+  req.gnb_du_ue_slice_max_bit_rate_list.push_back(ue_slice_max_bit_rate_t{
+      s_nssai_t{slice_service_type{2}, slice_differentiator::create(0x123456).value()}, 3000, 4000});
+  this->start_procedure(req);
+
+  const auto& sent = this->f1ap_pdu_notifier.last_f1ap_msg.pdu.init_msg().value.ue_context_setup_request();
+  ASSERT_TRUE(sent->gnb_du_ue_slice_max_bit_rate_list_present);
+  ASSERT_EQ(sent->gnb_du_ue_slice_max_bit_rate_list.size(), 2U);
+  ASSERT_EQ(sent->gnb_du_ue_slice_max_bit_rate_list[0].snssai.sst.to_number(), 1U);
+  ASSERT_FALSE(sent->gnb_du_ue_slice_max_bit_rate_list[0].snssai.sd_present);
+  ASSERT_EQ(sent->gnb_du_ue_slice_max_bit_rate_list[0].ue_slice_max_bit_rate_ul, 2000U);
+  ASSERT_TRUE(sent->gnb_du_ue_slice_max_bit_rate_list[1].snssai.sd_present);
+  ASSERT_EQ(sent->gnb_du_ue_slice_max_bit_rate_list[1].snssai.sd.to_number(), 0x123456U);
+  ASSERT_EQ(sent->gnb_du_ue_slice_max_bit_rate_list[1].ue_slice_max_bit_rate_ul, 4000U);
+}
+
+TEST_F(f1ap_cu_ue_context_setup_test, when_request_has_no_slice_max_bit_rates_then_the_ie_is_not_sent)
+{
+  this->start_procedure(create_ue_context_setup_request({drb_id_t::drb1}));
+  ASSERT_FALSE(this->f1ap_pdu_notifier.last_f1ap_msg.pdu.init_msg()
+                   .value.ue_context_setup_request()
+                   ->gnb_du_ue_slice_max_bit_rate_list_present);
+}
+
 TEST_F(f1ap_cu_ue_context_setup_test, when_response_received_then_procedure_successful)
 {
   // Start UE CONTEXT SETUP procedure and return back the response from the DU.
