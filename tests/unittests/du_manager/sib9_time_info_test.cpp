@@ -5,6 +5,7 @@
 
 #include "lib/du/du_high/du_manager/converters/asn1_sys_info_packer.h"
 #include "lib/du/du_high/sib9_time_updater.h"
+#include "ocudu/asn1/rrc_nr/bcch_dl_sch_msg.h"
 #include "ocudu/asn1/rrc_nr/sys_info.h"
 #include "ocudu/du/du_cell_config_helpers.h"
 #include "ocudu/pcap/mac_pcap.h"
@@ -33,7 +34,7 @@ TEST(sib9_time_info_test, sib9_survives_pack_and_unpack)
   cfg.leap_seconds                = 18;
   cfg.local_time_offset           = std::chrono::minutes(-300);
 
-  byte_buffer                        buf = asn1_packer::pack_sib9_si_message(cfg, 1234567890123ULL);
+  byte_buffer                        buf = asn1_packer::pack_sib9_si_message(cfg, 300000000123ULL);
   asn1::cbit_ref                     bref{buf};
   asn1::rrc_nr::bcch_dl_sch_msg_s    msg;
   ASSERT_EQ(asn1::unpack(msg, bref), asn1::OCUDUASN_SUCCESS);
@@ -42,7 +43,7 @@ TEST(sib9_time_info_test, sib9_survives_pack_and_unpack)
   ASSERT_EQ(ies.sib_type_and_info.size(), 1);
   const auto& sib9 = ies.sib_type_and_info[0].sib9();
   ASSERT_TRUE(sib9.time_info_present);
-  EXPECT_EQ(sib9.time_info.time_info_utc, 1234567890123ULL);
+  EXPECT_EQ(sib9.time_info.time_info_utc, 300000000123ULL);
   ASSERT_TRUE(sib9.time_info.day_light_saving_time_present);
   EXPECT_EQ(sib9.time_info.day_light_saving_time.to_number(), 1);
   ASSERT_TRUE(sib9.time_info.leap_seconds_present);
