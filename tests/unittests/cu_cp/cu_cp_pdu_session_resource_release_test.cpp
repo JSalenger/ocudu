@@ -13,6 +13,8 @@
 #include "tests/unittests/cu_cp/test_helpers.h"
 #include "tests/unittests/ngap/ngap_test_messages.h"
 #include "ocudu/adt/format.h"
+#include "ocudu/asn1/e1ap/common.h"
+#include "ocudu/asn1/f1ap/common.h"
 #include "ocudu/asn1/ngap/ngap_pdu_contents.h"
 #include "ocudu/e1ap/common/e1ap_types.h"
 #include "ocudu/f1ap/f1ap_message.h"
@@ -502,4 +504,102 @@ TEST_F(cu_cp_pdu_session_resource_release_test,
   ASSERT_EQ(released_list.size(), 2);
   ASSERT_EQ(released_list[0].pdu_session_id, to_underlying(psi));
   ASSERT_EQ(released_list[1].pdu_session_id, to_underlying(psi2));
+}
+
+namespace {
+
+/// Generates a Bearer Context Modification Required that removes the given DRB of the given PDU session.
+e1ap_message generate_bearer_context_mod_required_removing_drb(gnb_cu_cp_ue_e1ap_id_t cu_cp_ue_e1ap_id,
+                                                               gnb_cu_up_ue_e1ap_id_t cu_up_ue_e1ap_id,
+                                                               pdu_session_id_t       psi,
+                                                               drb_id_t               drb_id)
+{
+  using namespace asn1::e1ap;
+  e1ap_message msg;
+  msg.pdu.set_init_msg();
+  msg.pdu.init_msg().load_info_obj(ASN1_E1AP_ID_BEARER_CONTEXT_MOD_REQUIRED);
+  auto& required                 = msg.pdu.init_msg().value.bearer_context_mod_required();
+  required->gnb_cu_cp_ue_e1ap_id = to_underlying(cu_cp_ue_e1ap_id);
+  required->gnb_cu_up_ue_e1ap_id = to_underlying(cu_up_ue_e1ap_id);
+  required->sys_bearer_context_mod_required.set_ng_ran_bearer_context_mod_required();
+  auto& ng_ran = required->sys_bearer_context_mod_required.ng_ran_bearer_context_mod_required();
+
+  ng_ran.pdu_session_res_required_to_modify_list_present = true;
+  pdu_session_res_required_to_modify_item_s session;
+  session.pdu_session_id = to_underlying(psi);
+  drb_required_to_rem_item_ng_ran_s removed_drb;
+  removed_drb.drb_id                          = to_underlying(drb_id);
+  removed_drb.cause.set_radio_network().value = cause_radio_network_opts::unspecified;
+  session.drb_required_to_rem_list_ng_ran.push_back(removed_drb);
+  ng_ran.pdu_session_res_required_to_modify_list.push_back(session);
+  return msg;
+}
+
+} // namespace
+
+TEST_F(cu_cp_pdu_session_resource_release_test,
+       when_cu_up_removes_a_drb_then_ue_is_reconfigured_and_amf_is_notified_about_the_released_pdu_session)
+{
+  ASSERT_TRUE(setup_second_pdu_session());
+
+  // Inject Bearer Context Modification Required for the DRB of the second PDU session.
+  get_cu_up(cu_up_idx).push_tx_pdu(generate_bearer_context_mod_required_removing_drb(
+      ue_ctx->cu_cp_e1ap_id.value(), ue_ctx->cu_up_e1ap_id.value(), psi2, drb_id_t::drb2));
+
+  // The CU-UP gets a confirmation.
+  ASSERT_TRUE(this->wait_for_e1ap_tx_pdu(cu_up_idx, e1ap_pdu));
+  ASSERT_EQ(e1ap_pdu.pdu.type().value, asn1::e1ap::e1ap_pdu_c::types_opts::successful_outcome);
+  ASSERT_EQ(e1ap_pdu.pdu.successful_outcome().value.type(),
+            asn1::e1ap::e1ap_elem_procs_o::successful_outcome_c::types_opts::bearer_context_mod_confirm);
+
+  // The DU is asked to release the DRB.
+  ASSERT_TRUE(this->wait_for_f1ap_tx_pdu(du_idx, f1ap_pdu));
+  ASSERT_TRUE(test_helpers::is_valid_ue_context_modification_request(f1ap_pdu));
+
+  // Inject UE Context Modification Response and await the RRC Reconfiguration that removes the DRB from the UE.
+  ASSERT_TRUE(send_ue_context_modification_response_and_await_rrc_reconfiguration());
+
+  // The AMF is only notified once the UE has applied the reconfiguration.
+  ASSERT_FALSE(this->get_amf().try_pop_rx_pdu(ngap_pdu));
+  get_du(du_idx).push_ul_pdu(test_helpers::generate_ul_rrc_message_transfer(
+      du_ue_id, ue_ctx->cu_ue_id.value(), srb_id_t::srb1, generate_rrc_reconfiguration_complete_pdu(1, 9)));
+  ASSERT_TRUE(this->wait_for_ngap_tx_pdu(ngap_pdu, std::chrono::milliseconds(10000)));
+  ASSERT_EQ(ngap_pdu.pdu.type().value, asn1::ngap::ngap_pdu_c::types_opts::init_msg);
+  ASSERT_EQ(ngap_pdu.pdu.init_msg().value.type(),
+            asn1::ngap::ngap_elem_procs_o::init_msg_c::types_opts::pdu_session_res_notify);
+  const auto& notify = ngap_pdu.pdu.init_msg().value.pdu_session_res_notify();
+  ASSERT_TRUE(notify->pdu_session_res_released_list_not_present);
+  ASSERT_EQ(notify->pdu_session_res_released_list_not.size(), 1);
+  EXPECT_EQ(notify->pdu_session_res_released_list_not[0].pdu_session_id, to_underlying(psi2));
+}
+
+TEST_F(cu_cp_pdu_session_resource_release_test, when_du_reports_drb_qos_not_fulfilled_then_amf_gets_qos_flow_notify)
+{
+  // F1AP Notify: DRB 1, which carries QoS flow 1 of the first PDU session, does not meet its GBR target.
+  f1ap_message notify_msg;
+  notify_msg.pdu.set_init_msg();
+  notify_msg.pdu.init_msg().load_info_obj(ASN1_F1AP_ID_NOTIFY);
+  auto& notify              = notify_msg.pdu.init_msg().value.notify();
+  notify->gnb_cu_ue_f1ap_id = to_underlying(ue_ctx->cu_ue_id.value());
+  notify->gnb_du_ue_f1ap_id = to_underlying(du_ue_id);
+  notify->drb_notify_list.push_back({});
+  auto& item       = notify->drb_notify_list.back()->drb_notify_item();
+  item.drb_id      = to_underlying(drb_id_t::drb1);
+  item.notif_cause = asn1::f1ap::notif_cause_opts::not_fulfilled;
+  get_du(du_idx).push_ul_pdu(notify_msg);
+
+  ASSERT_TRUE(this->wait_for_ngap_tx_pdu(ngap_pdu, std::chrono::milliseconds(10000)));
+  ASSERT_EQ(ngap_pdu.pdu.init_msg().value.type(),
+            asn1::ngap::ngap_elem_procs_o::init_msg_c::types_opts::pdu_session_res_notify);
+  const auto& ngap_notify = ngap_pdu.pdu.init_msg().value.pdu_session_res_notify();
+  ASSERT_TRUE(ngap_notify->pdu_session_res_notify_list_present);
+  ASSERT_EQ(ngap_notify->pdu_session_res_notify_list.size(), 1);
+  EXPECT_EQ(ngap_notify->pdu_session_res_notify_list[0].pdu_session_id, to_underlying(psi));
+
+  asn1::ngap::pdu_session_res_notify_transfer_s transfer;
+  asn1::cbit_ref bref(ngap_notify->pdu_session_res_notify_list[0].pdu_session_res_notify_transfer);
+  ASSERT_EQ(asn1::unpack(transfer, bref), asn1::OCUDUASN_SUCCESS);
+  ASSERT_EQ(transfer.qos_flow_notify_list.size(), 1);
+  EXPECT_EQ(transfer.qos_flow_notify_list[0].qos_flow_id, to_underlying(qfi));
+  EXPECT_EQ(transfer.qos_flow_notify_list[0].notif_cause.value, asn1::ngap::notif_cause_opts::not_fulfilled);
 }

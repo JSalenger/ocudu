@@ -543,7 +543,7 @@ std::optional<byte_buffer> rrc_ue_impl::get_packed_location_meas_info() const
   return context.location_meas_info->copy();
 }
 
-void rrc_ue_impl::handle_dl_nas_transport_message(byte_buffer nas_pdu)
+bool rrc_ue_impl::handle_dl_nas_transport_message(byte_buffer nas_pdu)
 {
   if (context.state == rrc_state::inactive) {
     // Store NAS PDU in the UE context to be sent to the UE after a successful resume.
@@ -551,7 +551,7 @@ void rrc_ue_impl::handle_dl_nas_transport_message(byte_buffer nas_pdu)
     // Notify the CU-CP about the reception of the DL NAS Transport message for a UE in RRC Inactive state.
     logger.log_debug("Received DL NAS Transport while UE is in RRC Inactive. Requesting RAN paging for the UE");
     cu_cp_notifier.on_ran_paging_required();
-    return;
+    return true;
   }
 
   dl_dcch_msg_s           dl_dcch_msg;
@@ -560,10 +560,9 @@ void rrc_ue_impl::handle_dl_nas_transport_message(byte_buffer nas_pdu)
   dl_info_transfer.ded_nas_msg = nas_pdu.copy();
 
   if (context.pdcp_manager.has_srb(srb_id_t::srb2)) {
-    send_dl_dcch(srb_id_t::srb2, dl_dcch_msg);
-  } else {
-    send_dl_dcch(srb_id_t::srb1, dl_dcch_msg);
+    return send_dl_dcch(srb_id_t::srb2, dl_dcch_msg);
   }
+  return send_dl_dcch(srb_id_t::srb1, dl_dcch_msg);
 }
 
 void rrc_ue_impl::handle_rrc_transaction_complete(const ul_dcch_msg_s& msg, uint8_t transaction_id_)

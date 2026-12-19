@@ -385,6 +385,22 @@ static sib12_info create_sib12_info(const du_high_unit_sib_config::sib12_config&
   return sib12;
 }
 
+static sib13_info create_sib13_info(const du_high_unit_sib_config::sib13_config& sib13_cfg)
+{
+  sib13_info sib13;
+  sib13.sl_v2x_cfg_common = parse_sib_container(sib13_cfg.sl_v2x_cfg_common);
+  sib13.sib26             = parse_sib_container(sib13_cfg.sib26);
+  sib13.tdd_cfg           = parse_sib_container(sib13_cfg.tdd_cfg);
+  return sib13;
+}
+
+static sib14_info create_sib14_info(const du_high_unit_sib_config::sib14_config& sib14_cfg)
+{
+  sib14_info sib14;
+  sib14.sl_v2x_cfg_common_ext = parse_sib_container(sib14_cfg.sl_v2x_cfg_common_ext);
+  return sib14;
+}
+
 static sib17_info create_sib17_info(const du_high_unit_sib_config::sib17_config& sib17_cfg)
 {
   sib17_info sib17;
@@ -764,6 +780,20 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
                        "the si_sched_info list");
         }
         item = create_sib12_info(sib_cfg.sib12_cfg.value());
+      } break;
+      case 13: {
+        if (!sib_cfg.sib13_cfg.has_value()) {
+          report_error("SIB-13 cannot be scheduled without SIB13 config. Set the SIB13 config or remove SIB-13 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib13_info(sib_cfg.sib13_cfg.value());
+      } break;
+      case 14: {
+        if (!sib_cfg.sib14_cfg.has_value()) {
+          report_error("SIB-14 cannot be scheduled without SIB14 config. Set the SIB14 config or remove SIB-14 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib14_info(sib_cfg.sib14_cfg.value());
       } break;
       case 15: {
         if (!sib_cfg.sib15_cfg.has_value()) {

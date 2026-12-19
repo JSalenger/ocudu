@@ -9,8 +9,10 @@
 #include "ocudu/adt/expected.h"
 #include "ocudu/cu_cp/cell_meas_manager_config.h"
 #include "ocudu/cu_cp/cu_cp_intra_cu_ho_types.h"
+#include "ocudu/e1ap/cu_cp/bearer_context_modification_required.h"
 #include "ocudu/e1ap/cu_cp/e1ap_cu_cp_bearer_context_update.h"
 #include "ocudu/e1ap/cu_cp/inactivity_notification.h"
+#include "ocudu/f1ap/cu_cp/f1ap_cu_ue_context_update.h"
 #include "ocudu/ngap/ngap.h"
 #include "ocudu/ngap/ngap_pdu_session.h"
 #include "ocudu/nrppa/nrppa.h"
@@ -217,6 +219,10 @@ public:
   /// \param[in] msg The received Bearer Context Inactivity Notification message.
   virtual void handle_bearer_context_inactivity_notification(const e1ap_inactivity_notification& msg) = 0;
 
+  /// \brief Handle the reception of a Bearer Context Modification Required message.
+  /// \param[in] msg The received Bearer Context Modification Required message.
+  virtual void handle_bearer_context_modification_required(const e1ap_bearer_context_modification_required& msg) = 0;
+
   /// \brief Handles the reception of a DL Data Notification message.
   /// \param[in] ue_index The index of the UE.
   virtual void handle_dl_data_notification(cu_cp_ue_index_t ue_index) = 0;
@@ -402,6 +408,10 @@ public:
   /// \brief Handle an access success indication (UE has accessed a CHO target cell).
   /// \param[in] msg The access success indication.
   virtual async_task<void> handle_access_success(const cu_cp_access_success_indication& msg) = 0;
+
+  /// \brief Handle a DRB notification from the DU, which reports whether the QoS of DRBs is fulfilled.
+  /// \param[in] msg The DRB notification.
+  virtual void handle_drb_notify(const f1ap_drb_notify& msg) = 0;
 
   /// \brief Handle the trasmission of the handover reconfiguration by notifying the target RRC UE to await a RRC
   /// Reconfiguration Complete.

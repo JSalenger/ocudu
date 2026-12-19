@@ -47,6 +47,16 @@ install(TARGETS gnb RUNTIME)
 target_link_libraries(gnb PRIVATE gnb_base ocudu_flexible_o_du_split_dynamic)
 notify_binary_target(gnb)
 
+if (BUILD_TESTING)
+    # The check mode validates an example configuration and rejects an invalid one, without opening a radio.
+    add_test(NAME gnb_check_config_valid
+            COMMAND gnb --check_config -c ${CMAKE_SOURCE_DIR}/configs/gnb_rf_b210_fdd_srsUE.yml)
+    set_tests_properties(gnb_check_config_valid PROPERTIES PASS_REGULAR_EXPRESSION "config_summary: \\{\"cells\"")
+    add_test(NAME gnb_check_config_invalid
+            COMMAND gnb --check_config -c ${CMAKE_SOURCE_DIR}/configs/gnb_rf_b210_fdd_srsUE.yml cell_cfg --dl_arfcn 368501)
+    set_tests_properties(gnb_check_config_invalid PROPERTIES WILL_FAIL TRUE)
+endif ()
+
 # Add the targets for the rest of the splits.
 set(EXTENSIONS gnb_split_6 gnb_split_7_2 gnb_split_8)
 set(LIBRARIES ocudu_flexible_o_du_split_6 ocudu_flexible_o_du_split_7_2 ocudu_flexible_o_du_split_8)

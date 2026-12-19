@@ -110,3 +110,12 @@ target_link_libraries(du_high_sib_r16_r17_e2e_test
         gtest
         gtest_main)
 gtest_discover_tests(du_high_sib_r16_r17_e2e_test)
+
+add_executable(du_high_config_summary_test du_high_config_summary_test.cpp)
+target_include_directories(du_high_config_summary_test PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(du_high_config_summary_test
+        ocudu_du_high_unit_helpers
+        ocudu_app_services
+        gtest
+        gtest_main)
+gtest_discover_tests(du_high_config_summary_test)

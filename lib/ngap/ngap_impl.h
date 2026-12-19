@@ -82,6 +82,7 @@ public:
   handle_rrc_inactive_transition_report_required(const ngap_rrc_inactive_transition_report& report) override;
   async_task<cu_cp_path_switch_response> handle_path_switch_request_required(const cu_cp_path_switch_request& request,
                                                                              const guami_t& serving_guami) override;
+  bool handle_pdu_session_resource_notify(const ngap_pdu_session_resource_notify& msg) override;
 
   // ngap_metrics_handler.
   ngap_info handle_ngap_metrics_report_request() const override;
@@ -158,6 +159,13 @@ private:
 
   /// \brief Releases a UE whose Reroute NAS Request procedure failed.
   void release_ue_after_failed_reroute(ngap_ue_context& ue_ctxt);
+
+  /// \brief Handle the reception of an NG Reset message sent by the AMF (TS 38.413 section 8.7.4.2.2).
+  ///
+  /// The UE contexts of the logical NG-connections to reset are released locally, without NGAP signalling for each UE,
+  /// and an NG Reset Acknowledge is sent.
+  /// \param[in] msg The NG Reset message.
+  void handle_amf_initiated_ng_reset(const asn1::ngap::ng_reset_s& msg);
 
   /// \brief Handle the reception of an AMF Configuration Update message.
   /// \param[in] msg The AMF Configuration Update message.

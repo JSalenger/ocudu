@@ -4,6 +4,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "f1ap_cu_impl.h"
+#include "../f1ap_common_messages.h"
 #include "asn1_helpers.h"
 #include "f1ap_asn1_helpers.h"
 #include "f1ap_asn1_utils.h"
@@ -283,8 +284,24 @@ void f1ap_cu_impl::handle_initiating_message(const asn1::f1ap::init_msg_s& msg)
     case asn1::f1ap::f1ap_elem_procs_o::init_msg_c::types_opts::options::ue_context_release_request:
       handle_ue_context_release_request(msg.value.ue_context_release_request());
       break;
+    case asn1::f1ap::f1ap_elem_procs_o::init_msg_c::types_opts::options::notify:
+      handle_drb_notify(msg.value.notify());
+      break;
     case asn1::f1ap::f1ap_elem_procs_o::init_msg_c::types_opts::options::access_success:
       handle_access_success(msg.value.access_success());
+      break;
+    case asn1::f1ap::f1ap_elem_procs_o::init_msg_c::types_opts::reset:
+      handle_du_initiated_reset(msg.value.reset());
+      break;
+    case asn1::f1ap::f1ap_elem_procs_o::init_msg_c::types_opts::error_ind:
+      // Nothing to answer. The DU reports a message it could not process (TS 38.473 section 8.2.4).
+      logger.warning(
+          "Received \"ErrorIndication\" from the gNB-DU: cu_ue={} du_ue={} cause={}",
+          msg.value.error_ind()->gnb_cu_ue_f1ap_id_present ? std::to_string(msg.value.error_ind()->gnb_cu_ue_f1ap_id)
+                                                           : std::string{"n/a"},
+          msg.value.error_ind()->gnb_du_ue_f1ap_id_present ? std::to_string(msg.value.error_ind()->gnb_du_ue_f1ap_id)
+                                                           : std::string{"n/a"},
+          msg.value.error_ind()->cause_present ? msg.value.error_ind()->cause.type().to_string() : "n/a");
       break;
     case asn1::f1ap::f1ap_elem_procs_o::init_msg_c::types_opts::options::gnb_du_cfg_upd:
       handle_du_cfg_update(msg.value.gnb_du_cfg_upd());
@@ -327,6 +344,33 @@ void f1ap_cu_impl::handle_access_success(const asn1::f1ap::access_success_s& msg
   ind.cgi      = cgi.value();
 
   du_processor_notifier.on_access_success(ind);
+}
+
+void f1ap_cu_impl::handle_drb_notify(const asn1::f1ap::notify_s& msg)
+{
+  if (!ue_ctxt_list.contains(int_to_gnb_cu_ue_f1ap_id(msg->gnb_cu_ue_f1ap_id))) {
+    logger.warning("cu_ue={}: Dropping \"Notify\". Cause: UE context does not exist", msg->gnb_cu_ue_f1ap_id);
+    return;
+  }
+  f1ap_ue_context& ue_ctxt = ue_ctxt_list[int_to_gnb_cu_ue_f1ap_id(msg->gnb_cu_ue_f1ap_id)];
+  ue_ctxt.logger.log_debug("Received \"Notify\"");
+
+  f1ap_drb_notify notify;
+  notify.ue_index = ue_ctxt.ue_ids.ue_index;
+  for (const auto& item : msg->drb_notify_list) {
+    const auto& drb = item.value().drb_notify_item();
+    if (drb.drb_id == 0 or drb.drb_id > 32) {
+      continue;
+    }
+    notify.drbs.push_back(
+        {uint_to_drb_id(drb.drb_id), drb.notif_cause.value == asn1::f1ap::notif_cause_opts::fulfilled});
+  }
+  if (notify.drbs.empty()) {
+    ue_ctxt.logger.log_debug("Ignoring \"Notify\". Cause: No valid DRB");
+    return;
+  }
+
+  du_processor_notifier.on_drb_notify(notify);
 }
 
 void f1ap_cu_impl::handle_du_cfg_update(const asn1::f1ap::gnb_du_cfg_upd_s& request)
@@ -484,6 +528,75 @@ void f1ap_cu_impl::handle_ul_rrc_message(const asn1::f1ap::ul_rrc_msg_transfer_s
     return;
   }
   bearer->handle_ul_rrc_message(msg->rrc_container.copy());
+}
+
+void f1ap_cu_impl::handle_du_initiated_reset(const asn1::f1ap::reset_s& msg)
+{
+  using namespace asn1::f1ap;
+
+  const auto reset_kind = msg->reset_type.type().value;
+  if (reset_kind != reset_type_c::types_opts::f1_interface and
+      reset_kind != reset_type_c::types_opts::part_of_f1_interface) {
+    logger.warning("Ignoring F1 Reset. Cause: Unsupported reset type");
+    asn1::f1ap::cause_c cause;
+    cause.set_protocol().value = asn1::f1ap::cause_protocol_opts::abstract_syntax_error_reject;
+    tx_pdu_notifier.on_new_message(generate_error_indication(msg->transaction_id, {}, {}, cause));
+    return;
+  }
+
+  // Find the UE contexts to reset. The UE contexts are collected first, as releasing a UE may change the list.
+  std::vector<cu_cp_ue_index_t> ues_to_reset;
+  if (reset_kind == reset_type_c::types_opts::f1_interface) {
+    logger.info("gNB-DU requested an F1 interface reset. Releasing {} UE(s)", ue_ctxt_list.size());
+    for (const auto& ue : ue_ctxt_list) {
+      ues_to_reset.push_back(ue.second.ue_ids.ue_index);
+    }
+  } else {
+    for (const auto& elem : msg->reset_type.part_of_f1_interface()) {
+      const auto&            conn_item = elem->ue_associated_lc_f1_conn_item();
+      const f1ap_ue_context* ue        = nullptr;
+      if (conn_item.gnb_cu_ue_f1ap_id_present) {
+        ue = ue_ctxt_list.find(int_to_gnb_cu_ue_f1ap_id(conn_item.gnb_cu_ue_f1ap_id));
+      }
+      if (ue == nullptr and conn_item.gnb_du_ue_f1ap_id_present) {
+        ue = ue_ctxt_list.find(int_to_gnb_du_ue_f1ap_id(conn_item.gnb_du_ue_f1ap_id));
+      }
+      if (ue != nullptr) {
+        ues_to_reset.push_back(ue->ue_ids.ue_index);
+      }
+      // Unknown connections are still acknowledged below, as the logical F1-connection is then already gone.
+    }
+    logger.info("gNB-DU requested a partial F1 interface reset of {} logical connection(s). Releasing {} UE(s)",
+                msg->reset_type.part_of_f1_interface().size(),
+                ues_to_reset.size());
+  }
+
+  // The DU lost these UEs, so the CU-CP releases them (including the NG connection) as for a DU-initiated release.
+  for (cu_cp_ue_index_t ue_index : ues_to_reset) {
+    f1ap_ue_context* ue = ue_ctxt_list.find(ue_index);
+    if (ue == nullptr or ue->marked_for_release) {
+      continue;
+    }
+    du_processor_notifier.on_du_initiated_ue_context_release_request(
+        f1ap_ue_context_release_request{ue_index, asn1_to_cause(msg->cause)});
+  }
+
+  // Acknowledge the reset, echoing the list of logical F1-connections as received.
+  f1ap_message resp;
+  resp.pdu.set_successful_outcome().load_info_obj(ASN1_F1AP_ID_RESET);
+  reset_ack_s& ack    = resp.pdu.successful_outcome().value.reset_ack();
+  ack->transaction_id = msg->transaction_id;
+  if (reset_kind == reset_type_c::types_opts::part_of_f1_interface) {
+    const auto& req_list                               = msg->reset_type.part_of_f1_interface();
+    ack->ue_associated_lc_f1_conn_list_res_ack_present = true;
+    ack->ue_associated_lc_f1_conn_list_res_ack.resize(req_list.size());
+    for (unsigned i = 0; i != req_list.size(); ++i) {
+      ack->ue_associated_lc_f1_conn_list_res_ack[i].load_info_obj(ASN1_F1AP_ID_UE_ASSOCIATED_LC_F1_CONN_ITEM);
+      ack->ue_associated_lc_f1_conn_list_res_ack[i].value().ue_associated_lc_f1_conn_item() =
+          req_list[i]->ue_associated_lc_f1_conn_item();
+    }
+  }
+  tx_pdu_notifier.on_new_message(resp);
 }
 
 void f1ap_cu_impl::handle_ue_context_release_request(const asn1::f1ap::ue_context_release_request_s& msg)

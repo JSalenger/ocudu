@@ -471,8 +471,10 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
             } break;
             case sib_type::sib10:
             case sib_type::sib11:
-            case sib_type::sib12: {
-              // SIB10, SIB11 and SIB12 are signalled in the SIB-TypeInfo of release 16.
+            case sib_type::sib12:
+            case sib_type::sib13:
+            case sib_type::sib14: {
+              // SIB10 to SIB14 are signalled in the SIB-TypeInfo of release 16.
               sib_type_info_s type_info;
               switch (mapping_info) {
                 case sib_type::sib10:
@@ -480,6 +482,12 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
                   break;
                 case sib_type::sib11:
                   type_info.type.value = sib_type_info_s::type_opts::sib_type11_v1610;
+                  break;
+                case sib_type::sib13:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type13_v1610;
+                  break;
+                case sib_type::sib14:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type14_v1610;
                   break;
                 default:
                   type_info.type.value = sib_type_info_s::type_opts::sib_type12_v1610;
@@ -858,6 +866,24 @@ static std::vector<asn1::rrc_nr::sib12_r16_s> make_asn1_rrc_cell_sib12(const sib
     sibs[i].segment_container_r16.from_bytes(segments[i]);
   }
   return sibs;
+}
+
+static asn1::rrc_nr::sib13_r16_s make_asn1_rrc_cell_sib13(const sib13_info& sib13_params)
+{
+  using namespace asn1::rrc_nr;
+  sib13_r16_s sib13;
+  sib13.sl_v2x_cfg_common_r16.from_bytes(sib13_params.sl_v2x_cfg_common);
+  sib13.dummy.from_bytes(sib13_params.sib26);
+  sib13.tdd_cfg_r16.from_bytes(sib13_params.tdd_cfg);
+  return sib13;
+}
+
+static asn1::rrc_nr::sib14_r16_s make_asn1_rrc_cell_sib14(const sib14_info& sib14_params)
+{
+  using namespace asn1::rrc_nr;
+  sib14_r16_s sib14;
+  sib14.sl_v2x_cfg_common_ext_r16.from_bytes(sib14_params.sl_v2x_cfg_common_ext);
+  return sib14;
 }
 
 static std::vector<asn1::rrc_nr::sib17_r17_s> make_asn1_rrc_cell_sib17(const sib17_info& sib17_params)
@@ -1280,6 +1306,12 @@ make_asn1_rrc_sib_item(const sib_info& sib)
       out_sib              = make_asn1_rrc_cell_sib11(cfg);
       break;
     }
+    case sib_type::sib13:
+      ret.front().set_sib13_v1610() = make_asn1_rrc_cell_sib13(std::get<sib13_info>(sib));
+      break;
+    case sib_type::sib14:
+      ret.front().set_sib14_v1610() = make_asn1_rrc_cell_sib14(std::get<sib14_info>(sib));
+      break;
     case sib_type::sib12: {
       auto sib_msgs = make_asn1_rrc_cell_sib12(std::get<sib12_info>(sib));
       ret.resize(sib_msgs.size());

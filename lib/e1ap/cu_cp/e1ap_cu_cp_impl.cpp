@@ -259,6 +259,9 @@ void e1ap_cu_cp_impl::handle_initiating_message(const asn1::e1ap::init_msg_s& ms
     case init_types::bearer_context_inactivity_notif: {
       handle_bearer_context_inactivity_notification(msg.value.bearer_context_inactivity_notif());
     } break;
+    case init_types::bearer_context_mod_required: {
+      handle_bearer_context_modification_required(msg.value.bearer_context_mod_required());
+    } break;
     case init_types::dl_data_notif: {
       handle_dl_data_notification(msg.value.dl_data_notif());
     } break;
@@ -378,6 +381,79 @@ void e1ap_cu_cp_impl::handle_bearer_context_inactivity_notification(
             CORO_RETURN();
           }))) {
     logger.warning("ue={}: Dropping InactivityNotification. UE does not exist", ue_ctxt.ue_ids.ue_index);
+  }
+}
+
+void e1ap_cu_cp_impl::handle_bearer_context_modification_required(const asn1::e1ap::bearer_context_mod_required_s& msg)
+{
+  if (!ue_ctxt_list.contains(int_to_gnb_cu_cp_ue_e1ap_id(msg->gnb_cu_cp_ue_e1ap_id))) {
+    logger.warning(
+        "cu_cp_ue_e1ap_id={} cu_up_ue_e1ap_id={}: Dropping BearerContextModificationRequired. UE context does not "
+        "exist",
+        msg->gnb_cu_cp_ue_e1ap_id,
+        msg->gnb_cu_up_ue_e1ap_id);
+    return;
+  }
+
+  // Get UE context.
+  e1ap_ue_context& ue_ctxt = ue_ctxt_list[int_to_gnb_cu_cp_ue_e1ap_id(msg->gnb_cu_cp_ue_e1ap_id)];
+
+  if (msg->sys_bearer_context_mod_required.type() !=
+      asn1::e1ap::sys_bearer_context_mod_required_c::types_opts::ng_ran_bearer_context_mod_required) {
+    logger.warning("ue={}: Dropping BearerContextModificationRequired. Cause: Only NG-RAN bearers are supported",
+                   ue_ctxt.ue_ids.ue_index);
+    return;
+  }
+
+  const auto& ng_ran = msg->sys_bearer_context_mod_required.ng_ran_bearer_context_mod_required();
+
+  e1ap_bearer_context_modification_required required;
+  required.ue_index = ue_ctxt.ue_ids.ue_index;
+
+  if (ng_ran.pdu_session_res_required_to_modify_list_present) {
+    for (const auto& session : ng_ran.pdu_session_res_required_to_modify_list) {
+      const pdu_session_id_t psi = uint_to_pdu_session_id(session.pdu_session_id);
+      for (const auto& drb : session.drb_required_to_modify_list_ng_ran) {
+        e1ap_drb_required_to_modify item;
+        item.pdu_session_id = psi;
+        item.drb_id         = uint_to_drb_id(drb.drb_id);
+        for (const auto& flow : drb.flow_to_rem) {
+          item.qos_flows_to_remove.push_back(uint_to_qos_flow_id(flow.qos_flow_id));
+        }
+        if (drb.cause_present) {
+          item.cause = asn1_to_cause(drb.cause);
+        }
+        required.drbs_to_modify.push_back(std::move(item));
+      }
+      for (const auto& drb : session.drb_required_to_rem_list_ng_ran) {
+        required.drbs_to_remove.push_back({psi, uint_to_drb_id(drb.drb_id), asn1_to_cause(drb.cause)});
+      }
+    }
+  }
+  if (ng_ran.pdu_session_res_to_rem_list_present) {
+    for (const auto& session : ng_ran.pdu_session_res_to_rem_list) {
+      required.pdu_sessions_to_remove.push_back(uint_to_pdu_session_id(session.pdu_session_id));
+    }
+  }
+
+  // Acknowledge the request. The confirmation carries no per-DRB information as the CU-CP has not modified any bearer.
+  e1ap_message e1ap_msg;
+  e1ap_msg.pdu.set_successful_outcome();
+  e1ap_msg.pdu.successful_outcome().load_info_obj(ASN1_E1AP_ID_BEARER_CONTEXT_MOD_REQUIRED);
+  auto& confirm                 = e1ap_msg.pdu.successful_outcome().value.bearer_context_mod_confirm();
+  confirm->gnb_cu_cp_ue_e1ap_id = msg->gnb_cu_cp_ue_e1ap_id;
+  confirm->gnb_cu_up_ue_e1ap_id = msg->gnb_cu_up_ue_e1ap_id;
+  pdu_notifier.on_new_message(e1ap_msg);
+
+  // Schedule forwarding of the request to the CU-CP.
+  if (!cu_cp_notifier.schedule_async_task(
+          ue_ctxt.ue_ids.ue_index,
+          launch_async([this, required = std::move(required)](coro_context<async_task<void>>& ctx) {
+            CORO_BEGIN(ctx);
+            cu_cp_notifier.on_bearer_context_modification_required_received(required);
+            CORO_RETURN();
+          }))) {
+    logger.warning("ue={}: Dropping BearerContextModificationRequired. UE does not exist", ue_ctxt.ue_ids.ue_index);
   }
 }
 
