@@ -43,7 +43,7 @@ void cu_up_bearer_removal_routine::operator()(coro_context<async_task<bool>>& ct
   for (const auto& [psi, drbs] : plan.drbs_to_release) {
     drbs_to_release.insert(drbs_to_release.end(), drbs.begin(), drbs.end());
   }
-  if (drbs_to_release.empty()) {
+  if (drbs_to_release.empty() and plan.flows_to_unmap.empty()) {
     logger.debug("ue={}: \"{}\" No DRB to release", ue_index, name());
     CORO_EARLY_RETURN(true);
   }
@@ -52,20 +52,35 @@ void cu_up_bearer_removal_routine::operator()(coro_context<async_task<bool>>& ct
   initial_meas_cfg = rrc_ue->get_meas_config();
 
   // Release the DRBs at the DU.
-  ue_context_mod_request.ue_index                 = ue_index;
-  ue_context_mod_request.drbs_to_be_released_list = drbs_to_release;
-  CORO_AWAIT_VALUE(ue_context_modification_response,
-                   f1ap_ue_ctxt_mng.handle_ue_context_modification_request(ue_context_mod_request));
-  if (not ue_context_modification_response.success) {
-    logger.warning("ue={}: \"{}\" failed to release the DRBs at the DU", ue_index, name());
-    CORO_EARLY_RETURN(finalize(false));
+  if (not drbs_to_release.empty()) {
+    ue_context_mod_request.ue_index                 = ue_index;
+    ue_context_mod_request.drbs_to_be_released_list = drbs_to_release;
+    CORO_AWAIT_VALUE(ue_context_modification_response,
+                     f1ap_ue_ctxt_mng.handle_ue_context_modification_request(ue_context_mod_request));
+    if (not ue_context_modification_response.success) {
+      logger.warning("ue={}: \"{}\" failed to release the DRBs at the DU", ue_index, name());
+      CORO_EARLY_RETURN(finalize(false));
+    }
+    rrc_ue->update_cell_group_config(ue_context_modification_response.du_to_cu_rrc_info.cell_group_cfg.copy());
   }
-  rrc_ue->update_cell_group_config(ue_context_modification_response.du_to_cu_rrc_info.cell_group_cfg.copy());
+
+  // The SDAP of the DRBs that stay drops the QoS flows that the CU-UP removed.
+  for (const auto& [psi, drbs] : plan.flows_to_unmap) {
+    const up_pdu_session_context& session = up_resource_mng.get_pdu_session_context(psi);
+    up_pdu_session_context_update update{psi, session.type, session.ul_ngu_up_tnl_info};
+    for (const auto& [drb_id, flows] : drbs) {
+      up_drb_context drb_ctx = up_resource_mng.get_drb_context(drb_id);
+      drb_ctx.sdap_cfg.mapped_qos_flows_to_add.clear();
+      drb_ctx.sdap_cfg.mapped_qos_flows_to_release.assign(flows.begin(), flows.end());
+      update.drb_to_modify.emplace(drb_id, std::move(drb_ctx));
+    }
+    drbs_to_modify.emplace(psi, std::move(update));
+  }
 
   // Remove the DRBs from the UE.
   if (!fill_rrc_reconfig_args(rrc_reconfig_args,
                               {},
-                              {},
+                              drbs_to_modify,
                               drbs_to_release,
                               ue_context_modification_response.du_to_cu_rrc_info,
                               {},
@@ -106,6 +121,13 @@ bool cu_up_bearer_removal_routine::finalize(bool success)
     result.pdu_sessions_modified_list.push_back(std::move(update));
   }
   up_resource_mng.apply_config_update(result);
+  for (const auto& [psi, drbs] : plan.flows_to_unmap) {
+    for (const auto& [drb_id, flows] : drbs) {
+      if (up_resource_mng.has_drb(drb_id)) {
+        up_resource_mng.remove_qos_flows_from_drb(drb_id, std::vector<qos_flow_id_t>(flows.begin(), flows.end()));
+      }
+    }
+  }
 
   if (success) {
     logger.debug("ue={}: \"{}\" finalized", ue_index, name());

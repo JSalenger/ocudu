@@ -49,12 +49,13 @@ private:
   up_resource_manager&     up_resource_mng;
   ocudulog::basic_logger&  logger;
 
-  std::vector<drb_id_t>                 drbs_to_release;
-  std::optional<rrc_meas_cfg>           initial_meas_cfg;
-  f1ap_ue_context_modification_request  ue_context_mod_request;
-  f1ap_ue_context_modification_response ue_context_modification_response;
-  rrc_reconfiguration_procedure_request rrc_reconfig_args;
-  rrc_procedure_outcome                 rrc_reconfig_result = rrc_procedure_outcome::failure;
+  std::vector<drb_id_t>                                     drbs_to_release;
+  std::map<pdu_session_id_t, up_pdu_session_context_update> drbs_to_modify;
+  std::optional<rrc_meas_cfg>                               initial_meas_cfg;
+  f1ap_ue_context_modification_request                      ue_context_mod_request;
+  f1ap_ue_context_modification_response                     ue_context_modification_response;
+  rrc_reconfiguration_procedure_request                     rrc_reconfig_args;
+  rrc_procedure_outcome                                     rrc_reconfig_result = rrc_procedure_outcome::failure;
 };
 
 } // namespace ocudu::ocucp

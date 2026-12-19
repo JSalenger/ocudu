@@ -149,6 +149,20 @@ void up_resource_manager::apply_config_update(const up_config_update_result& res
   }
 }
 
+void up_resource_manager::remove_qos_flows_from_drb(drb_id_t drb_id, const std::vector<qos_flow_id_t>& qos_flows)
+{
+  auto drb_session = context.drb_map.find(drb_id);
+  if (drb_session == context.drb_map.end()) {
+    return;
+  }
+  auto& drb_ctx = context.pdu_sessions.at(drb_session->second).drbs.at(drb_id);
+  for (qos_flow_id_t qfi : qos_flows) {
+    if (drb_ctx.qos_flows.erase(qfi) != 0) {
+      context.qos_flow_map.erase(qfi);
+    }
+  }
+}
+
 const up_pdu_session_context& up_resource_manager::get_pdu_session_context(pdu_session_id_t psi) const
 {
   ocudu_assert(context.pdu_sessions.find(psi) != context.pdu_sessions.end(), "{} not allocated", psi);

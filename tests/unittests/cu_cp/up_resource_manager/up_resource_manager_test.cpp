@@ -299,6 +299,42 @@ TEST_F(up_resource_manager_test, when_existing_qos_flow_gets_removed_removal_suc
   ASSERT_EQ(manager.get_nof_qos_flows(psi), 1);
 }
 
+TEST_F(up_resource_manager_test, when_qos_flows_are_removed_from_a_drb_with_several_flows_the_drb_stays)
+{
+  // PDU session 1 with DRB 1 that carries QoS flows 1, 2 and 3.
+  const auto psi = uint_to_pdu_session_id(1);
+  const auto drb = uint_to_drb_id(1);
+  up_context ctx;
+  ctx.pdu_sessions.emplace(psi, up_pdu_session_context{psi, pdu_session_type_t::ipv4, up_transport_layer_info{}});
+  up_drb_context drb_ctx;
+  drb_ctx.drb_id         = drb;
+  drb_ctx.pdu_session_id = psi;
+  drb_ctx.pdcp_cfg       = pdcp_cfg;
+  for (unsigned qfi = 1; qfi <= 3; ++qfi) {
+    up_qos_flow_context flow;
+    flow.qfi = uint_to_qos_flow_id(qfi);
+    drb_ctx.qos_flows.emplace(flow.qfi, flow);
+    ctx.qos_flow_map.emplace(flow.qfi, drb);
+  }
+  ctx.pdu_sessions.at(psi).drbs.emplace(drb, drb_ctx);
+  ctx.drb_map.emplace(drb, psi);
+  ASSERT_TRUE(manager.set_up_context(ctx, {}));
+
+  // QoS flow 4 is not mapped to the DRB and is ignored.
+  manager.remove_qos_flows_from_drb(drb, {uint_to_qos_flow_id(1), uint_to_qos_flow_id(3), uint_to_qos_flow_id(4)});
+
+  EXPECT_TRUE(manager.has_drb(drb));
+  EXPECT_EQ(manager.get_nof_qos_flows(psi), 1);
+  EXPECT_FALSE(manager.has_qos_flow(psi, uint_to_qos_flow_id(1)));
+  EXPECT_TRUE(manager.has_qos_flow(psi, uint_to_qos_flow_id(2)));
+  EXPECT_FALSE(manager.has_qos_flow(psi, uint_to_qos_flow_id(3)));
+  EXPECT_EQ(manager.get_total_nof_qos_flows(), 1);
+
+  // An unknown DRB is ignored.
+  manager.remove_qos_flows_from_drb(uint_to_drb_id(5), {uint_to_qos_flow_id(2)});
+  EXPECT_EQ(manager.get_total_nof_qos_flows(), 1);
+}
+
 TEST_F(up_resource_manager_test, when_pdu_session_gets_removed_all_resources_are_removed)
 {
   // Preamble.

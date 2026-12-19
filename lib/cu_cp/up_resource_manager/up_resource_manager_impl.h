@@ -96,6 +96,10 @@ public:
   up_config_update calculate_update(const ngap_pdu_session_resource_release_command& pdu);
 
   void apply_config_update(const up_config_update_result& result);
+
+  /// \brief Removes QoS flows from the DRB they are mapped to, which stays in place with its other QoS flows.
+  /// QoS flows that are not mapped to the DRB are ignored.
+  void remove_qos_flows_from_drb(drb_id_t drb_id, const std::vector<qos_flow_id_t>& qos_flows);
   void refresh_drb_id_after_key_change();
   /// \brief Replaces the UL F1-U tunnels of an existing DRB, e.g. after the CU-UP allocated new ones at an RRC
   /// reestablishment.
