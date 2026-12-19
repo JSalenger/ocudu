@@ -131,3 +131,31 @@ TEST_F(ngap_pdu_session_resource_notify_test, notify_without_content_is_dropped)
   EXPECT_FALSE(ngap->handle_pdu_session_resource_notify(msg));
   EXPECT_EQ(last_notify(), nullptr);
 }
+
+TEST_F(ngap_pdu_session_resource_notify_test, notified_qos_flows_are_reported_in_the_qos_flow_notify_list)
+{
+  cu_cp_ue_index_t ue_index = create_ue_with_amf_id();
+
+  ngap_pdu_session_resource_notify msg;
+  msg.ue_index = ue_index;
+  ngap_pdu_session_res_notify_item item;
+  item.pdu_session_id = uint_to_pdu_session_id(1);
+  item.notified_qos_flows.push_back({uint_to_qos_flow_id(1), false});
+  item.notified_qos_flows.push_back({uint_to_qos_flow_id(2), true});
+  msg.notify_items.push_back(item);
+
+  ASSERT_TRUE(ngap->handle_pdu_session_resource_notify(msg));
+
+  const auto* notify = last_notify();
+  ASSERT_NE(notify, nullptr);
+  ASSERT_EQ((*notify)->pdu_session_res_notify_list.size(), 1);
+  asn1::ngap::pdu_session_res_notify_transfer_s transfer;
+  asn1::cbit_ref bref((*notify)->pdu_session_res_notify_list[0].pdu_session_res_notify_transfer);
+  ASSERT_EQ(asn1::unpack(transfer, bref), asn1::OCUDUASN_SUCCESS);
+  ASSERT_EQ(transfer.qos_flow_notify_list.size(), 2);
+  EXPECT_EQ(transfer.qos_flow_notify_list[0].qos_flow_id, 1);
+  EXPECT_EQ(transfer.qos_flow_notify_list[0].notif_cause.value, asn1::ngap::notif_cause_opts::not_fulfilled);
+  EXPECT_EQ(transfer.qos_flow_notify_list[1].qos_flow_id, 2);
+  EXPECT_EQ(transfer.qos_flow_notify_list[1].notif_cause.value, asn1::ngap::notif_cause_opts::fulfilled);
+  EXPECT_EQ(transfer.qos_flow_released_list.size(), 0);
+}

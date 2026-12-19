@@ -102,6 +102,12 @@ public:
     return ue_context_handler->handle_access_success(msg);
   }
 
+  void on_drb_notify(const f1ap_drb_notify& msg) override
+  {
+    ocudu_assert(ue_context_handler != nullptr, "UE context handler must not be nullptr");
+    ue_context_handler->handle_drb_notify(msg);
+  }
+
   async_task<void> on_transaction_info_loss(const ue_transaction_info_loss_event& ev) override
   {
     ocudu_assert(cu_cp_handler != nullptr, "CU-CP handler must not be nullptr");

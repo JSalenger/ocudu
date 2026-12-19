@@ -103,7 +103,8 @@ public:
 
   /// \brief Notify about the a new nas pdu.
   /// \param[in] nas_pdu The nas pdu.
-  virtual void on_new_pdu(byte_buffer nas_pdu) = 0;
+  /// \return True if the NAS PDU was handed over for delivery to the UE, false if it could not be delivered.
+  virtual bool on_new_pdu(byte_buffer nas_pdu) = 0;
 
   /// \brief Get packed packed UE radio access capability info for UE radio capability info indication.
   virtual byte_buffer on_ue_radio_access_cap_info_required() = 0;

@@ -14,6 +14,7 @@
 #include "tests/unittests/ngap/ngap_test_messages.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/asn1/e1ap/common.h"
+#include "ocudu/asn1/f1ap/common.h"
 #include "ocudu/asn1/ngap/ngap_pdu_contents.h"
 #include "ocudu/e1ap/common/e1ap_types.h"
 #include "ocudu/f1ap/f1ap_message.h"
@@ -570,4 +571,35 @@ TEST_F(cu_cp_pdu_session_resource_release_test,
   ASSERT_TRUE(notify->pdu_session_res_released_list_not_present);
   ASSERT_EQ(notify->pdu_session_res_released_list_not.size(), 1);
   EXPECT_EQ(notify->pdu_session_res_released_list_not[0].pdu_session_id, to_underlying(psi2));
+}
+
+TEST_F(cu_cp_pdu_session_resource_release_test, when_du_reports_drb_qos_not_fulfilled_then_amf_gets_qos_flow_notify)
+{
+  // F1AP Notify: DRB 1, which carries QoS flow 1 of the first PDU session, does not meet its GBR target.
+  f1ap_message notify_msg;
+  notify_msg.pdu.set_init_msg();
+  notify_msg.pdu.init_msg().load_info_obj(ASN1_F1AP_ID_NOTIFY);
+  auto& notify              = notify_msg.pdu.init_msg().value.notify();
+  notify->gnb_cu_ue_f1ap_id = to_underlying(ue_ctx->cu_ue_id.value());
+  notify->gnb_du_ue_f1ap_id = to_underlying(du_ue_id);
+  notify->drb_notify_list.push_back({});
+  auto& item       = notify->drb_notify_list.back()->drb_notify_item();
+  item.drb_id      = to_underlying(drb_id_t::drb1);
+  item.notif_cause = asn1::f1ap::notif_cause_opts::not_fulfilled;
+  get_du(du_idx).push_ul_pdu(notify_msg);
+
+  ASSERT_TRUE(this->wait_for_ngap_tx_pdu(ngap_pdu, std::chrono::milliseconds(10000)));
+  ASSERT_EQ(ngap_pdu.pdu.init_msg().value.type(),
+            asn1::ngap::ngap_elem_procs_o::init_msg_c::types_opts::pdu_session_res_notify);
+  const auto& ngap_notify = ngap_pdu.pdu.init_msg().value.pdu_session_res_notify();
+  ASSERT_TRUE(ngap_notify->pdu_session_res_notify_list_present);
+  ASSERT_EQ(ngap_notify->pdu_session_res_notify_list.size(), 1);
+  EXPECT_EQ(ngap_notify->pdu_session_res_notify_list[0].pdu_session_id, to_underlying(psi));
+
+  asn1::ngap::pdu_session_res_notify_transfer_s transfer;
+  asn1::cbit_ref bref(ngap_notify->pdu_session_res_notify_list[0].pdu_session_res_notify_transfer);
+  ASSERT_EQ(asn1::unpack(transfer, bref), asn1::OCUDUASN_SUCCESS);
+  ASSERT_EQ(transfer.qos_flow_notify_list.size(), 1);
+  EXPECT_EQ(transfer.qos_flow_notify_list[0].qos_flow_id, to_underlying(qfi));
+  EXPECT_EQ(transfer.qos_flow_notify_list[0].notif_cause.value, asn1::ngap::notif_cause_opts::not_fulfilled);
 }

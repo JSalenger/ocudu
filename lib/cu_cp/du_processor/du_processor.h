@@ -153,6 +153,10 @@ public:
   /// \param[in] msg The access success indication.
   virtual async_task<void> on_access_success(const cu_cp_access_success_indication& msg) = 0;
 
+  /// \brief Notify the CU-CP that the DU reported whether the QoS of DRBs of a UE is fulfilled.
+  /// \param[in] msg The DRB notification.
+  virtual void on_drb_notify(const f1ap_drb_notify& msg) = 0;
+
   /// \brief Notify that the F1 transaction information was lost for some UEs.
   virtual async_task<void> on_transaction_info_loss(const ue_transaction_info_loss_event& ev) = 0;
 
