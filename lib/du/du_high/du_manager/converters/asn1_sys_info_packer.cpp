@@ -468,6 +468,28 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
                 asn1_si.sib_map_info.push_back(type_info);
               }
             } break;
+            case sib_type::sib10: {
+              // SIB10 is signalled in the SIB-TypeInfo of release 16.
+              sib_type_info_s type_info;
+              type_info.type.value = sib_type_info_s::type_opts::sib_type10_v1610;
+              if (matching_sib->value_tag.valid()) {
+                type_info.value_tag_present = true;
+                type_info.value_tag         = matching_sib->value_tag.value();
+              }
+              asn1_si.sib_map_info.push_back(type_info);
+            } break;
+            case sib_type::sib15:
+            case sib_type::sib18: {
+              sib_type_info_v1700_s type_info2;
+              type_info2.sib_type_r17.set_type1_r17().value =
+                  mapping_info == sib_type::sib15 ? sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type15
+                                                  : sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type18;
+              if (matching_sib->value_tag.valid()) {
+                type_info2.value_tag_r17_present = true;
+                type_info2.value_tag_r17         = matching_sib->value_tag.value();
+              }
+              asn1_si_r17.sib_map_info_r17.push_back(type_info2);
+            } break;
             case sib_type::sib16: {
               sib_type_info_v1700_s type_info2;
               type_info2.sib_type_r17.set_type1_r17().value =
@@ -723,6 +745,86 @@ static asn1::rrc_nr::sib6_s make_asn1_rrc_cell_sib6(const sib6_info& sib6_params
   sib6.serial_num.from_number(sib6_params.serial_number);
   sib6.warning_type.from_number(sib6_params.warning_type);
   return sib6;
+}
+
+static asn1::rrc_nr::sib10_r16_s make_asn1_rrc_cell_sib10(const sib10_info& sib10_params)
+{
+  using namespace asn1::rrc_nr;
+  sib10_r16_s sib10;
+  sib10.hrnn_list_r16.resize(sib10_params.hrnn_list.size());
+  for (unsigned i = 0, e = sib10_params.hrnn_list.size(); i != e; ++i) {
+    const std::string& name = sib10_params.hrnn_list[i];
+    auto&              hrnn = sib10.hrnn_list_r16[i].hrnn_r16;
+    hrnn.resize(name.size());
+    std::copy(name.begin(), name.end(), hrnn.data());
+  }
+  return sib10;
+}
+
+static asn1::rrc_nr::sib15_r17_s make_asn1_rrc_cell_sib15(const sib15_info& sib15_params)
+{
+  using namespace asn1::rrc_nr;
+  sib15_r17_s sib15;
+  sib15.common_plmns_with_disaster_condition_r17.resize(sib15_params.common_plmns_with_disaster_condition.size());
+  for (unsigned i = 0, e = sib15_params.common_plmns_with_disaster_condition.size(); i != e; ++i) {
+    sib15.common_plmns_with_disaster_condition_r17[i] =
+        make_asn1_plmn_id(sib15_params.common_plmns_with_disaster_condition[i]);
+  }
+  sib15.applicable_disaster_info_list_r17.resize(sib15_params.applicable_disaster_info_list.size());
+  for (unsigned i = 0, e = sib15_params.applicable_disaster_info_list.size(); i != e; ++i) {
+    const auto& in  = sib15_params.applicable_disaster_info_list[i];
+    auto&       out = sib15.applicable_disaster_info_list_r17[i];
+    switch (in.kind) {
+      case sib15_disaster_info::kind_t::no_disaster_roaming:
+        out.set_no_disaster_roaming_r17();
+        break;
+      case sib15_disaster_info::kind_t::disaster_related_indication:
+        out.set_disaster_related_ind_r17();
+        break;
+      case sib15_disaster_info::kind_t::common_plmns:
+        out.set_common_plmns_r17();
+        break;
+      case sib15_disaster_info::kind_t::dedicated_plmns: {
+        auto& plmns = out.set_ded_plmns_r17();
+        plmns.resize(in.dedicated_plmns.size());
+        for (unsigned j = 0, je = in.dedicated_plmns.size(); j != je; ++j) {
+          plmns[j] = make_asn1_plmn_id(in.dedicated_plmns[j]);
+        }
+      } break;
+    }
+  }
+  return sib15;
+}
+
+static asn1::rrc_nr::sib18_r17_s make_asn1_rrc_cell_sib18(const sib18_info& sib18_params)
+{
+  using namespace asn1::rrc_nr;
+  sib18_r17_s sib18;
+  sib18.gin_elem_list_r17.resize(sib18_params.gin_elem_list.size());
+  for (unsigned i = 0, e = sib18_params.gin_elem_list.size(); i != e; ++i) {
+    const auto& in  = sib18_params.gin_elem_list[i];
+    auto&       out = sib18.gin_elem_list_r17[i];
+    out.plmn_id_r17 = make_asn1_plmn_id(in.plmn);
+    for (uint64_t nid : in.nids) {
+      asn1::fixed_bitstring<44> nid_bits;
+      nid_bits.from_number(nid);
+      out.nid_list_r17.push_back(nid_bits);
+    }
+  }
+  sib18.gins_per_sn_pn_list_r17.resize(sib18_params.gins_per_snpn_list.size());
+  for (unsigned i = 0, e = sib18_params.gins_per_snpn_list.size(); i != e; ++i) {
+    const auto& in  = sib18_params.gins_per_snpn_list[i];
+    auto&       out = sib18.gins_per_sn_pn_list_r17[i];
+    if (in.supported_gins.empty()) {
+      continue;
+    }
+    out.supported_gi_ns_r17_present = true;
+    out.supported_gi_ns_r17.resize(in.supported_gins.size());
+    for (unsigned b = 0, be = in.supported_gins.size(); b != be; ++b) {
+      out.supported_gi_ns_r17.set(be - 1 - b, in.supported_gins[b]);
+    }
+  }
+  return sib18;
 }
 
 static asn1::rrc_nr::sib16_r17_s make_asn1_rrc_cell_sib16(const sib16_info& sib16_params)
@@ -1028,6 +1130,24 @@ make_asn1_rrc_sib_item(const sib_info& sib)
         }
       }
 
+      break;
+    }
+    case sib_type::sib10: {
+      const auto&  cfg     = std::get<sib10_info>(sib);
+      sib10_r16_s& out_sib = ret.front().set_sib10_v1610();
+      out_sib              = make_asn1_rrc_cell_sib10(cfg);
+      break;
+    }
+    case sib_type::sib15: {
+      const auto&  cfg     = std::get<sib15_info>(sib);
+      sib15_r17_s& out_sib = ret.front().set_sib15_v1700();
+      out_sib              = make_asn1_rrc_cell_sib15(cfg);
+      break;
+    }
+    case sib_type::sib18: {
+      const auto&  cfg     = std::get<sib18_info>(sib);
+      sib18_r17_s& out_sib = ret.front().set_sib18_v1700();
+      out_sib              = make_asn1_rrc_cell_sib18(cfg);
       break;
     }
     case sib_type::sib16: {

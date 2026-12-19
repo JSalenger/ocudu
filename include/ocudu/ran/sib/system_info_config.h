@@ -12,6 +12,8 @@
 #include "ocudu/ran/sib/sib_constants.h"
 #include "ocudu/ran/sib/sib_type.h"
 #include <algorithm>
+#include <cstdint>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -164,6 +166,18 @@ struct sib8_info {
   unsigned data_coding_scheme;
 };
 
+/// Human-readable network names of the hosting networks of the cell (see TS 38.331 Section 6.3.2, Information Element
+/// \e SIB10).
+struct sib10_info {
+  /// Maximum number of HRNNs in the list, as per TS 38.331, "HRNN-List-r16".
+  static constexpr unsigned max_nof_hrnn = 12;
+  /// Maximum length in bytes of an HRNN, as per TS 38.331, "HRNN-r16".
+  static constexpr unsigned max_hrnn_len = 48;
+
+  /// List of human-readable network names, one per NPN in \c SIB1. Each name has 1 to \c max_hrnn_len bytes.
+  std::vector<std::string> hrnn_list;
+};
+
 /// SIB with configuration for slice-based cell reselection, as per TS 38.331, "SIB16-r17".
 struct sib16_info {
   struct slice_info {
@@ -188,6 +202,54 @@ struct sib16_info {
   std::vector<freq_priority_slicing> freq_prio_list_slicing;
 };
 
+/// Disaster roaming information of a SIB15 \c ApplicableDisasterInfo-r17 entry.
+struct sib15_disaster_info {
+  /// Kind of information carried, as per TS 38.331, "ApplicableDisasterInfo-r17".
+  enum class kind_t { no_disaster_roaming, disaster_related_indication, common_plmns, dedicated_plmns };
+
+  kind_t kind = kind_t::no_disaster_roaming;
+  /// PLMNs, only used when \c kind is \c dedicated_plmns.
+  std::vector<plmn_identity> dedicated_plmns;
+};
+
+/// Disaster roaming SIB contents (see TS 38.331 Section 6.3.2, Information Element \e SIB15).
+struct sib15_info {
+  /// Maximum number of entries of each list, as per TS 38.331, \c maxPLMN.
+  static constexpr unsigned max_nof_entries = 12;
+
+  /// PLMNs with a disaster condition, common to all the PLMNs of the cell. Can be empty.
+  std::vector<plmn_identity> common_plmns_with_disaster_condition;
+  /// Disaster information applicable to each PLMN of the cell, in the order of \c SIB1. Can be empty.
+  std::vector<sib15_disaster_info> applicable_disaster_info_list;
+};
+
+/// SNPN identification SIB contents (see TS 38.331 Section 6.3.2, Information Element \e SIB18).
+struct sib18_info {
+  /// Maximum number of NIDs of a GIN element, as per TS 38.331, "GIN-Element-r17".
+  static constexpr unsigned max_nof_nids = 24;
+  /// Number of bits of a network identifier (NID), as per TS 23.003.
+  static constexpr unsigned nid_nof_bits = 44;
+
+  /// Group ID for Network selection (GIN) element, as per TS 38.331, "GIN-Element-r17".
+  struct gin_elem {
+    plmn_identity plmn;
+    /// NIDs of the PLMN, each with \c nid_nof_bits bits. Max size \c max_nof_nids.
+    std::vector<uint64_t> nids;
+  };
+
+  /// GINs supported per SNPN, as per TS 38.331, "GINs-PerSNPN-r17".
+  struct gins_per_snpn {
+    /// Bitmap where each bit tells if the corresponding GIN of the list is supported. At most 24 bits. Empty means
+    /// the field is absent.
+    std::vector<bool> supported_gins;
+  };
+
+  /// List of GINs of the SNPN the cell belongs to. Can be empty.
+  std::vector<gin_elem> gin_elem_list;
+  /// List of GINs supported per SNPN. Can be empty.
+  std::vector<gins_per_snpn> gins_per_snpn_list;
+};
+
 struct sib19_info {
   // This user provided constructor is added here to fix a Clang compilation error related to the use of nested types
   // with std::optional.
@@ -204,8 +266,18 @@ struct sib19_info {
 };
 
 /// \brief Variant type that can hold different types of SIBs that go in a SI message.
-using sib_info =
-    std::variant<sib2_info, sib3_info, sib4_info, sib5_info, sib6_info, sib7_info, sib8_info, sib16_info, sib19_info>;
+using sib_info = std::variant<sib2_info,
+                              sib3_info,
+                              sib4_info,
+                              sib5_info,
+                              sib6_info,
+                              sib7_info,
+                              sib8_info,
+                              sib10_info,
+                              sib15_info,
+                              sib16_info,
+                              sib18_info,
+                              sib19_info>;
 
 inline sib_type get_sib_info_type(const sib_info& sib)
 {
@@ -230,8 +302,17 @@ inline sib_type get_sib_info_type(const sib_info& sib)
   if (std::holds_alternative<sib8_info>(sib)) {
     return sib_type::sib8;
   }
+  if (std::holds_alternative<sib10_info>(sib)) {
+    return sib_type::sib10;
+  }
+  if (std::holds_alternative<sib15_info>(sib)) {
+    return sib_type::sib15;
+  }
   if (std::holds_alternative<sib16_info>(sib)) {
     return sib_type::sib16;
+  }
+  if (std::holds_alternative<sib18_info>(sib)) {
+    return sib_type::sib18;
   }
   if (std::holds_alternative<sib19_info>(sib)) {
     return sib_type::sib19;

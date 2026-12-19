@@ -1769,8 +1769,120 @@ static bool validate_dl_ul_arfcn_and_band(const du_high_unit_base_cell_config& c
   return true;
 }
 
+/// Validates the SIB10, SIB15 and SIB18 configurations.
+static bool validate_cell_sib10_15_18_config(const du_high_unit_sib_config& sib_cfg)
+{
+  static constexpr unsigned max_nof_plmns = 12;
+
+  auto plmn_is_valid = [](const std::string& plmn, unsigned sib_id) {
+    if (not plmn_identity::parse(plmn).has_value()) {
+      fmt::print("Invalid PLMN \"{}\" in the SIB{} config.\n", plmn, sib_id);
+      return false;
+    }
+    return true;
+  };
+
+  if (sib_cfg.sib10_cfg.has_value()) {
+    const auto& hrnn_list = sib_cfg.sib10_cfg->hrnn_list;
+    if (hrnn_list.empty() or hrnn_list.size() > sib10_info::max_nof_hrnn) {
+      fmt::print("The SIB10 hrnn_list must have between 1 and {} entries.\n", sib10_info::max_nof_hrnn);
+      return false;
+    }
+    for (const auto& name : hrnn_list) {
+      if (name.empty() or name.size() > sib10_info::max_hrnn_len) {
+        fmt::print("Each SIB10 HRNN must have between 1 and {} characters.\n", sib10_info::max_hrnn_len);
+        return false;
+      }
+    }
+  }
+
+  if (sib_cfg.sib15_cfg.has_value()) {
+    const auto& cfg = sib_cfg.sib15_cfg.value();
+    if (cfg.common_plmns_with_disaster_condition.size() > max_nof_plmns or
+        cfg.applicable_disaster_info_list.size() > max_nof_plmns) {
+      fmt::print("The SIB15 lists cannot have more than {} entries.\n", max_nof_plmns);
+      return false;
+    }
+    for (const auto& plmn : cfg.common_plmns_with_disaster_condition) {
+      if (not plmn_is_valid(plmn, 15)) {
+        return false;
+      }
+    }
+    for (const auto& info : cfg.applicable_disaster_info_list) {
+      if (info.kind == "ded_plmns") {
+        if (info.ded_plmns.empty() or info.ded_plmns.size() > max_nof_plmns) {
+          fmt::print("A SIB15 ded_plmns entry must have between 1 and {} PLMNs.\n", max_nof_plmns);
+          return false;
+        }
+        for (const auto& plmn : info.ded_plmns) {
+          if (not plmn_is_valid(plmn, 15)) {
+            return false;
+          }
+        }
+      } else if (not info.ded_plmns.empty()) {
+        fmt::print("The SIB15 ded_plmns list can only be set for the ded_plmns kind.\n");
+        return false;
+      }
+    }
+  }
+
+  if (sib_cfg.sib18_cfg.has_value()) {
+    const auto& cfg = sib_cfg.sib18_cfg.value();
+    for (const auto& elem : cfg.gin_elem_list) {
+      if (not plmn_is_valid(elem.plmn, 18)) {
+        return false;
+      }
+      if (elem.nids.empty() or elem.nids.size() > sib18_info::max_nof_nids) {
+        fmt::print("A SIB18 GIN element must have between 1 and {} NIDs.\n", sib18_info::max_nof_nids);
+        return false;
+      }
+      for (uint64_t nid : elem.nids) {
+        if (nid >= (uint64_t{1} << sib18_info::nid_nof_bits)) {
+          fmt::print("The SIB18 NID {} does not fit in {} bits.\n", nid, sib18_info::nid_nof_bits);
+          return false;
+        }
+      }
+    }
+    for (const auto& gins : cfg.gins_per_snpn_list) {
+      const bool only_bits = std::all_of(
+          gins.supported_gins.begin(), gins.supported_gins.end(), [](char c) { return c == '0' or c == '1'; });
+      if (not only_bits or gins.supported_gins.size() > 24) {
+        fmt::print("The SIB18 supported_gins must be a string of at most 24 characters of 0 and 1.\n");
+        return false;
+      }
+    }
+  }
+
+  // A scheduled SIB needs its configuration.
+  for (const auto& si_msg : sib_cfg.si_sched_info) {
+    for (uint8_t sib_it : si_msg.sib_mapping_info) {
+      if ((sib_it == 10 and not sib_cfg.sib10_cfg.has_value()) or
+          (sib_it == 15 and not sib_cfg.sib15_cfg.has_value()) or
+          (sib_it == 18 and not sib_cfg.sib18_cfg.has_value())) {
+        fmt::print("SIB{} is scheduled in si_sched_info, but its configuration block is missing.\n", sib_it);
+        return false;
+      }
+    }
+    // Release 16 and release 17 SIBs use different SI scheduling elements and cannot share an SI message.
+    const bool has_r17 = std::any_of(
+        si_msg.sib_mapping_info.begin(), si_msg.sib_mapping_info.end(), [](uint8_t id) { return id >= 15; });
+    const bool has_pre_r17 =
+        std::any_of(si_msg.sib_mapping_info.begin(), si_msg.sib_mapping_info.end(), [](uint8_t id) { return id < 15; });
+    if (has_r17 and has_pre_r17) {
+      fmt::print("SIBs with ID < 15 and SIBs with ID >= 15 cannot be included in the same SI message.\n");
+      return false;
+    }
+  }
+
+  return true;
+}
+
 static bool validate_cell_sib_config(const du_high_unit_base_cell_config& cell_cfg)
 {
+  if (not validate_cell_sib10_15_18_config(cell_cfg.sib_cfg)) {
+    return false;
+  }
+
   // See TS 38.331, V17.0.0, \c type1-r17 in \c SIB-TypeInfo-v1700.
   static constexpr unsigned r17_min_sib_type = 15;
 
