@@ -144,6 +144,23 @@ struct formatter<ocudu::mac_ul_sch_subpdu> {
         }
         break;
       }
+      case lcid_ul_sch_t::ME_PHR_1_OCTET:
+      case lcid_ul_sch_t::ME_PHR_4_OCTET: {
+        const auto me_phr = decode_me_phr(subpdu.payload(), subpdu.lcid() == lcid_ul_sch_t::ME_PHR_4_OCTET);
+        if (not me_phr.has_value()) {
+          format_to(ctx.out(), "ME_PHR: len={} (invalid: {})", subpdu.total_length(), me_phr.error());
+          break;
+        }
+        format_to(ctx.out(), "ME_PHR:");
+        for (const cell_ph_report& cell : me_phr.value().get_phr()) {
+          format_to(ctx.out(), " [cell={} ph={}dB", fmt::underlying(cell.serv_cell_id), cell.ph);
+          if (cell.p_cmax.has_value()) {
+            format_to(ctx.out(), " p_cmax={}dBm", *cell.p_cmax);
+          }
+          format_to(ctx.out(), "]");
+        }
+        break;
+      }
       case lcid_ul_sch_t::SE_PHR: {
         const phr_report phr = decode_se_phr(subpdu.payload());
         format_to(ctx.out(), "SE_PHR: ph={}dB p_cmax={}dBm", phr.get_se_phr().ph, phr.get_se_phr().p_cmax);
