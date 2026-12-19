@@ -1770,7 +1770,7 @@ static bool validate_dl_ul_arfcn_and_band(const du_high_unit_base_cell_config& c
   return true;
 }
 
-/// Validates the SIB10 to SIB12, SIB15, SIB17 and SIB18 configurations.
+/// Validates the SIB10 to SIB14, SIB15, SIB17 and SIB18 configurations.
 static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_cfg)
 {
   static constexpr unsigned max_nof_plmns = 12;
@@ -1825,6 +1825,18 @@ static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_
   if (sib_cfg.sib12_cfg.has_value() and
       not container_is_valid(
           sib_cfg.sib12_cfg->container, 12, sib12_info::segment_size * sib12_info::max_nof_segments)) {
+    return false;
+  }
+  if (sib_cfg.sib13_cfg.has_value()) {
+    const auto& cfg = sib_cfg.sib13_cfg.value();
+    if (not container_is_valid(cfg.sl_v2x_cfg_common, 13, sib13_info::max_container_size) or
+        not container_is_valid(cfg.sib26, 13, sib13_info::max_container_size) or
+        not container_is_valid(cfg.tdd_cfg, 13, sib13_info::max_container_size)) {
+      return false;
+    }
+  }
+  if (sib_cfg.sib14_cfg.has_value() and
+      not container_is_valid(sib_cfg.sib14_cfg->sl_v2x_cfg_common_ext, 14, sib14_info::max_container_size)) {
     return false;
   }
   if (sib_cfg.sib17_cfg.has_value() and
@@ -1896,6 +1908,8 @@ static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_
       if ((sib_it == 10 and not sib_cfg.sib10_cfg.has_value()) or
           (sib_it == 11 and not sib_cfg.sib11_cfg.has_value()) or
           (sib_it == 12 and not sib_cfg.sib12_cfg.has_value()) or
+          (sib_it == 13 and not sib_cfg.sib13_cfg.has_value()) or
+          (sib_it == 14 and not sib_cfg.sib14_cfg.has_value()) or
           (sib_it == 17 and not sib_cfg.sib17_cfg.has_value()) or
           (sib_it == 15 and not sib_cfg.sib15_cfg.has_value()) or
           (sib_it == 18 and not sib_cfg.sib18_cfg.has_value())) {

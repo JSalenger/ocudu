@@ -1688,7 +1688,7 @@ static void configure_cli11_si_sched_info(CLI::App& app, du_high_unit_sib_config
              "Mapping of SIB types to SI-messages. SIB numbers should not be repeated")
       ->default_function(get_vector_default_function(span<const uint8_t>(si_sched_info.sib_mapping_info)))
       ->capture_default_str()
-      ->enum_values({2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19});
+      ->enum_values({2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19});
   add_option(
       app, "--si_window_position", si_sched_info.si_window_position, "SI window position of the associated SI-message")
       ->capture_default_str()
@@ -2148,6 +2148,27 @@ static void configure_cli11_sib12_config_args(CLI::App& app, du_high_unit_sib_co
   add_option(app, "--container", sib12_cfg.container, "Hexadecimal string with the encoded SL-ConfigCommonNR");
 }
 
+static void configure_cli11_sib13_config_args(CLI::App& app, du_high_unit_sib_config::sib13_config& sib13_cfg)
+{
+  add_option(app,
+             "--sl_v2x_cfg_common",
+             sib13_cfg.sl_v2x_cfg_common,
+             "Hexadecimal string with the encoded E-UTRA SystemInformationBlockType21-r14");
+  add_option(app,
+             "--sib26",
+             sib13_cfg.sib26,
+             "Hexadecimal string with the encoded E-UTRA SystemInformationBlockType26-r15");
+  add_option(app, "--tdd_cfg", sib13_cfg.tdd_cfg, "Hexadecimal string with the encoded E-UTRA TDD-Config");
+}
+
+static void configure_cli11_sib14_config_args(CLI::App& app, du_high_unit_sib_config::sib14_config& sib14_cfg)
+{
+  add_option(app,
+             "--sl_v2x_cfg_common_ext",
+             sib14_cfg.sl_v2x_cfg_common_ext,
+             "Hexadecimal string with the encoded E-UTRA SystemInformationBlockType21-r14 extension");
+}
+
 static void configure_cli11_sib17_config_args(CLI::App& app, du_high_unit_sib_config::sib17_config& sib17_cfg)
 {
   add_option(
@@ -2462,6 +2483,30 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     CLI::App* sub_cmd = app.get_subcommand("sib12");
     if (sub_cmd->count() != 0) {
       sib_params.sib12_cfg.emplace(*sib12_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib13_subcmd = add_subcommand(app, "sib13", "SIB13 parameters");
+  auto      sib13_cfg    = std::make_shared<du_high_unit_sib_config::sib13_config>();
+  configure_cli11_sib13_config_args(*sib13_subcmd, *sib13_cfg);
+  sib13_subcmd->parse_complete_callback([&app, &sib_params, sib13_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib13");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib13_cfg.emplace(*sib13_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib14_subcmd = add_subcommand(app, "sib14", "SIB14 parameters");
+  auto      sib14_cfg    = std::make_shared<du_high_unit_sib_config::sib14_config>();
+  configure_cli11_sib14_config_args(*sib14_subcmd, *sib14_cfg);
+  sib14_subcmd->parse_complete_callback([&app, &sib_params, sib14_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib14");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib14_cfg.emplace(*sib14_cfg);
     } else {
       sub_cmd->disabled();
     }

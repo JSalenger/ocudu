@@ -37,6 +37,12 @@ public:
     logger.info("Received an inactivity notification");
   }
 
+  void on_bearer_context_modification_required_received(const e1ap_bearer_context_modification_required& msg) override
+  {
+    last_mod_required = msg;
+    logger.info("Received a bearer context modification required");
+  }
+
   void on_dl_data_notification_received(cu_cp_ue_index_t ue_index) override
   {
     logger.info("ue={}: Received a DL Data Notification", ue_index);
@@ -71,8 +77,9 @@ public:
     });
   }
 
-  cu_cp_bearer_context_release_request last_release_request;
-  e1ap_inactivity_notification         last_msg;
+  cu_cp_bearer_context_release_request                     last_release_request;
+  e1ap_inactivity_notification                             last_msg;
+  std::optional<e1ap_bearer_context_modification_required> last_mod_required;
 
 private:
   ue_manager&             ue_mng;

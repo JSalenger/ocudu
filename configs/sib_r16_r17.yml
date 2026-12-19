@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
 # SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-# Example configuration file that broadcasts the release 16 and 17 SIBs SIB10, SIB11, SIB12, SIB15, SIB17 and SIB18.
+# Example configuration file that broadcasts the release 16 and 17 SIBs SIB10 to SIB15, SIB17 and SIB18.
 # Each of them is broadcast only if it is listed in si_sched_info. SIBs with an ID of 15 or more need an
 # si_window_position that is higher than the number of SI messages with SIBs with an ID below 15.
 
@@ -19,14 +19,18 @@ cell_cfg:
       - si_period: 64
         sib_mapping: 12
       - si_period: 64
+        sib_mapping: 13
+      - si_period: 64
+        sib_mapping: 14
+      - si_period: 64
         sib_mapping: 15
-        si_window_position: 5
+        si_window_position: 7
       - si_period: 64
         sib_mapping: 17
-        si_window_position: 6
+        si_window_position: 8
       - si_period: 64
         sib_mapping: 18
-        si_window_position: 7
+        si_window_position: 9
     sib2:
       q_hyst: 3
       thresh_serving_low_p: 0
@@ -45,6 +49,13 @@ cell_cfg:
           idle_rsrp_thres: 40
     sib12:
       container: "0102030405060708"
+    # SIB13 and SIB14 carry E-UTRA V2X containers (SIB21, SIB26 and TDD-Config), given as hexadecimal strings.
+    sib13:
+      sl_v2x_cfg_common: "0a0b0c0d"
+      sib26: "1a1b"
+      tdd_cfg: "2a"
+    sib14:
+      sl_v2x_cfg_common_ext: "3a3b3c"
     sib15:
       common_plmns_with_disaster_condition:
         - "00102"

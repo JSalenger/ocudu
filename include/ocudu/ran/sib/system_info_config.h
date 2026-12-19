@@ -194,6 +194,32 @@ struct sib12_info {
   std::vector<uint8_t> container;
 };
 
+/// V2X sidelink communication configuration SIB contents (see TS 38.331 Section 6.3.2, Information Element \e SIB13).
+///
+/// The SIB only transports E-UTRA V2X configuration as opaque octet strings, so no NR sidelink types are involved. The
+/// contents are not interpreted by the DU, they are broadcast as given.
+struct sib13_info {
+  /// Maximum size in bytes of each container. The whole SIB must fit in a single SI message transmission.
+  static constexpr unsigned max_container_size = 255;
+
+  /// UPER-encoded E-UTRA \c SystemInformationBlockType21-r14 (see TS 36.331), \c sl-V2X-ConfigCommon-r16.
+  std::vector<uint8_t> sl_v2x_cfg_common;
+  /// UPER-encoded E-UTRA \c SystemInformationBlockType26-r15 (see TS 36.331), \c dummy field of SIB13.
+  std::vector<uint8_t> sib26;
+  /// UPER-encoded E-UTRA \c TDD-Config (see TS 36.331), \c tdd-Config-r16.
+  std::vector<uint8_t> tdd_cfg;
+};
+
+/// V2X sidelink communication configuration extension SIB contents (see TS 38.331 Section 6.3.2, Information Element
+/// \e SIB14).
+struct sib14_info {
+  /// Maximum size in bytes of the container. The whole SIB must fit in a single SI message transmission.
+  static constexpr unsigned max_container_size = 255;
+
+  /// UPER-encoded E-UTRA \c SystemInformationBlockType21-r14 (see TS 36.331), \c sl-V2X-ConfigCommonExt-r16.
+  std::vector<uint8_t> sl_v2x_cfg_common_ext;
+};
+
 /// Tracking reference signal (TRS) SIB contents (see TS 38.331 Section 6.3.2, Information Element \e SIB17).
 ///
 /// The cell broadcasts the container in segments, each one in its own SI message transmission.
@@ -349,6 +375,8 @@ using sib_info = std::variant<sib2_info,
                               sib10_info,
                               sib11_info,
                               sib12_info,
+                              sib13_info,
+                              sib14_info,
                               sib15_info,
                               sib16_info,
                               sib17_info,
@@ -389,6 +417,12 @@ inline sib_type get_sib_info_type(const sib_info& sib)
   }
   if (std::holds_alternative<sib12_info>(sib)) {
     return sib_type::sib12;
+  }
+  if (std::holds_alternative<sib13_info>(sib)) {
+    return sib_type::sib13;
+  }
+  if (std::holds_alternative<sib14_info>(sib)) {
+    return sib_type::sib14;
   }
   if (std::holds_alternative<sib17_info>(sib)) {
     return sib_type::sib17;

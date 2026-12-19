@@ -332,6 +332,22 @@ static YAML::Node build_du_high_sib12_section(const du_high_unit_sib_config::sib
   return node;
 }
 
+static YAML::Node build_du_high_sib13_section(const du_high_unit_sib_config::sib13_config& config)
+{
+  YAML::Node node;
+  node["sl_v2x_cfg_common"] = config.sl_v2x_cfg_common;
+  node["sib26"]             = config.sib26;
+  node["tdd_cfg"]           = config.tdd_cfg;
+  return node;
+}
+
+static YAML::Node build_du_high_sib14_section(const du_high_unit_sib_config::sib14_config& config)
+{
+  YAML::Node node;
+  node["sl_v2x_cfg_common_ext"] = config.sl_v2x_cfg_common_ext;
+  return node;
+}
+
 static YAML::Node build_du_high_sib17_section(const du_high_unit_sib_config::sib17_config& config)
 {
   YAML::Node node;
@@ -461,6 +477,12 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   }
   if (config.sib12_cfg.has_value()) {
     node["sib12"] = build_du_high_sib12_section(config.sib12_cfg.value());
+  }
+  if (config.sib13_cfg.has_value()) {
+    node["sib13"] = build_du_high_sib13_section(config.sib13_cfg.value());
+  }
+  if (config.sib14_cfg.has_value()) {
+    node["sib14"] = build_du_high_sib14_section(config.sib14_cfg.value());
   }
   if (config.sib15_cfg.has_value()) {
     node["sib15"] = build_du_high_sib15_section(config.sib15_cfg.value());

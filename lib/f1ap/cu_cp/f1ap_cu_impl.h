@@ -143,6 +143,10 @@ private:
   /// \param[in] msg The received unsuccessful outcome message.
   void handle_unsuccessful_outcome(const asn1::f1ap::unsuccessful_outcome_s& outcome);
 
+  /// \brief Handle the reception of an F1 Reset sent by the gNB-DU (TS 38.473 section 8.2.1.2).
+  /// \param[in] msg The F1 Reset message.
+  void handle_du_initiated_reset(const asn1::f1ap::reset_s& msg);
+
   /// \brief Handle the reception of an UE Context Release Request.
   /// \param[in] msg The UE Context Release Request message.
   void handle_ue_context_release_request(const asn1::f1ap::ue_context_release_request_s& msg);
@@ -154,6 +158,7 @@ private:
 
   /// \brief Handle the reception of a gNB-DU Configuration Update.
   /// \param[in] msg The gNB-DU Configuration Update message.
+  void handle_drb_notify(const asn1::f1ap::notify_s& msg);
   void handle_du_cfg_update(const asn1::f1ap::gnb_du_cfg_upd_s& request);
 
   /// \brief Handle REFERENCE TIME INFORMATION REPORT from the gNB-DU as per TS 38.473 section 8.12.2.

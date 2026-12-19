@@ -24,6 +24,8 @@ enum class sib_type : uint8_t {
   sib10       = 10,
   sib11       = 11,
   sib12       = 12,
+  sib13       = 13,
+  sib14       = 14,
   sib15       = 15,
   sib16       = 16,
   sib17       = 17,

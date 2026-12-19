@@ -22,6 +22,7 @@ set(SOURCES
         ngap_path_switch_procedure_test.cpp
         ngap_pdu_session_resource_setup_procedure_test.cpp
         ngap_pdu_session_resource_modify_procedure_test.cpp
+        ngap_pdu_session_resource_notify_test.cpp
         ngap_pdu_session_resource_release_procedure_test.cpp
         ngap_ue_context_management_procedure_test.cpp
         ngap_ue_context_test.cpp
@@ -29,6 +30,8 @@ set(SOURCES
         ngap_write_replace_warning_test.cpp
         ngap_amf_configuration_update_test.cpp
         ngap_amf_status_indication_test.cpp
+        ngap_nas_non_delivery_test.cpp
+        ngap_amf_initiated_reset_test.cpp
         ngap_overload_test.cpp
         )
 
