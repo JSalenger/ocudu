@@ -144,6 +144,11 @@ inline void fill_asn1_initial_ue_message(asn1::ngap::init_ue_msg_s&      asn1_ms
     asn1_msg->five_g_s_tmsi.five_g_tmsi.from_number(msg.five_g_s_tmsi.value().get_five_g_tmsi());
   }
 
+  if (msg.selected_plmn.has_value()) {
+    asn1_msg->sel_plmn_id_present = true;
+    asn1_msg->sel_plmn_id         = msg.selected_plmn->to_bytes();
+  }
+
   // TODO: Add missing optional values.
 }
 
@@ -1229,6 +1234,11 @@ inline bool ue_context_modification_request_from_asn1(ngap_ue_context_modificati
       return false;
     }
     request.new_guami = guami.value();
+  }
+
+  // Fill new AMF UE NGAP ID.
+  if (asn1_request->new_amf_ue_ngap_id_present) {
+    request.new_amf_ue_id = uint_to_amf_ue_id(asn1_request->new_amf_ue_ngap_id);
   }
 
   /// TODO: Fill missing optional values.
