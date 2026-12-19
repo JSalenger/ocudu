@@ -9,6 +9,7 @@
 #include "eps_fallback/eps_fallback_helpers.h"
 #include "metrics_handler/metrics_handler_impl.h"
 #include "mobility_manager/mobility_manager_helpers.h"
+#include "pdu_session_notify_builder.h"
 #include "routines/amf_connection_loss_routine.h"
 #include "routines/cell_activation_routine.h"
 #include "routines/cell_barring_routine.h"
@@ -493,6 +494,34 @@ void cu_cp_impl::handle_bearer_context_inactivity_notification(const e1ap_inacti
   } else {
     logger.debug("Inactivity notification level not supported");
   }
+}
+
+void cu_cp_impl::handle_bearer_context_modification_required(const e1ap_bearer_context_modification_required& msg)
+{
+  cu_cp_ue* ue = ue_mng.find_du_ue(msg.ue_index);
+  if (ue == nullptr) {
+    logger.warning("ue={}: Dropping Bearer Context Modification Required. Cause: UE not found", msg.ue_index);
+    return;
+  }
+
+  auto* ngap = ngap_db.find_ngap(ue->get_ue_context().amf_index);
+  if (ngap == nullptr) {
+    logger.warning("ue={}: Dropping Bearer Context Modification Required. NGAP not found for amf_index={}",
+                   msg.ue_index,
+                   ue->get_ue_context().amf_index);
+    return;
+  }
+
+  // Tell the AMF about the QoS flows and PDU sessions that the CU-UP can no longer serve.
+  ngap_pdu_session_resource_notify notify = build_pdu_session_resource_notify(
+      ue->get_up_resource_manager().get_up_context(),
+      msg,
+      ngap_cause_t{ngap_cause_radio_network_t::release_due_to_ngran_generated_reason});
+  if (notify.notify_items.empty() and notify.released_items.empty()) {
+    logger.debug("ue={}: Bearer Context Modification Required does not change any known QoS flow", msg.ue_index);
+    return;
+  }
+  ngap->handle_pdu_session_resource_notify(notify);
 }
 
 void cu_cp_impl::handle_dl_data_notification(cu_cp_ue_index_t ue_index)
