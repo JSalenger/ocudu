@@ -381,6 +381,62 @@ void ngap_impl::release_ue_after_failed_reroute(ngap_ue_context& ue_ctxt)
   }));
 }
 
+void ngap_impl::handle_amf_initiated_ng_reset(const asn1::ngap::ng_reset_s& msg)
+{
+  using namespace asn1::ngap;
+
+  // Resolves the UE contexts to reset. A UE context is identified by the RAN UE NGAP ID if present, else by the AMF UE
+  // NGAP ID. Items that match no UE context are still acknowledged, as the logical NG-connection is then already gone.
+  std::vector<ran_ue_id_t>        ues_to_reset;
+  ue_associated_lc_ng_conn_list_l ack_list;
+  const bool                      reset_all = msg->reset_type.type().value == reset_type_c::types_opts::ng_interface;
+  if (reset_all) {
+    ues_to_reset = ue_ctxt_list.get_ran_ue_ids();
+    logger.info("AMF requested an NG interface reset. Releasing {} UE(s)", ues_to_reset.size());
+  } else if (msg->reset_type.type().value == reset_type_c::types_opts::part_of_ng_interface) {
+    for (const ue_associated_lc_ng_conn_item_s& item : msg->reset_type.part_of_ng_interface()) {
+      ngap_ue_context* ue_ctxt = nullptr;
+      if (item.ran_ue_ngap_id_present) {
+        ue_ctxt = ue_ctxt_list.find(uint_to_ran_ue_id(item.ran_ue_ngap_id));
+      } else if (item.amf_ue_ngap_id_present) {
+        ue_ctxt = ue_ctxt_list.find(uint_to_amf_ue_id(item.amf_ue_ngap_id));
+      }
+      if (ue_ctxt != nullptr and
+          (not item.amf_ue_ngap_id_present or ue_ctxt->ue_ids.amf_ue_id == amf_ue_id_t::invalid or
+           to_underlying(ue_ctxt->ue_ids.amf_ue_id) == item.amf_ue_ngap_id)) {
+        ues_to_reset.push_back(ue_ctxt->ue_ids.ran_ue_id);
+      }
+      ack_list.push_back(item);
+    }
+    logger.info("AMF requested a partial NG interface reset of {} logical connection(s). Releasing {} UE(s)",
+                ack_list.size(),
+                ues_to_reset.size());
+  } else {
+    logger.warning("Dropping NG Reset. Cause: Unsupported reset type");
+    send_error_indication(tx_pdu_notifier, logger, {}, {}, cause_protocol_t::abstract_syntax_error_reject);
+    return;
+  }
+
+  for (ran_ue_id_t ran_ue_id : ues_to_reset) {
+    ngap_ue_context& ue_ctxt = ue_ctxt_list[ran_ue_id];
+    ue_ctxt.release_request_timer.stop();
+    if (not ue_ctxt.release_scheduled) {
+      release_ue_after_failed_reroute(ue_ctxt);
+    }
+  }
+
+  ngap_message ngap_msg;
+  ngap_msg.pdu.set_successful_outcome().load_info_obj(ASN1_NGAP_ID_NG_RESET);
+  auto& ack = ngap_msg.pdu.successful_outcome().value.ng_reset_ack();
+  if (not reset_all) {
+    ack->ue_associated_lc_ng_conn_list_present = true;
+    ack->ue_associated_lc_ng_conn_list         = ack_list;
+  }
+  if (!tx_pdu_notifier.on_new_message(ngap_msg)) {
+    logger.warning("Cannot send NGResetAcknowledge");
+  }
+}
+
 void ngap_impl::handle_amf_configuration_update(const asn1::ngap::amf_cfg_upd_s& msg)
 {
   error_type<std::string> result = {};
@@ -824,6 +880,9 @@ void ngap_impl::handle_initiating_message(const init_msg_s& msg)
       break;
     case ngap_elem_procs_o::init_msg_c::types_opts::amf_cfg_upd:
       handle_amf_configuration_update(msg.value.amf_cfg_upd());
+      break;
+    case ngap_elem_procs_o::init_msg_c::types_opts::ng_reset:
+      handle_amf_initiated_ng_reset(msg.value.ng_reset());
       break;
     case ngap_elem_procs_o::init_msg_c::types_opts::amf_status_ind:
       handle_amf_status_indication(msg.value.amf_status_ind());
