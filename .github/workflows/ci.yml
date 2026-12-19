@@ -7,6 +7,8 @@ on:
     branches: [dev]
   push:
     branches: [dev]
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -19,14 +21,28 @@ env:
   CCACHE_COMPRESS: "1"
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        # The sanitizer build is slow, so it skips PRs and runs on dev pushes, nightly and manual runs.
+        run: |
+          base='{"name":"gcc","compiler":"gcc","sanitizers":false},{"name":"clang","compiler":"clang","sanitizers":false}'
+          san='{"name":"clang-asan-ubsan","compiler":"clang","sanitizers":true}'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then m="[$base]"; else m="[$base,$san]"; fi
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+
   build-test:
-    name: ${{ matrix.compiler }} build and ctest
+    name: ${{ matrix.name }} build and ctest
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        compiler: [gcc]
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,9 +59,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: ccache-${{ matrix.compiler }}-${{ github.sha }}
+          key: ccache-${{ matrix.name }}-${{ github.sha }}
           restore-keys: |
-            ccache-${{ matrix.compiler }}-
+            ccache-${{ matrix.name }}-
 
       - name: Configure
         run: |
@@ -54,7 +70,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=$CC -DCMAKE_CXX_COMPILER=$CXX \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DBUILD_TESTING=On -DENABLE_UHD=Off -DENABLE_DPDK=Off
+            -DBUILD_TESTING=On -DENABLE_UHD=Off -DENABLE_DPDK=Off \
+            ${{ matrix.sanitizers && '-DENABLE_ASAN=On -DENABLE_UBSAN=On' || '' }}
           ccache -z
 
       - name: Build
@@ -64,11 +81,48 @@ jobs:
         run: ccache -s
 
       - name: Save ccache
-        if: always() && github.ref == 'refs/heads/dev'
+        if: always() && (github.ref == 'refs/heads/dev')
         uses: actions/cache/save@v4
         with:
           path: .ccache
-          key: ccache-${{ matrix.compiler }}-${{ github.sha }}
+          key: ccache-${{ matrix.name }}-${{ github.sha }}
 
       - name: Unit tests
         run: cd build && ctest -j"$(nproc)" --schedule-random --output-on-failure --timeout 600
+
+  spec-coverage:
+    name: Spec coverage report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # ORAN is a private repo: set the ORAN_READ_TOKEN secret (read access to JSalenger/ORAN) to enable this job.
+    # Set the ORAN_SPEC_REF repo variable to the ORAN branch or tag that holds tools/spec_coverage (default: main).
+    env:
+      ORAN_READ_TOKEN: ${{ secrets.ORAN_READ_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.ORAN_READ_TOKEN != '' }}
+        with:
+          path: ocudu
+      - uses: actions/checkout@v4
+        if: ${{ env.ORAN_READ_TOKEN != '' }}
+        with:
+          repository: JSalenger/ORAN
+          ref: ${{ vars.ORAN_SPEC_REF || 'main' }}
+          token: ${{ secrets.ORAN_READ_TOKEN }}
+          path: oran
+      - name: Scan
+        if: ${{ env.ORAN_READ_TOKEN != '' }}
+        working-directory: oran/tools/spec_coverage
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          python3 -m spec_coverage scan "$GITHUB_WORKSPACE/ocudu" \
+            --json "$GITHUB_WORKSPACE/out/coverage.json" --report "$GITHUB_WORKSPACE/out/coverage.md"
+          cat "$GITHUB_WORKSPACE/out/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.ORAN_READ_TOKEN != '' }}
+        with:
+          name: spec-coverage
+          path: out/
+      - name: Skipped
+        if: ${{ env.ORAN_READ_TOKEN == '' }}
+        run: echo "ORAN_READ_TOKEN secret not set; skipping spec coverage scan."
