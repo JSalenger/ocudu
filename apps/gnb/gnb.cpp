@@ -21,6 +21,7 @@
 #include "apps/services/worker_manager/worker_manager.h"
 #include "apps/units/flexible_o_du/flexible_o_du_application_unit.h"
 #include "apps/units/flexible_o_du/o_du_high/du_high/du_high_config.h"
+#include "apps/units/flexible_o_du/o_du_high/du_high/du_high_config_summary.h"
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_pcap_factory.h"
 #include "apps/units/o_cu_cp/o_cu_cp_application_unit.h"
 #include "apps/units/o_cu_cp/o_cu_cp_unit_config.h"
@@ -296,6 +297,14 @@ int main(int argc, char** argv)
       !validate_plmn_and_tacs(o_du_app_unit->get_o_du_high_unit_config().du_high_cfg.config,
                               o_cu_cp_app_unit->get_o_cu_cp_unit_config().cucp_cfg)) {
     report_error("Invalid configuration detected.\n");
+  }
+
+  // Check configuration mode, exit.
+  if (gnb_cfg.check_config) {
+    fmt::println("Configuration is valid.");
+    fmt::println("config_summary: {}",
+                 build_du_high_config_summary(o_du_app_unit->get_o_du_high_unit_config().du_high_cfg.config));
+    return 0;
   }
 
   // Set up logging.
