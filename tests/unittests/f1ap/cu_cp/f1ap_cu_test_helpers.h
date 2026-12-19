@@ -212,7 +212,7 @@ public:
   void on_du_initiated_ue_context_release_request(const ocucp::f1ap_ue_context_release_request& req) override
   {
     logger.info("Received UEContextReleaseRequest");
-    // TODO
+    released_ues.push_back(req.ue_index);
   }
 
   void on_access_success(const ocucp::f1ap_access_success& msg) override
@@ -258,8 +258,10 @@ public:
   std::optional<ocucp::du_config_update_request> last_du_config_update_msg;
   ocucp::du_setup_result                         next_du_setup_resp;
 
-  std::optional<ocucp::f1ap_access_success>            last_access_success_msg;
-  std::optional<ocucp::f1ap_drb_notify>                last_drb_notify_msg;
+  std::optional<ocucp::f1ap_access_success> last_access_success_msg;
+  std::optional<ocucp::f1ap_drb_notify>     last_drb_notify_msg;
+  /// UEs for which the DU-initiated release was requested, in order.
+  std::vector<cu_cp_ue_index_t>                        released_ues;
   std::optional<f1ap_time_ref_info>                    last_ref_time_info_report;
   ocucp::ue_rrc_context_creation_request               last_ue_creation_msg;
   std::optional<cu_cp_ue_index_t>                      last_created_ue_index;

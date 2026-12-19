@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+# SPDX-FileCopyrightText: Copyright (C) 2026 OCUDU contributors
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
+# Example configuration file that broadcasts the release 16 and 17 SIBs SIB10, SIB11, SIB12, SIB15, SIB17 and SIB18.
+# Each of them is broadcast only if it is listed in si_sched_info. SIBs with an ID of 15 or more need an
+# si_window_position that is higher than the number of SI messages with SIBs with an ID below 15.
+
+cell_cfg:
+  sib:
+    si_window_length: 40
+    si_sched_info:
+      - si_period: 64
+        sib_mapping: 2
+      - si_period: 64
+        sib_mapping: 10
+      - si_period: 64
+        sib_mapping: 11
+      - si_period: 64
+        sib_mapping: 12
+      - si_period: 64
+        sib_mapping: 15
+        si_window_position: 5
+      - si_period: 64
+        sib_mapping: 17
+        si_window_position: 6
+      - si_period: 64
+        sib_mapping: 18
+        si_window_position: 7
+    sib2:
+      q_hyst: 3
+      thresh_serving_low_p: 0
+      cell_reselection_priority: 6
+      q_rx_lev_min: -70
+      s_intra_search_p: 62
+      t_reselection_nr: 1
+    sib10:
+      hrnn_list:
+        - "Homelab 5G"
+    sib11:
+      nr_carriers:
+        - arfcn: 632628
+          ssb_scs: 30
+          report_quantities: rsrp
+          idle_rsrp_thres: 40
+    sib12:
+      container: "0102030405060708"
+    sib15:
+      common_plmns_with_disaster_condition:
+        - "00102"
+      applicable_disaster_info_list:
+        - kind: no_disaster_roaming
+    sib17:
+      container: "a1b2c3d4"
+    sib18:
+      gin_elem_list:
+        - plmn: "00101"
+          nids: [1, 2]
+      gins_per_snpn_list:
+        - supported_gins: "11"

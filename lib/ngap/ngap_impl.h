@@ -160,6 +160,13 @@ private:
   /// \brief Releases a UE whose Reroute NAS Request procedure failed.
   void release_ue_after_failed_reroute(ngap_ue_context& ue_ctxt);
 
+  /// \brief Handle the reception of an NG Reset message sent by the AMF (TS 38.413 section 8.7.4.2.2).
+  ///
+  /// The UE contexts of the logical NG-connections to reset are released locally, without NGAP signalling for each UE,
+  /// and an NG Reset Acknowledge is sent.
+  /// \param[in] msg The NG Reset message.
+  void handle_amf_initiated_ng_reset(const asn1::ngap::ng_reset_s& msg);
+
   /// \brief Handle the reception of an AMF Configuration Update message.
   /// \param[in] msg The AMF Configuration Update message.
   void handle_amf_configuration_update(const asn1::ngap::amf_cfg_upd_s& msg);

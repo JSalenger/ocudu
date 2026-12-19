@@ -62,6 +62,7 @@ option(ENABLE_RTSAN           "Enable clang real-time sanitizer"             OFF
 option(ENABLE_GCOV            "Enable code coverage"                         OFF)
 option(ENABLE_BACKWARD        "Enable backward"                              ON)
 option(ENABLE_UHD             "Enable UHD"                                   ON)
+option(ENABLE_SOAPY           "Enable the experimental SoapySDR radio"       OFF)
 option(ENABLE_SIDEKIQ         "Enable Sidekiq"                               ON)
 option(ENABLE_ZEROMQ          "Enable ZeroMQ"                                ON)
 option(ENABLE_DIFI            "Enable DIFI radio backend"                    ON)
@@ -583,6 +584,26 @@ if (ENABLE_UHD)
 else (ENABLE_UHD)
     unset(UHD_FOUND CACHE)
 endif (ENABLE_UHD)
+
+# SoapySDR (experimental)
+if (ENABLE_SOAPY)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SOAPYSDR SoapySDR)
+    if (SOAPYSDR_FOUND)
+        link_directories(${SOAPYSDR_LIBRARY_DIRS})
+        sbom_add(
+            PACKAGE            "SoapySDR"
+            DOWNLOAD_LOCATION  "https://github.com/pothosware/SoapySDR"
+            SUPPLIER           "Pothosware"
+            LICENSE            "BSL-1.0"
+            VERSION            ${SOAPYSDR_VERSION}
+        )
+    else (SOAPYSDR_FOUND)
+        message(WARNING "ENABLE_SOAPY is set but SoapySDR was not found. The SoapySDR radio is disabled.")
+    endif (SOAPYSDR_FOUND)
+else (ENABLE_SOAPY)
+    unset(SOAPYSDR_FOUND CACHE)
+endif (ENABLE_SOAPY)
 
 # Yaml-cpp
 find_package(YAMLCPP REQUIRED)

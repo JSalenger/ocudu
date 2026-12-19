@@ -55,6 +55,8 @@ struct gnb_appconfig {
   remote_control_appconfig remote_control_config;
   /// Dry run mode enabled flag.
   bool enable_dryrun = false;
+  /// Parses, derives and validates the configuration, prints a summary and exits without starting the gNB.
+  bool check_config = false;
 };
 
 } // namespace ocudu
