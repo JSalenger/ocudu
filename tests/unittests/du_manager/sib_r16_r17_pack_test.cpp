@@ -208,3 +208,60 @@ TEST(sib18_pack_test, gin_lists_round_trip_and_are_listed_in_sib1_list2)
   EXPECT_EQ(list2[0].sib_map_info_r17[0].sib_type_r17.type1_r17().value,
             asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type18);
 }
+
+TEST(sib12_pack_test, container_is_split_in_segments)
+{
+  sib12_info sib12;
+  for (unsigned i = 0; i != 250; ++i) {
+    sib12.container.push_back(static_cast<uint8_t>(i));
+  }
+  du_cell_config cfg  = make_cell_with_sib(sib12);
+  auto           msgs = asn1_packer::pack_all_bcch_dl_sch_msgs(cfg);
+  ASSERT_EQ(msgs.size(), 3U);
+  // 250 bytes in segments of 100 bytes.
+  ASSERT_EQ(msgs.back().size(), 3U);
+  std::vector<uint8_t> joined;
+  for (unsigned i = 0; i != 3; ++i) {
+    asn1::rrc_nr::bcch_dl_sch_msg_s msg;
+    asn1::cbit_ref                  bref{msgs.back()[i]};
+    ASSERT_EQ(asn1::unpack(msg, bref), asn1::OCUDUASN_SUCCESS);
+    const auto& out = get_first_sib(msg).sib12_v1610();
+    EXPECT_EQ(out.segment_num_r16, i);
+    EXPECT_EQ(out.segment_type_r16.value,
+              i == 2 ? asn1::rrc_nr::sib12_r16_s::segment_type_r16_opts::last_segment
+                     : asn1::rrc_nr::sib12_r16_s::segment_type_r16_opts::not_last_segment);
+    for (uint8_t b : out.segment_container_r16) {
+      joined.push_back(b);
+    }
+  }
+  EXPECT_EQ(joined, sib12.container);
+
+  auto        sib1 = unpack_sib1(cfg);
+  const auto& map  = sib1.si_sched_info.sched_info_list[1].sib_map_info;
+  ASSERT_EQ(map.size(), 1U);
+  EXPECT_EQ(map[0].type.value, asn1::rrc_nr::sib_type_info_s::type_opts::sib_type12_v1610);
+}
+
+TEST(sib17_pack_test, small_container_uses_one_segment_and_is_listed_in_sib1_list2)
+{
+  sib17_info sib17;
+  sib17.container    = {0xde, 0xad, 0xbe, 0xef};
+  du_cell_config cfg = make_cell_with_sib(sib17, 3);
+
+  auto msgs = asn1_packer::pack_all_bcch_dl_sch_msgs(cfg);
+  ASSERT_EQ(msgs.back().size(), 1U);
+  asn1::rrc_nr::bcch_dl_sch_msg_s msg;
+  asn1::cbit_ref                  bref{msgs.back().front()};
+  ASSERT_EQ(asn1::unpack(msg, bref), asn1::OCUDUASN_SUCCESS);
+  const auto& out = get_first_sib(msg).sib17_v1700();
+  EXPECT_EQ(out.segment_num_r17, 0);
+  EXPECT_EQ(out.segment_type_r17.value, asn1::rrc_nr::sib17_r17_s::segment_type_r17_opts::last_segment);
+  ASSERT_EQ(out.segment_container_r17.length(), 4U);
+
+  auto sib1 = unpack_sib1(cfg);
+  ASSERT_TRUE(sib1.non_crit_ext_present);
+  const auto& list2 = sib1.non_crit_ext.non_crit_ext.non_crit_ext.si_sched_info_v1700.sched_info_list2_r17;
+  ASSERT_EQ(list2.size(), 1U);
+  EXPECT_EQ(list2[0].sib_map_info_r17[0].sib_type_r17.type1_r17().value,
+            asn1::rrc_nr::sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts::sib_type17);
+}

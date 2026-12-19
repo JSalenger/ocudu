@@ -178,6 +178,32 @@ struct sib10_info {
   std::vector<std::string> hrnn_list;
 };
 
+/// Sidelink configuration SIB contents (see TS 38.331 Section 6.3.2, Information Element \e SIB12).
+///
+/// The cell broadcasts the container in segments, each one in its own SI message transmission.
+struct sib12_info {
+  /// Maximum number of segments of the container, as per TS 38.331, "SIB12-r16".
+  static constexpr unsigned max_nof_segments = 64;
+  /// Maximum size in bytes of each segment.
+  static constexpr unsigned segment_size = 100;
+
+  /// UPER-encoded \c SL-ConfigCommonNR-r16 (see TS 38.331, Section 6.3.5) that the segments carry.
+  std::vector<uint8_t> container;
+};
+
+/// Tracking reference signal (TRS) SIB contents (see TS 38.331 Section 6.3.2, Information Element \e SIB17).
+///
+/// The cell broadcasts the container in segments, each one in its own SI message transmission.
+struct sib17_info {
+  /// Maximum number of segments of the container, as per TS 38.331, "SIB17-r17".
+  static constexpr unsigned max_nof_segments = 64;
+  /// Maximum size in bytes of each segment.
+  static constexpr unsigned segment_size = 100;
+
+  /// UPER-encoded \c TRS-ResourceSetConfig-r17 list (see TS 38.331, Section 6.3.2) that the segments carry.
+  std::vector<uint8_t> container;
+};
+
 /// SIB with configuration for slice-based cell reselection, as per TS 38.331, "SIB16-r17".
 struct sib16_info {
   struct slice_info {
@@ -274,8 +300,10 @@ using sib_info = std::variant<sib2_info,
                               sib7_info,
                               sib8_info,
                               sib10_info,
+                              sib12_info,
                               sib15_info,
                               sib16_info,
+                              sib17_info,
                               sib18_info,
                               sib19_info>;
 
@@ -304,6 +332,12 @@ inline sib_type get_sib_info_type(const sib_info& sib)
   }
   if (std::holds_alternative<sib10_info>(sib)) {
     return sib_type::sib10;
+  }
+  if (std::holds_alternative<sib12_info>(sib)) {
+    return sib_type::sib12;
+  }
+  if (std::holds_alternative<sib17_info>(sib)) {
+    return sib_type::sib17;
   }
   if (std::holds_alternative<sib15_info>(sib)) {
     return sib_type::sib15;

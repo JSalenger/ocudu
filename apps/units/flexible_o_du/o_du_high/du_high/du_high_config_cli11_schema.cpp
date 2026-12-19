@@ -2097,6 +2097,17 @@ static void configure_cli11_sib10_config_args(CLI::App& app, du_high_unit_sib_co
   add_option(app, "--hrnn_list", sib10_cfg.hrnn_list, "Human-readable network names, 1 to 48 characters each");
 }
 
+static void configure_cli11_sib12_config_args(CLI::App& app, du_high_unit_sib_config::sib12_config& sib12_cfg)
+{
+  add_option(app, "--container", sib12_cfg.container, "Hexadecimal string with the encoded SL-ConfigCommonNR");
+}
+
+static void configure_cli11_sib17_config_args(CLI::App& app, du_high_unit_sib_config::sib17_config& sib17_cfg)
+{
+  add_option(
+      app, "--container", sib17_cfg.container, "Hexadecimal string with the encoded TRS resource set configuration");
+}
+
 static void configure_cli11_sib15_disaster_info_args(CLI::App&                                                    app,
                                                      du_high_unit_sib_config::sib15_config::disaster_info_config& info)
 {
@@ -2374,6 +2385,18 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     }
   });
 
+  CLI::App* sib12_subcmd = add_subcommand(app, "sib12", "SIB12 parameters");
+  auto      sib12_cfg    = std::make_shared<du_high_unit_sib_config::sib12_config>();
+  configure_cli11_sib12_config_args(*sib12_subcmd, *sib12_cfg);
+  sib12_subcmd->parse_complete_callback([&app, &sib_params, sib12_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib12");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib12_cfg.emplace(*sib12_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
   CLI::App* sib15_subcmd = add_subcommand(app, "sib15", "SIB15 parameters");
   auto      sib15_cfg    = std::make_shared<du_high_unit_sib_config::sib15_config>();
   configure_cli11_sib15_config_args(*sib15_subcmd, *sib15_cfg);
@@ -2393,6 +2416,18 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     CLI::App* sub_cmd = app.get_subcommand("sib16");
     if (sub_cmd->count() != 0) {
       sib_params.sib16_cfg.emplace(*sib16_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib17_subcmd = add_subcommand(app, "sib17", "SIB17 parameters");
+  auto      sib17_cfg    = std::make_shared<du_high_unit_sib_config::sib17_config>();
+  configure_cli11_sib17_config_args(*sib17_subcmd, *sib17_cfg);
+  sib17_subcmd->parse_complete_callback([&app, &sib_params, sib17_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib17");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib17_cfg.emplace(*sib17_cfg);
     } else {
       sub_cmd->disabled();
     }

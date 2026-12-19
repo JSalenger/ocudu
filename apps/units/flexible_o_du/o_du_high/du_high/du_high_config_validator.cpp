@@ -27,6 +27,7 @@
 #include "ocudu/scheduler/sched_consts.h"
 #include "ocudu/support/math/math_utils.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <set>
 #include <unordered_map>
@@ -1769,8 +1770,8 @@ static bool validate_dl_ul_arfcn_and_band(const du_high_unit_base_cell_config& c
   return true;
 }
 
-/// Validates the SIB10, SIB15 and SIB18 configurations.
-static bool validate_cell_sib10_15_18_config(const du_high_unit_sib_config& sib_cfg)
+/// Validates the SIB10, SIB12, SIB15, SIB17 and SIB18 configurations.
+static bool validate_cell_sib_r16_r17_config(const du_high_unit_sib_config& sib_cfg)
 {
   static constexpr unsigned max_nof_plmns = 12;
 
@@ -1794,6 +1795,28 @@ static bool validate_cell_sib10_15_18_config(const du_high_unit_sib_config& sib_
         return false;
       }
     }
+  }
+
+  auto container_is_valid = [](const std::string& hex, unsigned sib_id, unsigned max_bytes) {
+    const bool is_hex =
+        std::all_of(hex.begin(), hex.end(), [](char c) { return std::isxdigit(static_cast<unsigned char>(c)); });
+    if (not is_hex or hex.size() % 2 != 0 or hex.size() / 2 > max_bytes) {
+      fmt::print("The SIB{} container must be a hexadecimal string of whole bytes, with at most {} bytes.\n",
+                 sib_id,
+                 max_bytes);
+      return false;
+    }
+    return true;
+  };
+  if (sib_cfg.sib12_cfg.has_value() and
+      not container_is_valid(
+          sib_cfg.sib12_cfg->container, 12, sib12_info::segment_size * sib12_info::max_nof_segments)) {
+    return false;
+  }
+  if (sib_cfg.sib17_cfg.has_value() and
+      not container_is_valid(
+          sib_cfg.sib17_cfg->container, 17, sib17_info::segment_size * sib17_info::max_nof_segments)) {
+    return false;
   }
 
   if (sib_cfg.sib15_cfg.has_value()) {
@@ -1857,11 +1880,20 @@ static bool validate_cell_sib10_15_18_config(const du_high_unit_sib_config& sib_
   for (const auto& si_msg : sib_cfg.si_sched_info) {
     for (uint8_t sib_it : si_msg.sib_mapping_info) {
       if ((sib_it == 10 and not sib_cfg.sib10_cfg.has_value()) or
+          (sib_it == 12 and not sib_cfg.sib12_cfg.has_value()) or
+          (sib_it == 17 and not sib_cfg.sib17_cfg.has_value()) or
           (sib_it == 15 and not sib_cfg.sib15_cfg.has_value()) or
           (sib_it == 18 and not sib_cfg.sib18_cfg.has_value())) {
         fmt::print("SIB{} is scheduled in si_sched_info, but its configuration block is missing.\n", sib_it);
         return false;
       }
+    }
+    // Segmented SIBs need an SI message of their own.
+    if (si_msg.sib_mapping_info.size() > 1 and std::any_of(si_msg.sib_mapping_info.begin(),
+                                                           si_msg.sib_mapping_info.end(),
+                                                           [](uint8_t id) { return id == 12 or id == 17; })) {
+      fmt::print("SIB12 and SIB17 cannot be included in the SI messages together with other SIBs.\n");
+      return false;
     }
     // Release 16 and release 17 SIBs use different SI scheduling elements and cannot share an SI message.
     const bool has_r17 = std::any_of(
@@ -1879,7 +1911,7 @@ static bool validate_cell_sib10_15_18_config(const du_high_unit_sib_config& sib_
 
 static bool validate_cell_sib_config(const du_high_unit_base_cell_config& cell_cfg)
 {
-  if (not validate_cell_sib10_15_18_config(cell_cfg.sib_cfg)) {
+  if (not validate_cell_sib_r16_r17_config(cell_cfg.sib_cfg)) {
     return false;
   }
 
