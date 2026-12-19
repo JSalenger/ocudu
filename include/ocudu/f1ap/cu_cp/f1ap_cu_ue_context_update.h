@@ -243,4 +243,16 @@ struct f1ap_access_success {
   nr_cell_global_id_t cgi;
 };
 
+/// \brief DRB whose GBR QoS target the DU reports as fulfilled or not fulfilled (TS 38.473 section 8.3.7).
+struct f1ap_drb_notify_item {
+  drb_id_t drb_id    = drb_id_t::invalid;
+  bool     fulfilled = false;
+};
+
+/// \brief Notification from the DU about DRBs whose QoS is not fulfilled anymore or is fulfilled again.
+struct f1ap_drb_notify {
+  cu_cp_ue_index_t                  ue_index = cu_cp_ue_index_t::invalid;
+  std::vector<f1ap_drb_notify_item> drbs;
+};
+
 } // namespace ocudu::ocucp

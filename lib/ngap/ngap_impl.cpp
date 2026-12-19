@@ -1009,8 +1009,13 @@ void ngap_impl::handle_dl_nas_transport_message(const asn1::ngap::dl_nas_transpo
   fill_ngap_dl_nas_transport_message(dl_nas_msg, ue->get_ue_index(), msg);
 
   // Start routine.
-  ue->schedule_async_task(launch_async<ngap_dl_nas_message_transfer_procedure>(
-      dl_nas_msg, ue->get_ngap_rrc_ue_notifier(), get_ngap_ue_radio_cap_management_handler(), ue_ctxt.logger));
+  ue->schedule_async_task(
+      launch_async<ngap_dl_nas_message_transfer_procedure>(dl_nas_msg,
+                                                           ue_ctxt.ue_ids,
+                                                           ue->get_ngap_rrc_ue_notifier(),
+                                                           get_ngap_ue_radio_cap_management_handler(),
+                                                           tx_pdu_notifier,
+                                                           ue_ctxt.logger));
 }
 
 void ngap_impl::handle_initial_context_setup_request(const asn1::ngap::init_context_setup_request_s& request)
@@ -2252,10 +2257,17 @@ bool ngap_impl::handle_pdu_session_resource_notify(const ngap_pdu_session_resour
 
   // PDU sessions that stay established but lost QoS flows.
   for (const auto& item : msg.notify_items) {
-    if (item.released_qos_flows.empty()) {
+    if (item.released_qos_flows.empty() and item.notified_qos_flows.empty()) {
       continue;
     }
     asn1::ngap::pdu_session_res_notify_transfer_s transfer;
+    for (const auto& flow : item.notified_qos_flows) {
+      asn1::ngap::qos_flow_notify_item_s asn1_flow;
+      asn1_flow.qos_flow_id = to_underlying(flow.qos_flow_id);
+      asn1_flow.notif_cause =
+          flow.fulfilled ? asn1::ngap::notif_cause_opts::fulfilled : asn1::ngap::notif_cause_opts::not_fulfilled;
+      transfer.qos_flow_notify_list.push_back(asn1_flow);
+    }
     for (const auto& flow : item.released_qos_flows) {
       asn1::ngap::qos_flow_with_cause_item_s asn1_flow;
       asn1_flow.qos_flow_id = to_underlying(flow.qos_flow_id);

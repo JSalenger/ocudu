@@ -122,10 +122,11 @@ class dummy_ngap_rrc_ue_notifier : public ngap_rrc_ue_notifier
 public:
   dummy_ngap_rrc_ue_notifier() : logger(ocudulog::fetch_basic_logger("TEST")) {}
 
-  void on_new_pdu(byte_buffer nas_pdu) override
+  bool on_new_pdu(byte_buffer nas_pdu) override
   {
     last_nas_pdu = std::move(nas_pdu);
     logger.info("Received a NAS PDU");
+    return true;
   }
 
   byte_buffer on_ue_radio_access_cap_info_required() override { return make_byte_buffer("deadbeef").value(); }
@@ -492,11 +493,15 @@ public:
   {
   }
 
-  void handle_dl_nas_transport_message(byte_buffer nas_pdu) override
+  bool handle_dl_nas_transport_message(byte_buffer nas_pdu) override
   {
     logger.info("ue={}: Received a DL NAS transport message", ue_index);
     last_nas_pdu = std::move(nas_pdu);
+    return deliver_nas_pdu;
   }
+
+  /// Result returned to the NGAP for every NAS PDU. Set to false to emulate a NAS PDU that cannot be delivered.
+  bool deliver_nas_pdu = true;
 
   byte_buffer get_packed_ue_radio_access_cap_info() const override { return make_byte_buffer("deadbeef").value(); }
 

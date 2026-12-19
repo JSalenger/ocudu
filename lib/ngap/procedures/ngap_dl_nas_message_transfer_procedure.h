@@ -17,8 +17,10 @@ class ngap_dl_nas_message_transfer_procedure
 {
 public:
   ngap_dl_nas_message_transfer_procedure(const ngap_dl_nas_transport_message&         msg_,
+                                         const ngap_ue_ids&                           ue_ids_,
                                          ngap_rrc_ue_notifier&                        rrc_ue_notifier_,
                                          ngap_ue_radio_capability_management_handler& ngap_handler_,
+                                         ngap_message_notifier&                       amf_notifier_,
                                          ngap_ue_logger&                              logger_);
 
   void operator()(coro_context<async_task<void>>& ctx);
@@ -28,11 +30,15 @@ public:
 private:
   // results senders
   void send_pdu_to_rrc_ue();
+  /// Informs the AMF that the NAS PDU could not be delivered (TS 38.413 section 8.6.4).
+  void send_nas_non_delivery_indication(const byte_buffer& nas_pdu);
   void send_ue_radio_capability_info_indication();
 
   ngap_dl_nas_transport_message                msg;
+  const ngap_ue_ids                            ue_ids;
   ngap_rrc_ue_notifier&                        rrc_ue_notifier;
   ngap_ue_radio_capability_management_handler& ngap_handler;
+  ngap_message_notifier&                       amf_notifier;
   ngap_ue_logger&                              logger;
 };
 

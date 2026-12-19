@@ -132,6 +132,10 @@ public:
   /// Section 8.3.8).
   virtual void on_access_success(const f1ap_access_success& msg) = 0;
 
+  /// \brief Indicates the reception of a Notify message from the DU, which reports whether the QoS of DRBs is
+  /// fulfilled as per TS 38.473 section 8.3.7.
+  virtual void on_drb_notify(const f1ap_drb_notify& msg) = 0;
+
   /// \brief Indicates that there was some loss of transaction information for some UEs.
   /// Called when an F1 removal or F1 Reset is received, or when the DU disconnects.
   /// \return Asynchronous task that handles the event

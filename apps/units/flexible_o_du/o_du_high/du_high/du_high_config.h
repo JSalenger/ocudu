@@ -1005,6 +1005,22 @@ struct du_high_unit_sib_config {
     std::string container;
   };
 
+  /// SIB13 configuration parameters, the V2X sidelink communication configuration (E-UTRA containers).
+  struct sib13_config {
+    /// Hexadecimal string with the UPER-encoded E-UTRA \c SystemInformationBlockType21-r14.
+    std::string sl_v2x_cfg_common;
+    /// Hexadecimal string with the UPER-encoded E-UTRA \c SystemInformationBlockType26-r15.
+    std::string sib26;
+    /// Hexadecimal string with the UPER-encoded E-UTRA \c TDD-Config.
+    std::string tdd_cfg;
+  };
+
+  /// SIB14 configuration parameters, the V2X sidelink communication configuration extension.
+  struct sib14_config {
+    /// Hexadecimal string with the UPER-encoded E-UTRA \c SystemInformationBlockType21-r14 extension.
+    std::string sl_v2x_cfg_common_ext;
+  };
+
   /// SIB17 configuration parameters, the tracking reference signal configuration.
   struct sib17_config {
     /// Hexadecimal string with the UPER-encoded TRS resource set configuration. The cell broadcasts it in segments.
@@ -1217,6 +1233,10 @@ struct du_high_unit_sib_config {
   std::optional<sib11_config> sib11_cfg;
   /// SIB12 configuration parameters.
   std::optional<sib12_config> sib12_cfg;
+  /// SIB13 configuration parameters.
+  std::optional<sib13_config> sib13_cfg;
+  /// SIB14 configuration parameters.
+  std::optional<sib14_config> sib14_cfg;
   /// SIB15 configuration parameters.
   std::optional<sib15_config> sib15_cfg;
   /// SIB16 configuration parameters.

@@ -27,11 +27,11 @@ void rrc_ue_impl::send_dl_ccch(const dl_ccch_msg_s& dl_ccch_msg)
   f1ap_pdu_notifier.on_new_rrc_pdu(srb_id_t::srb0, std::move(pdu));
 }
 
-void rrc_ue_impl::send_dl_dcch(srb_id_t srb_id, const dl_dcch_msg_s& dl_dcch_msg)
+bool rrc_ue_impl::send_dl_dcch(srb_id_t srb_id, const dl_dcch_msg_s& dl_dcch_msg)
 {
   if (!context.pdcp_manager.has_srb(srb_id)) {
     logger.log_error("Dropping DlDcchMessage. Tx {} is not set up", srb_id);
-    return;
+    return false;
   }
 
   // Pack DL-DCCH message.
@@ -45,10 +45,11 @@ void rrc_ue_impl::send_dl_dcch(srb_id_t srb_id, const dl_dcch_msg_s& dl_dcch_msg
   if (!encrypt_result.is_successful()) {
     logger.log_info("Requesting UE release. Cause: PDCP packing failed with {}", encrypt_result.get_failure_cause());
     on_ue_release_required(encrypt_result.get_failure_cause());
-    return;
+    return false;
   }
 
   byte_buffer pdcp_pdu = encrypt_result.pop_pdu();
   logger.log_debug(pdcp_pdu.begin(), pdcp_pdu.end(), "Tx {} PDU", context.ue_index, context.c_rnti, srb_id);
   f1ap_pdu_notifier.on_new_rrc_pdu(srb_id, std::move(pdcp_pdu));
+  return true;
 }
