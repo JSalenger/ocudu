@@ -313,6 +313,14 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   node["t304"]             = config.ue_timers_and_constants.t304;
   node["n310"]             = config.ue_timers_and_constants.n310;
   node["n311"]             = config.ue_timers_and_constants.n311;
+  if (!config.uac_barring.access_categories.empty()) {
+    node["uac_access_categories"] = config.uac_barring.access_categories;
+    node["uac_barring_factor"]    = config.uac_barring.barring_factor_percent;
+    node["uac_barring_time"]      = config.uac_barring.barring_time_s;
+    if (!config.uac_barring.access_identities.empty()) {
+      node["uac_access_identities"] = config.uac_barring.access_identities;
+    }
+  }
 
   for (const auto& cell : config.si_sched_info) {
     YAML::Node si_node;

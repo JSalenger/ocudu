@@ -7,6 +7,8 @@
 #include "asn1_ntn_config_helpers.h"
 #include "asn1_rrc_config_helpers.h"
 #include "asn1_sys_info_packer_helpers.h"
+#include <algorithm>
+#include <array>
 #include "ocudu/adt/format.h"
 #include "ocudu/asn1/rrc_nr/bcch_bch_msg.h"
 #include "ocudu/asn1/rrc_nr/bcch_dl_sch_msg.h"
@@ -530,6 +532,35 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
   if (du_cfg.si.ims_and_ecall_support) {
     sib1.ims_emergency_support_present  = true;
     sib1.ecall_over_ims_support_present = true;
+  }
+
+  const uac_barring_config& uac = du_cfg.si.uac_barring;
+  if (!uac.access_categories.empty()) {
+    sib1.uac_barr_info_present = true;
+
+    uac_barr_info_set_s set;
+    // The enum numeric values are fractions (0.05, 0.5, ...), so the percentage is mapped by position.
+    static constexpr std::array<unsigned, 16> factor_percent = {0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95};
+    const auto it = std::find(factor_percent.begin(), factor_percent.end(), uac.barring_factor_percent);
+    ocudu_assert(it != factor_percent.end(), "Invalid UAC barring factor {}", uac.barring_factor_percent);
+    set.uac_barr_factor.value = static_cast<uac_barr_info_set_s::uac_barr_factor_opts::options>(
+        std::distance(factor_percent.begin(), it));
+    bool ok = asn1::number_to_enum(set.uac_barr_time, uac.barring_time.count());
+    ocudu_assert(ok, "Invalid UAC barring time {}", uac.barring_time.count());
+    // Bit 0 (leftmost) of the bitstring is access identity 1, as per TS 38.331, Section 6.3.2.
+    set.uac_barr_for_access_id.from_number(0);
+    for (unsigned ai : uac.access_identities) {
+      ocudu_assert(ai >= 1 && ai <= 7, "Invalid UAC access identity {}", ai);
+      set.uac_barr_for_access_id.set(7 - ai, true);
+    }
+    sib1.uac_barr_info.uac_barr_info_set_list.push_back(set);
+
+    for (unsigned cat : uac.access_categories) {
+      uac_barr_per_cat_s per_cat;
+      per_cat.access_category       = cat;
+      per_cat.uac_barr_info_set_idx = 1;
+      sib1.uac_barr_info.uac_barr_for_common.push_back(per_cat);
+    }
   }
 
   sib1.ue_timers_and_consts_present = true;

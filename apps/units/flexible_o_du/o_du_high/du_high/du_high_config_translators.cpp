@@ -687,6 +687,11 @@ static void fill_si_acquisition_info(si_acquisition_info& si, const du_high_unit
   si.ue_timers_and_constants.n311 = cli_cfg.sib_cfg.ue_timers_and_constants.n311;
   si.ue_timers_and_constants.t319 = std::chrono::milliseconds(cli_cfg.sib_cfg.ue_timers_and_constants.t319);
   si.ue_timers_and_constants.t304 = std::chrono::milliseconds(cli_cfg.sib_cfg.ue_timers_and_constants.t304);
+  // UAC barring.
+  si.uac_barring.access_categories      = cli_cfg.sib_cfg.uac_barring.access_categories;
+  si.uac_barring.barring_factor_percent = cli_cfg.sib_cfg.uac_barring.barring_factor_percent;
+  si.uac_barring.barring_time           = std::chrono::seconds(cli_cfg.sib_cfg.uac_barring.barring_time_s);
+  si.uac_barring.access_identities      = cli_cfg.sib_cfg.uac_barring.access_identities;
 }
 
 static scheduler_expert_config generate_scheduler_expert_config(const du_high_unit_config& config)

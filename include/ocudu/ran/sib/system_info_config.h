@@ -324,6 +324,19 @@ struct ue_timers_and_constants_config {
   std::chrono::milliseconds t304{2000};
 };
 
+/// Unified Access Control barring configuration for one barring set, sent in \c uac-BarringInfo of SIB1.
+struct uac_barring_config {
+  /// Access categories (1..63) that this barring set applies to. Empty disables UAC barring.
+  std::vector<unsigned> access_categories;
+  /// Probability, in percent, that an access attempt is barred. Values: {0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75,
+  /// 80, 85, 90, 95}.
+  unsigned barring_factor_percent = 0;
+  /// Mean barring time, as per TS 38.331, Section 5.3.14.5. Values (in s): {4, 8, 16, 32, 64, 128, 256, 512}.
+  std::chrono::seconds barring_time{4};
+  /// Access identities (1..7) to which the barring factor applies, as per TS 38.331 \c uac-BarringForAccessIdentity.
+  std::vector<unsigned> access_identities;
+};
+
 /// Parameters related to SIB1 and other-SI scheduling information.
 struct si_acquisition_info {
   /// \c cellSelectionInfo, sent in \c SIB1, as per TS 38.331.
@@ -336,6 +349,8 @@ struct si_acquisition_info {
   ue_timers_and_constants_config ue_timers_and_constants;
   /// \c SIB1 IMS and eCall support field, sent in \c SIB1, as per TS 38.331: true=allowed, false=notAllowed.
   bool ims_and_ecall_support = true;
+  /// \c uac-BarringInfo, sent in \c SIB1, as per TS 38.331.
+  uac_barring_config uac_barring;
 };
 
 } // namespace ocudu

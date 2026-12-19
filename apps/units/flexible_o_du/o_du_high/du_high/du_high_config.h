@@ -1110,6 +1110,17 @@ struct du_high_unit_sib_config {
     unsigned t304 = 2000;
   };
 
+  struct sib_uac_barring {
+    /// Access categories (1..63) barred with the factor below. Empty disables UAC barring.
+    std::vector<unsigned> access_categories;
+    /// Barring probability in percent. Values: {0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95}.
+    unsigned barring_factor_percent = 0;
+    /// Mean barring time in seconds. Values: {4, 8, 16, 32, 64, 128, 256, 512}.
+    unsigned barring_time_s = 4;
+    /// Access identities (1..7) the barring factor applies to.
+    std::vector<unsigned> access_identities;
+  };
+
   /// The length of the SI scheduling window, in slots. It is always shorter or equal to the period of the SI message.
   /// Values: {5, 10, 20, 40, 80, 160, 320, 640, 1280}.
   unsigned si_window_len_slots = 160;
@@ -1117,6 +1128,8 @@ struct du_high_unit_sib_config {
   std::vector<si_sched_info_config> si_sched_info;
   /// UE timers and constants parameters
   sib_ue_timers_and_constants ue_timers_and_constants;
+  /// UAC barring parameters sent in SIB1.
+  sib_uac_barring uac_barring;
   /// SIB2 configuration parameters.
   std::optional<sib2_config> sib2_cfg;
   /// SIB3 configuration parameters.
