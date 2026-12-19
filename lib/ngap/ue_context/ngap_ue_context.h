@@ -163,6 +163,17 @@ public:
     return &it->second;
   }
 
+  /// \brief Returns the RAN-UE-IDs of all the UE contexts, e.g. to reset every logical NG-connection.
+  std::vector<ran_ue_id_t> get_ran_ue_ids() const
+  {
+    std::vector<ran_ue_id_t> ids;
+    ids.reserve(ues.size());
+    for (const auto& ue : ues) {
+      ids.push_back(ue.first);
+    }
+    return ids;
+  }
+
   ngap_ue_context* find(amf_ue_id_t amf_ue_id)
   {
     if (amf_ue_id_to_ran_ue_id.find(amf_ue_id) == amf_ue_id_to_ran_ue_id.end()) {
