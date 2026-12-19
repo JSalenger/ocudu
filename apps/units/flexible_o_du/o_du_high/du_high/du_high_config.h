@@ -972,6 +972,15 @@ struct du_high_unit_sib_config {
     std::vector<carrier_freq_eutra_config> carrier_freq_list_eutra;
   };
 
+  struct sib9_config {
+    /// Daylight saving time adjustment of the local time in hours. Values: {0, 1, 2}. Not broadcast if unset.
+    std::optional<unsigned> day_light_saving_time_hours;
+    /// Leap seconds between GPS time and UTC. Values: {-127, ..., 128}. Not broadcast if unset.
+    std::optional<int> leap_seconds;
+    /// Offset of the local time from UTC in minutes. A multiple of 15 in {-945, ..., 960}. Not broadcast if unset.
+    std::optional<int> local_time_offset_min;
+  };
+
   /// SIB10 configuration parameters, the human-readable network names of the hosting networks.
   struct sib10_config {
     /// List of human-readable network names, with 1 to 48 characters each. Max list size is 12.
@@ -1227,6 +1236,8 @@ struct du_high_unit_sib_config {
   std::optional<sib4_config> sib4_cfg;
   /// SIB5 configuration parameters.
   std::optional<sib5_config> sib5_cfg;
+  /// SIB9 configuration parameters.
+  std::optional<sib9_config> sib9_cfg;
   /// SIB10 configuration parameters.
   std::optional<sib10_config> sib10_cfg;
   /// SIB11 configuration parameters.

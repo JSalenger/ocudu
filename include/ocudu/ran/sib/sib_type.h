@@ -20,6 +20,7 @@ enum class sib_type : uint8_t {
   sib6        = 6,
   sib7        = 7,
   sib8        = 8,
+  sib9        = 9,
   sib10       = 10,
   sib11       = 11,
   sib12       = 12,

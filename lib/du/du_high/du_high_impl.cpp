@@ -6,6 +6,7 @@
 #include "du_high_impl.h"
 #include "adapters/adapters.h"
 #include "adapters/f1ap_adapters.h"
+#include "sib9_time_updater.h"
 #include "test_mode/du_test_mode_controller.h"
 #include "ocudu/du/du_high/du_high_clock_controller.h"
 #include "ocudu/du/du_high/du_manager/du_manager_factory.h"
@@ -131,6 +132,15 @@ du_high_impl::du_high_impl(const du_high_configuration& config_, const du_high_d
 
   // Connect Layer<->DU manager adapters.
   adapters->connect(*du_mng, *mac);
+
+  sib9_updater = std::make_unique<sib9_time_updater>(cfg.ran.cells,
+                                                     mac->get_subframe_time_mapper(),
+                                                     du_mng->get_operation_configurator(),
+                                                     timers,
+                                                     dependencies.exec_mapper->du_control_executor());
+  if (not sib9_updater->has_cells()) {
+    sib9_updater.reset();
+  }
 }
 
 du_high_impl::~du_high_impl() = default;
@@ -142,6 +152,9 @@ async_task<void> du_high_impl::start(task_executor& continuation_exec)
     logger.info("Starting DU-High...");
     CORO_AWAIT(du_mng->get_controller().start(continuation_exec));
     is_running = true;
+    if (sib9_updater != nullptr) {
+      sib9_updater->start();
+    }
     logger.info("DU-High started successfully");
     CORO_RETURN();
   });
@@ -158,6 +171,9 @@ async_task<void> du_high_impl::stop(task_executor& continuation_exec)
       CORO_EARLY_RETURN();
     }
     logger.info("Stopping DU-High...");
+    if (sib9_updater != nullptr) {
+      sib9_updater->stop();
+    }
     CORO_AWAIT(du_mng->get_controller().stop(continuation_exec));
     logger.info("DU-High stopped successfully");
     CORO_RETURN();

@@ -1688,7 +1688,7 @@ static void configure_cli11_si_sched_info(CLI::App& app, du_high_unit_sib_config
              "Mapping of SIB types to SI-messages. SIB numbers should not be repeated")
       ->default_function(get_vector_default_function(span<const uint8_t>(si_sched_info.sib_mapping_info)))
       ->capture_default_str()
-      ->enum_values({2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19});
+      ->enum_values({2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19});
   add_option(
       app, "--si_window_position", si_sched_info.si_window_position, "SI window position of the associated SI-message")
       ->capture_default_str()
@@ -2092,6 +2092,25 @@ static void configure_cli11_sib5_config_args(CLI::App& app, du_high_unit_sib_con
       "EUTRA carrier frequency list");
 }
 
+static void configure_cli11_sib9_config_args(CLI::App& app, du_high_unit_sib_config::sib9_config& sib9_cfg)
+{
+  add_option(app,
+             "--day_light_saving_time",
+             sib9_cfg.day_light_saving_time_hours,
+             "Daylight saving time adjustment of the local time in hours")
+      ->capture_default_str()
+      ->range(0U, 2U);
+  add_option(app, "--leap_seconds", sib9_cfg.leap_seconds, "Leap seconds between GPS time and UTC")
+      ->capture_default_str()
+      ->range(-127, 128);
+  add_option(app,
+             "--local_time_offset",
+             sib9_cfg.local_time_offset_min,
+             "Offset of the local time from UTC in minutes, a multiple of 15")
+      ->capture_default_str()
+      ->range(-945, 960);
+}
+
 static void configure_cli11_sib10_config_args(CLI::App& app, du_high_unit_sib_config::sib10_config& sib10_cfg)
 {
   add_option(app, "--hrnn_list", sib10_cfg.hrnn_list, "Human-readable network names, 1 to 48 characters each");
@@ -2416,6 +2435,18 @@ static void configure_cli11_sib_args(CLI::App& app, du_high_unit_sib_config& sib
     CLI::App* sub_cmd = app.get_subcommand("sib5");
     if (sub_cmd->count() != 0) {
       sib_params.sib5_cfg.emplace(*sib5_cfg);
+    } else {
+      sub_cmd->disabled();
+    }
+  });
+
+  CLI::App* sib9_subcmd = add_subcommand(app, "sib9", "SIB9 parameters");
+  auto      sib9_cfg    = std::make_shared<du_high_unit_sib_config::sib9_config>();
+  configure_cli11_sib9_config_args(*sib9_subcmd, *sib9_cfg);
+  sib9_subcmd->parse_complete_callback([&app, &sib_params, sib9_cfg]() {
+    CLI::App* sub_cmd = app.get_subcommand("sib9");
+    if (sub_cmd->count() != 0) {
+      sib_params.sib9_cfg.emplace(*sib9_cfg);
     } else {
       sub_cmd->disabled();
     }
