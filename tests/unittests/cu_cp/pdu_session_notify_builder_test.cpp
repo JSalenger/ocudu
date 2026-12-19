@@ -4,6 +4,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "lib/cu_cp/pdu_session_notify_builder.h"
+#include "lib/cu_cp/routines/pdu_session_routine_helpers.h"
 #include <gtest/gtest.h>
 
 using namespace ocudu;
@@ -199,4 +200,70 @@ TEST(pdu_session_notify_builder_test, drb_notify_for_unknown_drb_is_ignored)
   drb_notify.drbs.push_back({uint_to_drb_id(9), false});
 
   EXPECT_TRUE(build_qos_flow_notify(make_up_context(), drb_notify).notify_items.empty());
+}
+
+TEST(pdu_session_notify_builder_test, plan_unmaps_qos_flows_from_a_drb_that_keeps_other_flows)
+{
+  auto required = make_required();
+  required.drbs_to_modify.push_back(
+      {uint_to_pdu_session_id(1), uint_to_drb_id(2), {uint_to_qos_flow_id(3)}, cause_misc_t::unspecified});
+
+  cu_up_removal_plan plan = plan_cu_up_removal(make_up_context(), required);
+
+  EXPECT_TRUE(plan.drbs_to_release.empty());
+  ASSERT_EQ(plan.flows_to_unmap.size(), 1);
+  EXPECT_EQ(plan.flows_to_unmap.at(uint_to_pdu_session_id(1)).at(uint_to_drb_id(2)),
+            std::set<qos_flow_id_t>{uint_to_qos_flow_id(3)});
+}
+
+TEST(pdu_session_notify_builder_test, plan_does_not_unmap_qos_flows_from_a_drb_that_is_released)
+{
+  auto required = make_required();
+  required.drbs_to_modify.push_back(
+      {uint_to_pdu_session_id(1), uint_to_drb_id(2), {uint_to_qos_flow_id(3)}, cause_misc_t::unspecified});
+  required.drbs_to_remove.push_back({uint_to_pdu_session_id(1), uint_to_drb_id(2), cause_misc_t::unspecified});
+
+  cu_up_removal_plan plan = plan_cu_up_removal(make_up_context(), required);
+
+  EXPECT_EQ(plan.drbs_to_release.at(uint_to_pdu_session_id(1)), std::set<drb_id_t>{uint_to_drb_id(2)});
+  EXPECT_TRUE(plan.flows_to_unmap.empty());
+}
+
+TEST(pdu_session_notify_builder_test, rrc_reconfiguration_for_unmapped_qos_flows_releases_them_in_the_sdap_config)
+{
+  // DRB 2 of PDU session 1 stays and loses QoS flow 3.
+  up_context                    up_ctx = make_up_context();
+  up_pdu_session_context_update update{uint_to_pdu_session_id(1), pdu_session_type_t::ipv4, up_transport_layer_info{}};
+  up_drb_context                drb_ctx = up_ctx.pdu_sessions.at(uint_to_pdu_session_id(1)).drbs.at(uint_to_drb_id(2));
+  drb_ctx.sdap_cfg.mapped_qos_flows_to_add.clear();
+  drb_ctx.sdap_cfg.mapped_qos_flows_to_release = {uint_to_qos_flow_id(3)};
+  update.drb_to_modify.emplace(uint_to_drb_id(2), drb_ctx);
+  std::map<pdu_session_id_t, up_pdu_session_context_update> to_modify;
+  to_modify.emplace(uint_to_pdu_session_id(1), update);
+
+  rrc_reconfiguration_procedure_request rrc_reconfig_args;
+  ASSERT_TRUE(fill_rrc_reconfig_args(rrc_reconfig_args,
+                                     {},
+                                     to_modify,
+                                     {},
+                                     f1ap_du_to_cu_rrc_info{},
+                                     {},
+                                     std::nullopt,
+                                     false,
+                                     false,
+                                     std::nullopt,
+                                     {},
+                                     std::nullopt,
+                                     ocudulog::fetch_basic_logger("TEST")));
+
+  ASSERT_TRUE(rrc_reconfig_args.radio_bearer_cfg.has_value());
+  const auto& drbs = rrc_reconfig_args.radio_bearer_cfg->drb_to_add_mod_list;
+  ASSERT_EQ(drbs.size(), 1);
+  const auto& drb = drbs[uint_to_drb_id(2)];
+  ASSERT_TRUE(drb.cn_assoc.has_value());
+  ASSERT_TRUE(drb.cn_assoc->sdap_cfg.has_value());
+  EXPECT_TRUE(drb.cn_assoc->sdap_cfg->mapped_qos_flows_to_add.empty());
+  ASSERT_EQ(drb.cn_assoc->sdap_cfg->mapped_qos_flows_to_release.size(), 1);
+  EXPECT_EQ(drb.cn_assoc->sdap_cfg->mapped_qos_flows_to_release[0], uint_to_qos_flow_id(3));
+  EXPECT_TRUE(rrc_reconfig_args.radio_bearer_cfg->drb_to_release_list.empty());
 }

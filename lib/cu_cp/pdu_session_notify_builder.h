@@ -23,6 +23,8 @@ struct cu_up_removal_plan {
   std::map<pdu_session_id_t, std::set<drb_id_t>> drbs_to_release;
   /// QoS flows that the CU-UP can no longer serve, per PDU session.
   std::map<pdu_session_id_t, std::set<qos_flow_id_t>> released_flows;
+  /// QoS flows that are removed from a DRB that stays, per PDU session and DRB.
+  std::map<pdu_session_id_t, std::map<drb_id_t, std::set<qos_flow_id_t>>> flows_to_unmap;
 };
 
 /// \brief Works out what the removals that the CU-UP requested change in the UP context.
@@ -72,8 +74,13 @@ inline cu_up_removal_plan plan_cu_up_removal(const up_context&                  
       }
     }
     plan.released_flows[drb.pdu_session_id].insert(removed.begin(), removed.end());
-    if (not removed.empty() and removed.size() == drb_ctx->qos_flows.size()) {
+    if (removed.empty()) {
+      continue;
+    }
+    if (removed.size() == drb_ctx->qos_flows.size()) {
       plan.drbs_to_release[drb.pdu_session_id].insert(drb.drb_id);
+    } else {
+      plan.flows_to_unmap[drb.pdu_session_id][drb.drb_id].insert(removed.begin(), removed.end());
     }
   }
 
@@ -89,6 +96,19 @@ inline cu_up_removal_plan plan_cu_up_removal(const up_context&                  
     for (const auto& drb : up_ctx.pdu_sessions.at(psi).drbs) {
       plan.drbs_to_release[psi].insert(drb.first);
     }
+  }
+
+  // A DRB that is released needs no QoS flow unmapping.
+  for (auto session = plan.flows_to_unmap.begin(); session != plan.flows_to_unmap.end();) {
+    for (auto drb = session->second.begin(); drb != session->second.end();) {
+      auto released = plan.drbs_to_release.find(session->first);
+      if (released != plan.drbs_to_release.end() and released->second.count(drb->first) != 0) {
+        drb = session->second.erase(drb);
+      } else {
+        ++drb;
+      }
+    }
+    session = session->second.empty() ? plan.flows_to_unmap.erase(session) : std::next(session);
   }
   return plan;
 }
