@@ -361,7 +361,18 @@ bool cell_group_event_handler_impl::handle_ul_phr_indication(const ul_phr_indica
   auto& u = ue_db[phr_ind.ue_index];
 
   for (const cell_ph_report& cell_phr : phr_ind.phr.get_phr()) {
-    ocudu_sanity_check(cell_phr.serv_cell_id < u.nof_cells(), "Invalid serving cell index={}", cell_phr.serv_cell_id);
+    // A Multiple Entry PHR is built by the UE and may report cells that this gNB has not configured for the UE.
+    if (cell_phr.serv_cell_id >= u.nof_cells()) {
+      logger.warning("ue={} rnti={}: Ignoring PH of unknown serving cell index={}",
+                     phr_ind.ue_index,
+                     phr_ind.rnti,
+                     fmt::underlying(cell_phr.serv_cell_id));
+      continue;
+    }
+    // PUSCH power control only uses real Type 1 reports. Reference-format entries carry no P_CMAX.
+    if (cell_phr.ph_type != ph_field_type_t::type1 or not cell_phr.p_cmax.has_value()) {
+      continue;
+    }
     auto& ue_cc = u.get_cell(cell_phr.serv_cell_id);
 
     ue_cc.get_pusch_power_controller().handle_phr(cell_phr, phr_ind.slot_rx, phr_ind.rnti);

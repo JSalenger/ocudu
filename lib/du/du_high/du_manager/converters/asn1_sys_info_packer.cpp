@@ -7,6 +7,8 @@
 #include "asn1_ntn_config_helpers.h"
 #include "asn1_rrc_config_helpers.h"
 #include "asn1_sys_info_packer_helpers.h"
+#include <algorithm>
+#include <array>
 #include "ocudu/adt/format.h"
 #include "ocudu/asn1/rrc_nr/bcch_bch_msg.h"
 #include "ocudu/asn1/rrc_nr/bcch_dl_sch_msg.h"
@@ -466,6 +468,52 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
                 asn1_si.sib_map_info.push_back(type_info);
               }
             } break;
+            case sib_type::sib10:
+            case sib_type::sib11:
+            case sib_type::sib12: {
+              // SIB10, SIB11 and SIB12 are signalled in the SIB-TypeInfo of release 16.
+              sib_type_info_s type_info;
+              switch (mapping_info) {
+                case sib_type::sib10:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type10_v1610;
+                  break;
+                case sib_type::sib11:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type11_v1610;
+                  break;
+                default:
+                  type_info.type.value = sib_type_info_s::type_opts::sib_type12_v1610;
+                  break;
+              }
+              if (matching_sib->value_tag.valid()) {
+                type_info.value_tag_present = true;
+                type_info.value_tag         = matching_sib->value_tag.value();
+              }
+              asn1_si.sib_map_info.push_back(type_info);
+            } break;
+            case sib_type::sib15:
+            case sib_type::sib17:
+            case sib_type::sib18: {
+              sib_type_info_v1700_s type_info2;
+              using type1_opts = sib_type_info_v1700_s::sib_type_r17_c_::type1_r17_opts;
+              type1_opts::options sib_r17_type;
+              switch (mapping_info) {
+                case sib_type::sib15:
+                  sib_r17_type = type1_opts::sib_type15;
+                  break;
+                case sib_type::sib17:
+                  sib_r17_type = type1_opts::sib_type17;
+                  break;
+                default:
+                  sib_r17_type = type1_opts::sib_type18;
+                  break;
+              }
+              type_info2.sib_type_r17.set_type1_r17().value = sib_r17_type;
+              if (matching_sib->value_tag.valid()) {
+                type_info2.value_tag_r17_present = true;
+                type_info2.value_tag_r17         = matching_sib->value_tag.value();
+              }
+              asn1_si_r17.sib_map_info_r17.push_back(type_info2);
+            } break;
             case sib_type::sib16: {
               sib_type_info_v1700_s type_info2;
               type_info2.sib_type_r17.set_type1_r17().value =
@@ -530,6 +578,35 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
   if (du_cfg.si.ims_and_ecall_support) {
     sib1.ims_emergency_support_present  = true;
     sib1.ecall_over_ims_support_present = true;
+  }
+
+  const uac_barring_config& uac = du_cfg.si.uac_barring;
+  if (!uac.access_categories.empty()) {
+    sib1.uac_barr_info_present = true;
+
+    uac_barr_info_set_s set;
+    // The enum numeric values are fractions (0.05, 0.5, ...), so the percentage is mapped by position.
+    static constexpr std::array<unsigned, 16> factor_percent = {0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95};
+    const auto it = std::find(factor_percent.begin(), factor_percent.end(), uac.barring_factor_percent);
+    ocudu_assert(it != factor_percent.end(), "Invalid UAC barring factor {}", uac.barring_factor_percent);
+    set.uac_barr_factor.value = static_cast<uac_barr_info_set_s::uac_barr_factor_opts::options>(
+        std::distance(factor_percent.begin(), it));
+    bool ok = asn1::number_to_enum(set.uac_barr_time, uac.barring_time.count());
+    ocudu_assert(ok, "Invalid UAC barring time {}", uac.barring_time.count());
+    // Bit 0 (leftmost) of the bitstring is access identity 1, as per TS 38.331, Section 6.3.2.
+    set.uac_barr_for_access_id.from_number(0);
+    for (unsigned ai : uac.access_identities) {
+      ocudu_assert(ai >= 1 && ai <= 7, "Invalid UAC access identity {}", ai);
+      set.uac_barr_for_access_id.set(7 - ai, true);
+    }
+    sib1.uac_barr_info.uac_barr_info_set_list.push_back(set);
+
+    for (unsigned cat : uac.access_categories) {
+      uac_barr_per_cat_s per_cat;
+      per_cat.access_category       = cat;
+      per_cat.uac_barr_info_set_idx = 1;
+      sib1.uac_barr_info.uac_barr_for_common.push_back(per_cat);
+    }
   }
 
   sib1.ue_timers_and_consts_present = true;
@@ -692,6 +769,174 @@ static asn1::rrc_nr::sib6_s make_asn1_rrc_cell_sib6(const sib6_info& sib6_params
   sib6.serial_num.from_number(sib6_params.serial_number);
   sib6.warning_type.from_number(sib6_params.warning_type);
   return sib6;
+}
+
+static asn1::rrc_nr::sib10_r16_s make_asn1_rrc_cell_sib10(const sib10_info& sib10_params)
+{
+  using namespace asn1::rrc_nr;
+  sib10_r16_s sib10;
+  sib10.hrnn_list_r16.resize(sib10_params.hrnn_list.size());
+  for (unsigned i = 0, e = sib10_params.hrnn_list.size(); i != e; ++i) {
+    const std::string& name = sib10_params.hrnn_list[i];
+    auto&              hrnn = sib10.hrnn_list_r16[i].hrnn_r16;
+    hrnn.resize(name.size());
+    std::copy(name.begin(), name.end(), hrnn.data());
+  }
+  return sib10;
+}
+
+static asn1::rrc_nr::sib11_r16_s make_asn1_rrc_cell_sib11(const sib11_info& sib11_params)
+{
+  using namespace asn1::rrc_nr;
+  sib11_r16_s sib11;
+  sib11.meas_idle_cfg_sib_r16_present = true;
+  auto& carriers                      = sib11.meas_idle_cfg_sib_r16.meas_idle_carrier_list_nr_r16;
+  carriers.resize(sib11_params.nr_carriers.size());
+  for (unsigned i = 0, e = sib11_params.nr_carriers.size(); i != e; ++i) {
+    const auto& in  = sib11_params.nr_carriers[i];
+    auto&       out = carriers[i];
+
+    out.carrier_freq_r16           = in.carrier_freq;
+    out.ssb_subcarrier_spacing_r16 = get_asn1_scs(in.ssb_scs);
+    out.meas_cell_list_nr_r16.resize(in.meas_cells.size());
+    for (unsigned j = 0, je = in.meas_cells.size(); j != je; ++j) {
+      out.meas_cell_list_nr_r16[j] = asn1_utils::make_asn1_rrc_pci_range(in.meas_cells[j]);
+    }
+    switch (in.report_quantities) {
+      case sib11_info::report_quantities_t::rsrp:
+        out.report_quantities_r16.value = meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::rsrp;
+        break;
+      case sib11_info::report_quantities_t::rsrq:
+        out.report_quantities_r16.value = meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::rsrq;
+        break;
+      case sib11_info::report_quantities_t::both:
+        out.report_quantities_r16.value = meas_idle_carrier_nr_r16_s::report_quantities_r16_opts::both;
+        break;
+    }
+    if (in.idle_rsrp_thres.has_value() or in.idle_rsrq_thres.has_value()) {
+      out.quality_thres_r16_present = true;
+      if (in.idle_rsrp_thres.has_value()) {
+        out.quality_thres_r16.idle_rsrp_thres_nr_r16_present = true;
+        out.quality_thres_r16.idle_rsrp_thres_nr_r16         = in.idle_rsrp_thres.value();
+      }
+      if (in.idle_rsrq_thres.has_value()) {
+        out.quality_thres_r16.idle_rsrq_thres_nr_r16_present = true;
+        out.quality_thres_r16.idle_rsrq_thres_nr_r16         = in.idle_rsrq_thres.value();
+      }
+    }
+  }
+  return sib11;
+}
+
+/// Splits a SIB12 or SIB17 container into segments of at most \c segment_size bytes.
+static std::vector<span<const uint8_t>>
+segment_container(span<const uint8_t> container, unsigned segment_size, unsigned max_nof_segments)
+{
+  const unsigned nof_segments = std::max(1U, divide_ceil<unsigned>(container.size(), segment_size));
+  report_error_if_not(nof_segments <= max_nof_segments,
+                      "The container needs {} segments, which exceeds the maximum of {}.",
+                      nof_segments,
+                      max_nof_segments);
+  std::vector<span<const uint8_t>> segments;
+  for (unsigned i = 0; i != nof_segments; ++i) {
+    const unsigned offset = i * segment_size;
+    segments.push_back(container.subspan(offset, std::min<size_t>(segment_size, container.size() - offset)));
+  }
+  return segments;
+}
+
+static std::vector<asn1::rrc_nr::sib12_r16_s> make_asn1_rrc_cell_sib12(const sib12_info& sib12_params)
+{
+  using namespace asn1::rrc_nr;
+  auto segments = segment_container(sib12_params.container, sib12_info::segment_size, sib12_info::max_nof_segments);
+  std::vector<sib12_r16_s> sibs(segments.size());
+  for (unsigned i = 0, e = segments.size(); i != e; ++i) {
+    sibs[i].segment_num_r16        = i;
+    sibs[i].segment_type_r16.value = i + 1 == e ? sib12_r16_s::segment_type_r16_opts::last_segment
+                                                : sib12_r16_s::segment_type_r16_opts::not_last_segment;
+    sibs[i].segment_container_r16.from_bytes(segments[i]);
+  }
+  return sibs;
+}
+
+static std::vector<asn1::rrc_nr::sib17_r17_s> make_asn1_rrc_cell_sib17(const sib17_info& sib17_params)
+{
+  using namespace asn1::rrc_nr;
+  auto segments = segment_container(sib17_params.container, sib17_info::segment_size, sib17_info::max_nof_segments);
+  std::vector<sib17_r17_s> sibs(segments.size());
+  for (unsigned i = 0, e = segments.size(); i != e; ++i) {
+    sibs[i].segment_num_r17        = i;
+    sibs[i].segment_type_r17.value = i + 1 == e ? sib17_r17_s::segment_type_r17_opts::last_segment
+                                                : sib17_r17_s::segment_type_r17_opts::not_last_segment;
+    sibs[i].segment_container_r17.from_bytes(segments[i]);
+  }
+  return sibs;
+}
+
+static asn1::rrc_nr::sib15_r17_s make_asn1_rrc_cell_sib15(const sib15_info& sib15_params)
+{
+  using namespace asn1::rrc_nr;
+  sib15_r17_s sib15;
+  sib15.common_plmns_with_disaster_condition_r17.resize(sib15_params.common_plmns_with_disaster_condition.size());
+  for (unsigned i = 0, e = sib15_params.common_plmns_with_disaster_condition.size(); i != e; ++i) {
+    sib15.common_plmns_with_disaster_condition_r17[i] =
+        make_asn1_plmn_id(sib15_params.common_plmns_with_disaster_condition[i]);
+  }
+  sib15.applicable_disaster_info_list_r17.resize(sib15_params.applicable_disaster_info_list.size());
+  for (unsigned i = 0, e = sib15_params.applicable_disaster_info_list.size(); i != e; ++i) {
+    const auto& in  = sib15_params.applicable_disaster_info_list[i];
+    auto&       out = sib15.applicable_disaster_info_list_r17[i];
+    switch (in.kind) {
+      case sib15_disaster_info::kind_t::no_disaster_roaming:
+        out.set_no_disaster_roaming_r17();
+        break;
+      case sib15_disaster_info::kind_t::disaster_related_indication:
+        out.set_disaster_related_ind_r17();
+        break;
+      case sib15_disaster_info::kind_t::common_plmns:
+        out.set_common_plmns_r17();
+        break;
+      case sib15_disaster_info::kind_t::dedicated_plmns: {
+        auto& plmns = out.set_ded_plmns_r17();
+        plmns.resize(in.dedicated_plmns.size());
+        for (unsigned j = 0, je = in.dedicated_plmns.size(); j != je; ++j) {
+          plmns[j] = make_asn1_plmn_id(in.dedicated_plmns[j]);
+        }
+      } break;
+    }
+  }
+  return sib15;
+}
+
+static asn1::rrc_nr::sib18_r17_s make_asn1_rrc_cell_sib18(const sib18_info& sib18_params)
+{
+  using namespace asn1::rrc_nr;
+  sib18_r17_s sib18;
+  sib18.gin_elem_list_r17.resize(sib18_params.gin_elem_list.size());
+  for (unsigned i = 0, e = sib18_params.gin_elem_list.size(); i != e; ++i) {
+    const auto& in  = sib18_params.gin_elem_list[i];
+    auto&       out = sib18.gin_elem_list_r17[i];
+    out.plmn_id_r17 = make_asn1_plmn_id(in.plmn);
+    for (uint64_t nid : in.nids) {
+      asn1::fixed_bitstring<44> nid_bits;
+      nid_bits.from_number(nid);
+      out.nid_list_r17.push_back(nid_bits);
+    }
+  }
+  sib18.gins_per_sn_pn_list_r17.resize(sib18_params.gins_per_snpn_list.size());
+  for (unsigned i = 0, e = sib18_params.gins_per_snpn_list.size(); i != e; ++i) {
+    const auto& in  = sib18_params.gins_per_snpn_list[i];
+    auto&       out = sib18.gins_per_sn_pn_list_r17[i];
+    if (in.supported_gins.empty()) {
+      continue;
+    }
+    out.supported_gi_ns_r17_present = true;
+    out.supported_gi_ns_r17.resize(in.supported_gins.size());
+    for (unsigned b = 0, be = in.supported_gins.size(); b != be; ++b) {
+      out.supported_gi_ns_r17.set(be - 1 - b, in.supported_gins[b]);
+    }
+  }
+  return sib18;
 }
 
 static asn1::rrc_nr::sib16_r17_s make_asn1_rrc_cell_sib16(const sib16_info& sib16_params)
@@ -999,6 +1244,46 @@ make_asn1_rrc_sib_item(const sib_info& sib)
 
       break;
     }
+    case sib_type::sib10: {
+      const auto&  cfg     = std::get<sib10_info>(sib);
+      sib10_r16_s& out_sib = ret.front().set_sib10_v1610();
+      out_sib              = make_asn1_rrc_cell_sib10(cfg);
+      break;
+    }
+    case sib_type::sib11: {
+      const auto&  cfg     = std::get<sib11_info>(sib);
+      sib11_r16_s& out_sib = ret.front().set_sib11_v1610();
+      out_sib              = make_asn1_rrc_cell_sib11(cfg);
+      break;
+    }
+    case sib_type::sib12: {
+      auto sib_msgs = make_asn1_rrc_cell_sib12(std::get<sib12_info>(sib));
+      ret.resize(sib_msgs.size());
+      for (unsigned i = 0, e = sib_msgs.size(); i != e; ++i) {
+        ret[i].set_sib12_v1610() = sib_msgs[i];
+      }
+      break;
+    }
+    case sib_type::sib17: {
+      auto sib_msgs = make_asn1_rrc_cell_sib17(std::get<sib17_info>(sib));
+      ret.resize(sib_msgs.size());
+      for (unsigned i = 0, e = sib_msgs.size(); i != e; ++i) {
+        ret[i].set_sib17_v1700() = sib_msgs[i];
+      }
+      break;
+    }
+    case sib_type::sib15: {
+      const auto&  cfg     = std::get<sib15_info>(sib);
+      sib15_r17_s& out_sib = ret.front().set_sib15_v1700();
+      out_sib              = make_asn1_rrc_cell_sib15(cfg);
+      break;
+    }
+    case sib_type::sib18: {
+      const auto&  cfg     = std::get<sib18_info>(sib);
+      sib18_r17_s& out_sib = ret.front().set_sib18_v1700();
+      out_sib              = make_asn1_rrc_cell_sib18(cfg);
+      break;
+    }
     case sib_type::sib16: {
       const auto&  cfg     = std::get<sib16_info>(sib);
       sib16_r17_s& out_sib = ret.front().set_sib16_v1700();
@@ -1087,9 +1372,10 @@ asn1_packer::pack_all_bcch_dl_sch_msgs(const du_cell_config& du_cfg, std::vector
 
         // Search for SIBs contained in this SI message.
         for (sib_type sib_id : si_sched.sib_mapping_info) {
-          report_error_if_not((sib_id != sib_type::sib7) && (sib_id != sib_type::sib8),
-                              "SIB-7 and SIB-8 cannot be on an SI message containing other SIBs, as they can hold a "
-                              "segmented message.");
+          report_error_if_not((sib_id != sib_type::sib7) && (sib_id != sib_type::sib8) && (sib_id != sib_type::sib12) &&
+                                  (sib_id != sib_type::sib17),
+                              "SIB-7, SIB-8, SIB-12 and SIB-17 cannot be on an SI message containing other SIBs, as "
+                              "they can hold a segmented message.");
           auto it = std::find_if(sibs.begin(), sibs.end(), [sib_id](const sib_type_info& sib) {
             return get_sib_info_type(sib.content) == sib_id;
           });

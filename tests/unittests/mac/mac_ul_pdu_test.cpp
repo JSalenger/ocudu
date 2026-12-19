@@ -516,6 +516,134 @@ TEST(mac_ul_subpdu, decode_timing_advance_report_boundary_values)
   }
 }
 
+// The Multiple Entry PHR LCIDs carry a length field, as per TS 38.321, 6.1.3.9.
+TEST(mac_ul_subpdu, multiple_entry_phr_lcids_are_variable_size_ces)
+{
+  for (lcid_ul_sch_t lcid :
+       {lcid_ul_sch_t{lcid_ul_sch_t::ME_PHR_1_OCTET}, lcid_ul_sch_t{lcid_ul_sch_t::ME_PHR_4_OCTET}}) {
+    EXPECT_TRUE(lcid.is_valid_lcid());
+    EXPECT_TRUE(lcid.is_ce());
+    EXPECT_TRUE(lcid.has_length_field());
+  }
+}
+
+// Multiple Entry PHR with a 1-octet Ci bitmap reporting the PCell, SCell 1 and SCell 2.
+TEST(mac_ul_subpdu, decode_multiple_entry_phr_with_one_octet_bitmap)
+{
+  mac_ul_sch_subpdu subpdu;
+
+  // R/F/LCID subheader with LCID=56, L=6, followed by:
+  //  - Ci bitmap = C2|C1 = 0b00000110.
+  //  - PCell: P=0|V=0|PH=60, R|R|P_CMAX=47.
+  //  - SCell 1: P=0|V=0|PH=16, R|R|P_CMAX=32.
+  //  - SCell 2: P=0|V=1|PH=5 (reference format, so there is no P_CMAX octet).
+  byte_buffer msg = byte_buffer::create({0x38, 0x06, 0x06, 0x3c, 0x2f, 0x10, 0x20, 0x45}).value();
+  ASSERT_TRUE(subpdu.unpack(msg));
+  ASSERT_EQ(subpdu.lcid(), lcid_ul_sch_t::ME_PHR_1_OCTET);
+  ASSERT_EQ(subpdu.sdu_length(), 6U);
+
+  const auto me_phr = decode_me_phr(subpdu.payload(), false);
+  ASSERT_TRUE(me_phr.has_value());
+  EXPECT_TRUE(me_phr->is_me_phr());
+  EXPECT_FALSE(me_phr->is_se_phr());
+
+  span<const cell_ph_report> reports = me_phr->get_phr();
+  ASSERT_EQ(reports.size(), 3U);
+
+  EXPECT_EQ(reports[0].serv_cell_id, SERVING_PCELL_IDX);
+  EXPECT_EQ(reports[0].ph_type, ph_field_type_t::type1);
+  EXPECT_EQ(reports[0].ph, ph_db_range(32, 34));
+  EXPECT_EQ(reports[0].p_cmax, p_cmax_dbm_range(17, 18));
+
+  EXPECT_EQ(fmt::underlying(reports[1].serv_cell_id), 1U);
+  EXPECT_EQ(reports[1].ph, ph_db_range(-17, -16));
+  EXPECT_EQ(reports[1].p_cmax, p_cmax_dbm_range(2, 3));
+
+  EXPECT_EQ(fmt::underlying(reports[2].serv_cell_id), 2U);
+  EXPECT_EQ(reports[2].ph, ph_db_range(-28, -27));
+  EXPECT_FALSE(reports[2].p_cmax.has_value());
+}
+
+// Multiple Entry PHR with a 4-octet Ci bitmap: C1, C9 and C31 are set, which exercises every bitmap octet boundary.
+TEST(mac_ul_subpdu, decode_multiple_entry_phr_with_four_octet_bitmap)
+{
+  mac_ul_sch_subpdu subpdu;
+
+  // Subheader with LCID=54 and L=12. Bitmap octets: C7..C1|R = 0x02 (C1), C15..C8 = 0x02 (C9), C23..C16 = 0x00,
+  // C31..C24 = 0x80 (C31). Then four entries, each with P_CMAX: PCell PH=1, SCell 1 PH=2, SCell 9 PH=3, SCell 31 PH=4.
+  byte_buffer msg =
+      byte_buffer::create({0x36, 0x0c, 0x02, 0x02, 0x00, 0x80, 0x01, 0x01, 0x02, 0x02, 0x03, 0x03, 0x04, 0x04}).value();
+  ASSERT_TRUE(subpdu.unpack(msg));
+  ASSERT_EQ(subpdu.lcid(), lcid_ul_sch_t::ME_PHR_4_OCTET);
+
+  const auto me_phr = decode_me_phr(subpdu.payload(), true);
+  ASSERT_TRUE(me_phr.has_value());
+  span<const cell_ph_report> reports = me_phr->get_phr();
+  ASSERT_EQ(reports.size(), 4U);
+  const unsigned expected_cells[] = {0, 1, 9, 31};
+  for (unsigned i = 0; i != 4; ++i) {
+    EXPECT_EQ(fmt::underlying(reports[i].serv_cell_id), expected_cells[i]);
+    EXPECT_EQ(reports[i].ph, ph_to_db_range(i + 1)) << "entry " << i;
+    ASSERT_TRUE(reports[i].p_cmax.has_value());
+    EXPECT_EQ(*reports[i].p_cmax, p_cmax_to_dbm_range(i + 1)) << "entry " << i;
+  }
+}
+
+// A Multiple Entry PHR that only reports the PCell is still a Multiple Entry PHR.
+TEST(mac_ul_subpdu, multiple_entry_phr_with_only_the_pcell_is_not_a_single_entry_phr)
+{
+  const std::vector<uint8_t> ce     = {0x00, 0x3c, 0x2f};
+  byte_buffer                msg    = byte_buffer::create(ce.begin(), ce.end()).value();
+  const auto                 me_phr = decode_me_phr(byte_buffer_view(msg), false);
+  ASSERT_TRUE(me_phr.has_value());
+  EXPECT_TRUE(me_phr->is_me_phr());
+  EXPECT_FALSE(me_phr->is_se_phr());
+  EXPECT_EQ(me_phr->get_phr().size(), 1U);
+}
+
+// The Type 2 PH of the other MAC entity precedes the PCell entry and does not belong to any cell of this group.
+TEST(mac_ul_subpdu, decode_multiple_entry_phr_skips_type2_of_other_mac_entity)
+{
+  const std::vector<uint8_t> ce  = {0x00, 0x3f, 0x3f, 0x3c, 0x2f};
+  byte_buffer                msg = byte_buffer::create(ce.begin(), ce.end()).value();
+
+  const auto me_phr = decode_me_phr(byte_buffer_view(msg), false, true);
+  ASSERT_TRUE(me_phr.has_value());
+  ASSERT_EQ(me_phr->get_phr().size(), 1U);
+  EXPECT_EQ(me_phr->get_phr()[0].ph, ph_db_range(32, 34));
+}
+
+TEST(mac_ul_subpdu, decode_malformed_multiple_entry_phr_fails)
+{
+  struct test_case {
+    const char*          description;
+    std::vector<uint8_t> ce;
+    bool                 four_octet_bitmap;
+  };
+  const std::vector<test_case> test_cases = {
+      {"empty payload", {}, false},
+      {"bitmap only", {0x00}, false},
+      {"4-octet bitmap cut short", {0x00, 0x00, 0x00}, true},
+      {"PCell missing its P_CMAX octet", {0x00, 0x3c}, false},
+      {"SCell flagged in the bitmap but not reported", {0x02, 0x3c, 0x2f}, false},
+      {"trailing byte after the last entry", {0x00, 0x3c, 0x2f, 0x00}, false},
+  };
+  for (const test_case& tc : test_cases) {
+    byte_buffer msg = byte_buffer::create(tc.ce.begin(), tc.ce.end()).value();
+    EXPECT_FALSE(decode_me_phr(byte_buffer_view(msg), tc.four_octet_bitmap).has_value()) << tc.description;
+  }
+}
+
+// The reserved R bit of the first bitmap octet must not be taken for an SCell.
+TEST(mac_ul_subpdu, multiple_entry_phr_ignores_reserved_bit_of_bitmap)
+{
+  const std::vector<uint8_t> ce     = {0x01, 0x3c, 0x2f};
+  byte_buffer                msg    = byte_buffer::create(ce.begin(), ce.end()).value();
+  const auto                 me_phr = decode_me_phr(byte_buffer_view(msg), false);
+  ASSERT_TRUE(me_phr.has_value());
+  EXPECT_EQ(me_phr->get_phr().size(), 1U);
+}
+
 // Test the unpacking function for MAC subPDU with MAC CE (Configured Grant Confirmation).
 TEST(mac_ul_subpdu, decode_cg_confirmation)
 {

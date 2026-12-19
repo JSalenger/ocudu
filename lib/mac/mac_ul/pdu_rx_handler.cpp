@@ -331,6 +331,22 @@ bool pdu_rx_handler::handle_mac_ce(const decoded_mac_rx_pdu& ctx, const mac_ul_s
       }
       forward_phr(ctx.ue_index, ctx.cell_index_rx, ctx.pdu_rx.rnti, ctx.slot_rx, decode_se_phr(subpdu.payload()));
     } break;
+    case lcid_ul_sch_t::ME_PHR_1_OCTET:
+    case lcid_ul_sch_t::ME_PHR_4_OCTET: {
+      if (not is_du_ue_index_valid(ctx.ue_index)) {
+        logger.warning("{}: Discarding MAC CE. Cause: C-RNTI is not associated with any existing UE",
+                       create_prefix(ctx, subpdu));
+        return false;
+      }
+      expected<phr_report, std::string> me_phr =
+          decode_me_phr(subpdu.payload(), subpdu.lcid() == lcid_ul_sch_t::ME_PHR_4_OCTET);
+      if (not me_phr.has_value()) {
+        logger.warning(
+            "{}: Discarding Multiple Entry PHR MAC CE. Cause: {}", create_prefix(ctx, subpdu), me_phr.error());
+        return false;
+      }
+      forward_phr(ctx.ue_index, ctx.cell_index_rx, ctx.pdu_rx.rnti, ctx.slot_rx, me_phr.value());
+    } break;
     case lcid_ul_sch_t::TIMING_ADVANCE_REPORT: {
       if (not is_du_ue_index_valid(ctx.ue_index)) {
         logger.warning("{}: Discarding MAC CE. Cause: C-RNTI is not associated with any existing UE",

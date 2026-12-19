@@ -23,6 +23,14 @@ if (UHD_FOUND AND ENABLE_UHD)
     list(APPEND OCUDU_RADIO_LIBRARIES ocudu_radio_uhd)
 endif (UHD_FOUND AND ENABLE_UHD)
 
+if (SOAPYSDR_FOUND AND ENABLE_SOAPY)
+    # The SoapySDR headers use RTTI.
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -frtti")
+    add_subdirectory(soapy)
+    list(APPEND OCUDU_RADIO_DEFINITIONS -DENABLE_SOAPY)
+    list(APPEND OCUDU_RADIO_LIBRARIES ocudu_radio_soapy)
+endif (SOAPYSDR_FOUND AND ENABLE_SOAPY)
+
 if (ZEROMQ_FOUND AND ENABLE_ZEROMQ)
     add_subdirectory(zmq)
     list(APPEND OCUDU_RADIO_DEFINITIONS -DENABLE_ZMQ)
