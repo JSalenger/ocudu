@@ -2241,10 +2241,17 @@ bool ngap_impl::handle_pdu_session_resource_notify(const ngap_pdu_session_resour
 
   // PDU sessions that stay established but lost QoS flows.
   for (const auto& item : msg.notify_items) {
-    if (item.released_qos_flows.empty()) {
+    if (item.released_qos_flows.empty() and item.notified_qos_flows.empty()) {
       continue;
     }
     asn1::ngap::pdu_session_res_notify_transfer_s transfer;
+    for (const auto& flow : item.notified_qos_flows) {
+      asn1::ngap::qos_flow_notify_item_s asn1_flow;
+      asn1_flow.qos_flow_id = to_underlying(flow.qos_flow_id);
+      asn1_flow.notif_cause =
+          flow.fulfilled ? asn1::ngap::notif_cause_opts::fulfilled : asn1::ngap::notif_cause_opts::not_fulfilled;
+      transfer.qos_flow_notify_list.push_back(asn1_flow);
+    }
     for (const auto& flow : item.released_qos_flows) {
       asn1::ngap::qos_flow_with_cause_item_s asn1_flow;
       asn1_flow.qos_flow_id = to_underlying(flow.qos_flow_id);

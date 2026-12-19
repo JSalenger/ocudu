@@ -545,6 +545,28 @@ void cu_cp_impl::handle_bearer_context_modification_required(const e1ap_bearer_c
       }));
 }
 
+void cu_cp_impl::handle_drb_notify(const f1ap_drb_notify& msg)
+{
+  cu_cp_ue* ue = ue_mng.find_du_ue(msg.ue_index);
+  if (ue == nullptr) {
+    logger.warning("ue={}: Dropping DRB Notify. Cause: UE not found", msg.ue_index);
+    return;
+  }
+  auto* ngap = ngap_db.find_ngap(ue->get_ue_context().amf_index);
+  if (ngap == nullptr) {
+    logger.warning(
+        "ue={}: Dropping DRB Notify. NGAP not found for amf_index={}", msg.ue_index, ue->get_ue_context().amf_index);
+    return;
+  }
+
+  ngap_pdu_session_resource_notify notify = build_qos_flow_notify(ue->get_up_resource_manager().get_up_context(), msg);
+  if (notify.notify_items.empty()) {
+    logger.debug("ue={}: DRB Notify does not concern any known DRB", msg.ue_index);
+    return;
+  }
+  ngap->handle_pdu_session_resource_notify(notify);
+}
+
 void cu_cp_impl::handle_dl_data_notification(cu_cp_ue_index_t ue_index)
 {
   std::optional<full_i_rnti_t> full_i_rnti = ue_mng.get_full_i_rnti(ue_index);

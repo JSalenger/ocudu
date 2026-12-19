@@ -184,6 +184,8 @@ public:
     return launch_no_op_task();
   }
 
+  void on_drb_notify(const f1ap_drb_notify& msg) override {}
+
   bool served_cells_updated = false;
 
 private:
@@ -249,6 +251,11 @@ public:
   void initialize_cho_execution_timer(cu_cp_ue_index_t source_ue_index, std::chrono::milliseconds timeout) override
   {
     logger.info("ue={}: Initializing CHO execution timer (timeout={}ms)", source_ue_index, timeout.count());
+  }
+
+  void handle_drb_notify(const f1ap_drb_notify& msg) override
+  {
+    logger.info("ue={}: Received DRB notify", msg.ue_index);
   }
 
   async_task<void> handle_access_success(const cu_cp_access_success_indication& msg) override

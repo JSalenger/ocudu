@@ -7,6 +7,7 @@
 
 #include "ocudu/cu_cp/up_context.h"
 #include "ocudu/e1ap/cu_cp/bearer_context_modification_required.h"
+#include "ocudu/f1ap/cu_cp/f1ap_cu_ue_context_update.h"
 #include "ocudu/ngap/ngap_pdu_session_notify.h"
 #include <algorithm>
 #include <map>
@@ -122,6 +123,44 @@ build_pdu_session_resource_notify(const up_context&                             
       item.released_qos_flows.push_back({qfi, cause});
     }
     notify.notify_items.push_back(std::move(item));
+  }
+  return notify;
+}
+
+/// \brief Maps the QoS notification that the DU reported for DRBs to the content of a PDU Session Resource Notify.
+///
+/// Every QoS flow that a notified DRB carries is reported as fulfilled or not fulfilled. DRBs that the UP context does
+/// not know are ignored.
+inline ngap_pdu_session_resource_notify build_qos_flow_notify(const up_context&      up_ctx,
+                                                              const f1ap_drb_notify& drb_notify)
+{
+  ngap_pdu_session_resource_notify notify;
+  notify.ue_index = drb_notify.ue_index;
+
+  std::map<pdu_session_id_t, ngap_pdu_session_res_notify_item> items;
+  for (const auto& drb : drb_notify.drbs) {
+    auto drb_session = up_ctx.drb_map.find(drb.drb_id);
+    if (drb_session == up_ctx.drb_map.end()) {
+      continue;
+    }
+    auto session = up_ctx.pdu_sessions.find(drb_session->second);
+    if (session == up_ctx.pdu_sessions.end()) {
+      continue;
+    }
+    auto drb_ctx = session->second.drbs.find(drb.drb_id);
+    if (drb_ctx == session->second.drbs.end()) {
+      continue;
+    }
+    auto& item          = items[session->first];
+    item.pdu_session_id = session->first;
+    for (const auto& flow : drb_ctx->second.qos_flows) {
+      item.notified_qos_flows.push_back({flow.first, drb.fulfilled});
+    }
+  }
+  for (auto& [psi, item] : items) {
+    if (not item.notified_qos_flows.empty()) {
+      notify.notify_items.push_back(std::move(item));
+    }
   }
   return notify;
 }

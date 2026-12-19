@@ -117,6 +117,7 @@ private:
   /// \brief Handle the reception of an F1AP Access Success notification from the DU.
   /// \param[in] msg The Access Success message received from the DU.
   void handle_access_success(const f1ap_access_success& msg);
+  void handle_drb_notify(const f1ap_drb_notify& msg);
 
   /// \brief Create RRC UE object for given UE.
   /// \return True on success, falso otherwise.

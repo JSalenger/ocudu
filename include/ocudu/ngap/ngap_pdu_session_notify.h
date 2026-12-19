@@ -18,10 +18,17 @@ struct ngap_qos_flow_released_item {
   ngap_cause_t  cause;
 };
 
-/// QoS flows of one PDU session that the NG-RAN released while the PDU session stays established.
+/// GBR QoS flow whose QoS target is not fulfilled anymore, or fulfilled again.
+struct ngap_qos_flow_notify_item {
+  qos_flow_id_t qos_flow_id = qos_flow_id_t::invalid;
+  bool          fulfilled   = false;
+};
+
+/// QoS flows of one PDU session that the NG-RAN released or notifies about, while the PDU session stays established.
 struct ngap_pdu_session_res_notify_item {
   pdu_session_id_t                         pdu_session_id = pdu_session_id_t::invalid;
   std::vector<ngap_qos_flow_released_item> released_qos_flows;
+  std::vector<ngap_qos_flow_notify_item>   notified_qos_flows;
 };
 
 /// PDU session whose resources the NG-RAN released entirely.

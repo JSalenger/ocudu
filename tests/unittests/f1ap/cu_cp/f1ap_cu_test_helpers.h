@@ -221,6 +221,12 @@ public:
     last_access_success_msg = msg;
   }
 
+  void on_drb_notify(const ocucp::f1ap_drb_notify& msg) override
+  {
+    logger.info("Received DRB Notify for ue={}", msg.ue_index);
+    last_drb_notify_msg = msg;
+  }
+
   bool schedule_async_task(async_task<void> task) override { return task_sched.schedule(std::move(task)); }
 
   async_task<void> on_transaction_info_loss(const ue_transaction_info_loss_event& ev) override
@@ -253,6 +259,7 @@ public:
   ocucp::du_setup_result                         next_du_setup_resp;
 
   std::optional<ocucp::f1ap_access_success> last_access_success_msg;
+  std::optional<ocucp::f1ap_drb_notify>     last_drb_notify_msg;
   /// UEs for which the DU-initiated release was requested, in order.
   std::vector<cu_cp_ue_index_t>                        released_ues;
   std::optional<f1ap_time_ref_info>                    last_ref_time_info_report;

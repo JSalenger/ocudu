@@ -52,6 +52,9 @@ public:
   void on_access_success(const f1ap_access_success& msg) override { parent.handle_access_success(msg); }
 
   // See interface for documentation.
+  void on_drb_notify(const f1ap_drb_notify& msg) override { parent.handle_drb_notify(msg); }
+
+  // See interface for documentation.
   bool schedule_async_task(async_task<void> task) override { return common_task_sched.schedule(std::move(task)); }
 
   // See interface for documentation.
@@ -800,6 +803,15 @@ void du_processor_impl::handle_access_success(const f1ap_access_success& msg)
         CORO_AWAIT(cu_cp_notifier.on_access_success(ind));
         CORO_RETURN();
       }));
+}
+
+void du_processor_impl::handle_drb_notify(const f1ap_drb_notify& msg)
+{
+  if (ue_mng.find_du_ue(msg.ue_index) == nullptr) {
+    logger.warning("ue={}: Dropping DRB Notify. UE does not exist", msg.ue_index);
+    return;
+  }
+  cu_cp_notifier.on_drb_notify(msg);
 }
 
 // A DU that did not complete the F1 Setup has no DU configuration, and so serves no cell.

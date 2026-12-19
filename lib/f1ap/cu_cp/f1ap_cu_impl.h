@@ -158,6 +158,7 @@ private:
 
   /// \brief Handle the reception of a gNB-DU Configuration Update.
   /// \param[in] msg The gNB-DU Configuration Update message.
+  void handle_drb_notify(const asn1::f1ap::notify_s& msg);
   void handle_du_cfg_update(const asn1::f1ap::gnb_du_cfg_upd_s& request);
 
   /// \brief Handle REFERENCE TIME INFORMATION REPORT from the gNB-DU as per TS 38.473 section 8.12.2.
