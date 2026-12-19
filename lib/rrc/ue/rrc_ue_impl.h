@@ -50,7 +50,7 @@ public:
   rrc_ue_capability_handler&      get_rrc_ue_capability_handler() override { return *this; }
 
   // rrc_ngap_message_handler
-  void        handle_dl_nas_transport_message(byte_buffer nas_pdu) override;
+  bool        handle_dl_nas_transport_message(byte_buffer nas_pdu) override;
   byte_buffer get_packed_handover_preparation_message(const byte_buffer& master_cell_group) override;
 
   // rrc_ue_control_message_handler
@@ -165,7 +165,8 @@ private:
   // message senders
   /// Packs a DL-CCCH message and logs the message
   void send_dl_ccch(const asn1::rrc_nr::dl_ccch_msg_s& dl_ccch_msg);
-  void send_dl_dcch(srb_id_t srb_id, const asn1::rrc_nr::dl_dcch_msg_s& dl_dcch_msg);
+  /// Packs and sends a DL-DCCH message. Returns false if it was dropped because it could not be sent.
+  bool send_dl_dcch(srb_id_t srb_id, const asn1::rrc_nr::dl_dcch_msg_s& dl_dcch_msg);
 
   // rrc_ue_setup_proc_notifier
   void on_new_dl_ccch(const asn1::rrc_nr::dl_ccch_msg_s& dl_ccch_msg) override;

@@ -1055,6 +1055,33 @@ TEST_F(ngap_ue_context_management_procedure_test,
   ASSERT_TRUE(was_ue_context_modification_response_sent());
 }
 
+/// Test that the New AMF UE NGAP ID of a UE Context Modification Request replaces the UE's AMF UE NGAP ID.
+TEST_F(ngap_ue_context_management_procedure_test,
+       when_ue_context_modification_request_has_new_amf_ue_id_then_response_and_later_requests_use_it)
+{
+  cu_cp_ue_index_t ue_index = this->start_procedure();
+  auto&            ue       = test_ues.at(ue_index);
+
+  ngap->handle_message(
+      generate_valid_initial_context_setup_request_message(ue.amf_ue_id.value(), ue.ran_ue_id.value()));
+  ASSERT_TRUE(was_ue_added());
+
+  const amf_ue_id_t new_amf_ue_id = uint_to_amf_ue_id(to_underlying(ue.amf_ue_id.value()) + 100);
+
+  ngap->handle_message(generate_valid_ue_context_modification_request_message(
+      ue.amf_ue_id.value(), ue.ran_ue_id.value(), std::nullopt, std::nullopt, std::nullopt, new_amf_ue_id));
+  ASSERT_TRUE(was_ue_context_modification_response_sent());
+  const auto& resp = n2_gw.last_ngap_msgs.back().pdu.successful_outcome().value.ue_context_mod_resp();
+  ASSERT_EQ(resp->amf_ue_ngap_id, to_underlying(new_amf_ue_id));
+  ASSERT_EQ(resp->ran_ue_ngap_id, to_underlying(ue.ran_ue_id.value()));
+
+  // A second modification addressed with the new ID is accepted.
+  ngap->handle_message(generate_valid_ue_context_modification_request_message(new_amf_ue_id, ue.ran_ue_id.value()));
+  ASSERT_TRUE(was_ue_context_modification_response_sent());
+  ASSERT_EQ(n2_gw.last_ngap_msgs.back().pdu.successful_outcome().value.ue_context_mod_resp()->amf_ue_ngap_id,
+            to_underlying(new_amf_ue_id));
+}
+
 /// Test invalid UE Context Modification Request.
 TEST_F(ngap_ue_context_management_procedure_test,
        when_invalid_ue_context_modification_request_received_then_error_indication_is_sent)

@@ -251,10 +251,10 @@ public:
 
   void connect_rrc_ue(rrc_ngap_message_handler& rrc_ue_handler_) { rrc_ue_handler = &rrc_ue_handler_; }
 
-  void on_new_pdu(byte_buffer nas_pdu) override
+  bool on_new_pdu(byte_buffer nas_pdu) override
   {
     ocudu_assert(rrc_ue_handler != nullptr, "RRC UE handler must not be nullptr");
-    rrc_ue_handler->handle_dl_nas_transport_message(std::move(nas_pdu));
+    return rrc_ue_handler->handle_dl_nas_transport_message(std::move(nas_pdu));
   }
 
   byte_buffer on_ue_radio_access_cap_info_required() override

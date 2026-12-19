@@ -1009,8 +1009,13 @@ void ngap_impl::handle_dl_nas_transport_message(const asn1::ngap::dl_nas_transpo
   fill_ngap_dl_nas_transport_message(dl_nas_msg, ue->get_ue_index(), msg);
 
   // Start routine.
-  ue->schedule_async_task(launch_async<ngap_dl_nas_message_transfer_procedure>(
-      dl_nas_msg, ue->get_ngap_rrc_ue_notifier(), get_ngap_ue_radio_cap_management_handler(), ue_ctxt.logger));
+  ue->schedule_async_task(
+      launch_async<ngap_dl_nas_message_transfer_procedure>(dl_nas_msg,
+                                                           ue_ctxt.ue_ids,
+                                                           ue->get_ngap_rrc_ue_notifier(),
+                                                           get_ngap_ue_radio_cap_management_handler(),
+                                                           tx_pdu_notifier,
+                                                           ue_ctxt.logger));
 }
 
 void ngap_impl::handle_initial_context_setup_request(const asn1::ngap::init_context_setup_request_s& request)
@@ -1198,6 +1203,22 @@ void ngap_impl::handle_ue_context_modification_request(const asn1::ngap::ue_cont
     ue_ctxt.logger.log_warning("Conversion of UEContextModificationRequest failed");
     send_error_indication(tx_pdu_notifier, logger, ue_ctxt.ue_ids.ran_ue_id, ue_ctxt.ue_ids.amf_ue_id);
     return;
+  }
+
+  // The AMF re-allocated the UE (TS 38.413 section 8.3.4.2): from now on the New AMF UE NGAP ID identifies the UE, also
+  // in the response to this request.
+  if (ue_context_mod_request.new_amf_ue_id.has_value() and
+      ue_context_mod_request.new_amf_ue_id.value() != ue_ctxt.ue_ids.amf_ue_id) {
+    if (!ue_ctxt_list.update_amf_ue_id(ue_ctxt.ue_ids.ran_ue_id, ue_context_mod_request.new_amf_ue_id.value())) {
+      ue_ctxt.logger.log_warning("Dropping UEContextModificationRequest. New AMF UE NGAP ID {} is already in use",
+                                 ue_context_mod_request.new_amf_ue_id.value());
+      send_error_indication(tx_pdu_notifier,
+                            logger,
+                            ue_ctxt.ue_ids.ran_ue_id,
+                            ue_ctxt.ue_ids.amf_ue_id,
+                            ngap_cause_radio_network_t::unspecified);
+      return;
+    }
   }
 
   // Store Core Network Assist Info for Inactive if present.

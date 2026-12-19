@@ -176,7 +176,8 @@ ngap_message generate_valid_ue_context_modification_request_message(
     ran_ue_id_t                                                ran_ue_id,
     std::optional<aggregate_maximum_bit_rate_t>                ue_ambr                     = std::nullopt,
     std::optional<cu_cp_core_network_assist_info_for_inactive> cn_assist_info_for_inactive = std::nullopt,
-    std::optional<guami_t>                                     new_guami                   = std::nullopt);
+    std::optional<guami_t>                                     new_guami                   = std::nullopt,
+    std::optional<amf_ue_id_t>                                 new_amf_ue_id               = std::nullopt);
 
 /// \brief Generate an invalid dummy UE Context Modification Request Message.
 ngap_message generate_invalid_ue_context_modification_request_message(amf_ue_id_t amf_ue_id, ran_ue_id_t ran_ue_id);
