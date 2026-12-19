@@ -1825,6 +1825,20 @@ static bool validate_cell_sib_config(const du_high_unit_base_cell_config& cell_c
       fmt::print("SIB19 cannot be included in the SI messages together with other SIBs.\n");
       return false;
     }
+
+    // SIB9 is refreshed with the time of day for every SI window, which replaces the whole SI message.
+    const auto sib9_included = std::find(si_msg.sib_mapping_info.begin(),
+                                         si_msg.sib_mapping_info.end(),
+                                         static_cast<std::underlying_type_t<sib_type>>(sib_type::sib9));
+    if (sib9_included != si_msg.sib_mapping_info.end() && si_msg.sib_mapping_info.size() > 1) {
+      fmt::print("SIB9 cannot be included in the SI messages together with other SIBs.\n");
+      return false;
+    }
+    if (sib9_included != si_msg.sib_mapping_info.end() && sib_cfg.sib9_cfg.has_value() &&
+        sib_cfg.sib9_cfg->local_time_offset_min.has_value() && *sib_cfg.sib9_cfg->local_time_offset_min % 15 != 0) {
+      fmt::print("The SIB9 local_time_offset must be a multiple of 15 minutes.\n");
+      return false;
+    }
   }
   if (sib_cfg.etws_cfg.has_value() and not si_period_fits_every_window(sib_cfg.etws_cfg->si_period_rf)) {
     return false;

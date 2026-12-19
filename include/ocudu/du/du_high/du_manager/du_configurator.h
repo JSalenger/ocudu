@@ -97,6 +97,8 @@ struct du_cell_ntn_param_update_request {
   nr_cell_global_id_t nr_cgi;
   /// NTN assistance information update.
   std::optional<ntn_assistance_info_update> ntn_assistance_info;
+  /// SIB whose SI message the packed content in \c si_messages replaces.
+  sib_type sib_idx = sib_type::sib19;
   /// Slot at which the first SI is transmitted.
   slot_point slot;
   /// SI period in nof slots, required if more than one are SI PDU passed.

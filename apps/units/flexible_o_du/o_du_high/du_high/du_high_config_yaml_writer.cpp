@@ -277,6 +277,23 @@ static YAML::Node build_du_high_sib5_section(const du_high_unit_sib_config::sib5
   return node;
 }
 
+static YAML::Node build_du_high_sib9_section(const du_high_unit_sib_config::sib9_config& config)
+{
+  YAML::Node node;
+
+  if (config.day_light_saving_time_hours.has_value()) {
+    node["day_light_saving_time"] = *config.day_light_saving_time_hours;
+  }
+  if (config.leap_seconds.has_value()) {
+    node["leap_seconds"] = *config.leap_seconds;
+  }
+  if (config.local_time_offset_min.has_value()) {
+    node["local_time_offset"] = *config.local_time_offset_min;
+  }
+
+  return node;
+}
+
 static YAML::Node build_du_high_sib16_section(const du_high_unit_sib_config::sib16_config& config)
 {
   YAML::Node node;
@@ -351,6 +368,9 @@ static YAML::Node build_du_high_sib_section(const du_high_unit_sib_config& confi
   }
   if (config.sib5_cfg.has_value()) {
     node["sib5"] = build_du_high_sib5_section(config.sib5_cfg.value());
+  }
+  if (config.sib9_cfg.has_value()) {
+    node["sib9"] = build_du_high_sib9_section(config.sib9_cfg.value());
   }
   if (config.sib16_cfg.has_value()) {
     node["sib16"] = build_du_high_sib16_section(config.sib16_cfg.value());

@@ -9,6 +9,7 @@ add_subdirectory(test_mode)
 
 add_library(ocudu_du_high STATIC
         du_high_impl.cpp
+        sib9_time_updater.cpp
         du_high_factory.cpp
         du_high_clock_controller_factory.cpp
         du_high_executor_mapper.cpp)

@@ -14,6 +14,7 @@
 namespace ocudu {
 
 struct sib19_info;
+struct sib9_info;
 
 namespace odu {
 
@@ -37,6 +38,12 @@ byte_buffer pack_sib1(const du_cell_config& du_cfg, std::string* js_str = nullpt
 /// place.
 /// \return byte buffer with packed cell SIB19.
 byte_buffer pack_sib19(const sib19_info& sib19_params, std::string* js_str = nullptr);
+
+/// \brief Packs an SI message that carries SIB9 alone.
+/// \param[in] sib9_params Content of SIB9, except the time of day.
+/// \param[in] time_info_utc Value of \c timeInfoUTC, in units of 10 ms since 1900-01-01 00:00:00 UTC.
+/// \return Byte buffer with the packed BCCH-DL-SCH message.
+byte_buffer pack_sib9_si_message(const sib9_info& sib9_params, uint64_t time_info_utc);
 
 /// \brief Pack all cell BCCH-DL-SCH messages (SIB1 + SI messages) from DU cell configuration.
 /// \param[in] du_cfg DU Cell Configuration.

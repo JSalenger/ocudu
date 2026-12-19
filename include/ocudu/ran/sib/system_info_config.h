@@ -11,7 +11,9 @@
 #include "ocudu/ran/sib/cell_reselection.h"
 #include "ocudu/ran/sib/sib_constants.h"
 #include "ocudu/ran/sib/sib_type.h"
+#include <chrono>
 #include <algorithm>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -203,9 +205,28 @@ struct sib19_info {
   std::optional<sat_switch_with_resync_t>                 sat_switch_with_resync;
 };
 
+/// SIB9 configuration. The time of day itself is not configured: the gNB fills \c timeInfoUTC from the host clock.
+struct sib9_info {
+  /// Daylight saving time adjustment of the local time, in hours. Values: {0, 1, 2}.
+  std::optional<unsigned> day_light_saving_time_hours;
+  /// Leap seconds offset between GPS time and UTC, as per TS 38.331 \c leapSeconds. Range: -127..128.
+  std::optional<int> leap_seconds;
+  /// Offset of the local time from UTC, in steps of 15 minutes, as per TS 38.331 \c localTimeOffset. Range:
+  /// -63..64.
+  std::optional<std::chrono::minutes> local_time_offset;
+};
+
 /// \brief Variant type that can hold different types of SIBs that go in a SI message.
-using sib_info =
-    std::variant<sib2_info, sib3_info, sib4_info, sib5_info, sib6_info, sib7_info, sib8_info, sib16_info, sib19_info>;
+using sib_info = std::variant<sib2_info,
+                              sib3_info,
+                              sib4_info,
+                              sib5_info,
+                              sib6_info,
+                              sib7_info,
+                              sib8_info,
+                              sib9_info,
+                              sib16_info,
+                              sib19_info>;
 
 inline sib_type get_sib_info_type(const sib_info& sib)
 {
@@ -229,6 +250,9 @@ inline sib_type get_sib_info_type(const sib_info& sib)
   }
   if (std::holds_alternative<sib8_info>(sib)) {
     return sib_type::sib8;
+  }
+  if (std::holds_alternative<sib9_info>(sib)) {
+    return sib_type::sib9;
   }
   if (std::holds_alternative<sib16_info>(sib)) {
     return sib_type::sib16;

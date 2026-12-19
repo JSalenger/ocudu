@@ -13,10 +13,12 @@
 #include "ocudu/scheduler/scheduler_metrics.h"
 #include <memory>
 
+
 namespace ocudu {
 namespace odu {
 
 class du_test_mode_controller;
+class sib9_time_updater;
 
 class du_high_impl final : public du_high
 {
@@ -67,6 +69,8 @@ private:
   std::unique_ptr<du_manager>    du_mng;
   std::unique_ptr<f1ap_du>       f1ap;
   std::unique_ptr<mac_interface> mac;
+  /// Keeps the time of day of SIB9 up to date. Null if no cell broadcasts SIB9.
+  std::unique_ptr<sib9_time_updater> sib9_updater;
 
   // Whether the DU-high was started and not yet stopped.
   bool is_running = false;

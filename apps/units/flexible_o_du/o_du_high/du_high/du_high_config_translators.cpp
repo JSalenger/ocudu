@@ -315,6 +315,17 @@ static sib8_info create_sib8_info(const du_high_unit_sib_config::cmas_config::te
   return sib8;
 }
 
+static sib9_info create_sib9_info(const du_high_unit_sib_config::sib9_config& sib9_cfg)
+{
+  sib9_info sib9;
+  sib9.day_light_saving_time_hours = sib9_cfg.day_light_saving_time_hours;
+  sib9.leap_seconds                = sib9_cfg.leap_seconds;
+  if (sib9_cfg.local_time_offset_min.has_value()) {
+    sib9.local_time_offset = std::chrono::minutes(*sib9_cfg.local_time_offset_min);
+  }
+  return sib9;
+}
+
 static sib16_info create_sib16_info(const du_high_unit_sib_config::sib16_config& sib16_cfg)
 {
   sib16_info sib16;
@@ -617,6 +628,13 @@ static std::optional<si_scheduling_info_config> make_si_sched_info_config(const 
                        "the si_sched_info list");
         }
         item = create_sib5_info(sib_cfg.sib5_cfg.value());
+      } break;
+      case 9: {
+        if (!sib_cfg.sib9_cfg.has_value()) {
+          report_error("SIB-9 cannot be scheduled without SIB9 config. Set the SIB9 config or remove SIB-9 from "
+                       "the si_sched_info list");
+        }
+        item = create_sib9_info(sib_cfg.sib9_cfg.value());
       } break;
       case 16: {
         if (!sib_cfg.sib16_cfg.has_value()) {

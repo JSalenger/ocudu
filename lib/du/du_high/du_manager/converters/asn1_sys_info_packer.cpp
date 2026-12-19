@@ -7,6 +7,7 @@
 #include "asn1_ntn_config_helpers.h"
 #include "asn1_rrc_config_helpers.h"
 #include "asn1_sys_info_packer_helpers.h"
+#include "ocudu/ran/sib/sib9_time_info.h"
 #include <algorithm>
 #include <array>
 #include "ocudu/adt/format.h"
@@ -455,7 +456,8 @@ static asn1::rrc_nr::sib1_s make_asn1_rrc_cell_sib1(const du_cell_config& du_cfg
             case sib_type::sib2:
             case sib_type::sib3:
             case sib_type::sib4:
-            case sib_type::sib5: {
+            case sib_type::sib5:
+            case sib_type::sib9: {
               // Append the SIB type to the schedulingInfo element.
               sib_type_info_s type_info;
               ret = asn1::number_to_enum(type_info.type, sib_id);
@@ -723,6 +725,29 @@ static asn1::rrc_nr::sib6_s make_asn1_rrc_cell_sib6(const sib6_info& sib6_params
   sib6.serial_num.from_number(sib6_params.serial_number);
   sib6.warning_type.from_number(sib6_params.warning_type);
   return sib6;
+}
+
+static asn1::rrc_nr::sib9_s make_asn1_rrc_cell_sib9(const sib9_info& sib9_params, uint64_t time_info_utc)
+{
+  using namespace asn1::rrc_nr;
+
+  sib9_s sib9;
+  sib9.time_info_present       = true;
+  sib9.time_info.time_info_utc = std::min(time_info_utc, MAX_SIB9_TIME_INFO_UTC);
+  if (sib9_params.day_light_saving_time_hours.has_value()) {
+    sib9.time_info.day_light_saving_time_present = true;
+    // Bit string of two bits: 00 no adjustment, 01 one hour, 10 two hours, as per TS 38.331, Section 6.3.1.
+    sib9.time_info.day_light_saving_time.from_number(*sib9_params.day_light_saving_time_hours);
+  }
+  if (sib9_params.leap_seconds.has_value()) {
+    sib9.time_info.leap_seconds_present = true;
+    sib9.time_info.leap_seconds         = *sib9_params.leap_seconds;
+  }
+  if (sib9_params.local_time_offset.has_value()) {
+    sib9.time_info.local_time_offset_present = true;
+    sib9.time_info.local_time_offset         = static_cast<int8_t>(sib9_params.local_time_offset->count() / 15);
+  }
+  return sib9;
 }
 
 static asn1::rrc_nr::sib16_r17_s make_asn1_rrc_cell_sib16(const sib16_info& sib16_params)
@@ -1030,6 +1055,13 @@ make_asn1_rrc_sib_item(const sib_info& sib)
 
       break;
     }
+    case sib_type::sib9: {
+      // The time of day of the first broadcast. The gNB replaces it with a fresh value for every SI window.
+      const auto& cfg     = std::get<sib9_info>(sib);
+      sib9_s&     out_sib = ret.front().set_sib9();
+      out_sib             = make_asn1_rrc_cell_sib9(cfg, to_sib9_time_info_utc(std::chrono::system_clock::now()));
+      break;
+    }
     case sib_type::sib16: {
       const auto&  cfg     = std::get<sib16_info>(sib);
       sib16_r17_s& out_sib = ret.front().set_sib16_v1700();
@@ -1079,6 +1111,19 @@ static void pack_si_message(bcch_dl_sch_payload_type&                           
   pack_si_message(buf, msg);
 
   buffer.emplace_back(std::move(buf));
+}
+
+byte_buffer asn1_packer::pack_sib9_si_message(const sib9_info& sib9_params, uint64_t time_info_utc)
+{
+  asn1::rrc_nr::bcch_dl_sch_msg_s msg;
+  asn1::rrc_nr::sys_info_ies_s&   si_ies = msg.msg.set_c1().set_sys_info().crit_exts.set_sys_info();
+  asn1::rrc_nr::sys_info_ies_s::sib_type_and_info_l_item_c_ item;
+  item.set_sib9() = make_asn1_rrc_cell_sib9(sib9_params, time_info_utc);
+  si_ies.sib_type_and_info.push_back(item);
+
+  byte_buffer buf;
+  pack_si_message(buf, msg);
+  return buf;
 }
 
 std::vector<bcch_dl_sch_payload_type>
